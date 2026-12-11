@@ -71,10 +71,20 @@ func TestNewer(t *testing.T) {
 
 func TestPrepareWritesEmbedded(t *testing.T) {
 	dir := t.TempDir()
-	file, active, _ := prepare(dir)
+	file, active, _, err := prepare(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
 	b, err := os.ReadFile(file)
 	if err != nil || versionOf(b) != active || active == "0" {
 		t.Fatalf("prepare: %v active=%s", err, active)
+	}
+}
+
+func TestInvalidUpdateURL(t *testing.T) {
+	t.Setenv("DE_UPDATE_URL", "http://[invalido")
+	if _, err := update(t.TempDir(), "2.1.0"); err == nil {
+		t.Fatal("se esperaba un error de URL")
 	}
 }
 
@@ -91,7 +101,7 @@ func TestUpdateOK(t *testing.T) {
 		t.Fatal("el HTML no quedó instalado")
 	}
 	// la próxima apertura usa la versión descargada
-	if _, active, _ := prepare(dir); active != "99.0.0" {
+	if _, active, _, err := prepare(dir); err != nil || active != "99.0.0" {
 		t.Fatalf("prepare usa %s", active)
 	}
 }

@@ -14,7 +14,7 @@ async function abrir(browser,{sample=true}={}){
  await p.route('https://api.github.com/**',r=>r.abort());
  await p.goto(APP);await p.waitForFunction(()=>typeof state==='object'&&typeof render==='function');
  await p.waitForTimeout(500); // la ayuda de bienvenida aparece a los 300 ms
- await p.evaluate(s=>{document.querySelector('#modal').classList.remove('show');if(tourI>=0)tourEnd();settings.autoSw=false;if(s){buildSample();state.pid=uid();changed()}},sample);
+ await p.evaluate(s=>{closeModal();if(tourI>=0)tourEnd();settings.autoSw=false;if(s){buildSample();state.pid=uid();changed()}},sample);
  return p}
 
 // ---------------------------------------------------------------- simulación
@@ -35,11 +35,11 @@ prueba('Tomacorrientes energizados y con tierra',async b=>{
  assert.equal(r,0);return p});
 prueba('Cortocircuito: dispara el taco al instante',async b=>{
  const p=await abrir(b);const r=await p.evaluate(()=>{const t=state.devices.find(d=>d.type==='toma_doble');state.wires.push({id:'x',a:{d:t.id,t:'F'},b:{d:t.id,t:'N'},pts:[],color:'negro',gauge:'12'});
-  const res=simulate();const c=state.circuits.filter(c=>c.tripped);return {msg:res.msgs.join(' '),n:c.length}});
+  const res=simulate();return {msg:res.msgs.join(' '),n:res.trips.size}});
  assert.equal(r.n,1);assert.match(r.msg,/Cortocircuito/);return p});
 prueba('Falla a tierra en circuito con diferencial: dispara el diferencial',async b=>{
  const p=await abrir(b);const r=await p.evaluate(()=>{const t=state.devices.find(d=>d.type==='toma_gfci');const c=circ(t.c);c.dif=true;
-  state.wires.push({id:'x',a:{d:t.id,t:'F'},b:{d:t.id,t:'T'},pts:[],color:'negro',gauge:'12'});const res=simulate();return {msg:res.msgs.join(' '),trip:c.tripped}});
+  state.wires.push({id:'x',a:{d:t.id,t:'F'},b:{d:t.id,t:'T'},pts:[],color:'negro',gauge:'12'});const res=simulate();return {msg:res.msgs.join(' '),trip:res.trips.has(c.id)}});
  assert.equal(r.trip,true);assert.match(r.msg,/diferencial/i);return p});
 prueba('GFCI: TEST corta el tomacorriente y RESET lo restablece',async b=>{
  const p=await abrir(b);const r=await p.evaluate(()=>{setMode('sim');const t=state.devices.find(d=>d.type==='toma_gfci');const on=()=>{render();return !!simRes.dev[t.id].on};
@@ -104,10 +104,55 @@ prueba('Versiones del proyecto: guardar y restaurar',async b=>{
 
 prueba('Recorrido de bienvenida: aparece la primera vez y recorre los 8 pasos',async b=>{
  const ctx=await b.newContext({viewport:{width:1366,height:768}});const p=await ctx.newPage();p.errores=[];p.on('pageerror',e=>p.errores.push(e.message));await p.route('https://api.github.com/**',r=>r.abort());
- await p.goto(APP);await p.waitForSelector('#tourBox',{timeout:5000});let n=1;
+ await p.goto(APP);await p.click('#welcomeNew');await p.waitForSelector('#tourBox',{timeout:5000});let n=1;
  while(await p.$('#tourNext')){const t=await p.textContent('#tourNext');await p.click('#tourNext');if(t==='Terminar')break;n++}
  assert.equal(n,8);assert.equal(await p.$('#tourBox'),null);
  await p.reload();await p.waitForTimeout(800);assert.equal(await p.$('#tourBox'),null,'no debe repetirse');return p});
+
+prueba('Restaurar el proyecto abierto conserva el original y crea una copia',async b=>{
+ const p=await abrir(b);
+ const result=await p.evaluate(async()=>{
+  saveLocal();
+  const id=state.pid, original=state.name;
+  const copy={...state,name:'Versión anterior'};
+  await restoreBackup(JSON.stringify({app:'DisenoElectrico-respaldo',items:{[PKEY(id)]:JSON.stringify(copy)}}));
+  openLib();
+  return {original,stored:JSON.parse(localStorage.getItem(PKEY(id))).name,copies:libIndex().filter(x=>x.name==='Versión anterior (restaurado)').length};
+ });
+ assert.equal(result.stored,result.original);
+ assert.equal(result.copies,1);
+ return p;
+});
+prueba('El plano sigue disponible y Ayuda devuelve el foco en pantalla estrecha',async b=>{
+ const p=await abrir(b);
+ await p.setViewportSize({width:390,height:844});
+ assert.ok((await p.locator('#wrap').boundingBox()).width>350);
+ const help=p.locator('[data-m=help]');
+ await help.focus();
+ await p.keyboard.press('Enter');
+ assert.equal(await p.evaluate(()=>document.activeElement.id),'modal');
+ await p.keyboard.press('Escape');
+ assert.equal(await p.locator('#modal').isVisible(),false);
+ assert.equal(await help.evaluate(el=>el===document.activeElement),true);
+ await p.locator('[data-panel-target=palette]').click();
+ assert.equal(await p.locator('#palette').isVisible(),true);
+ return p;
+});
+prueba('El disparo de simulación no se guarda en el proyecto',async b=>{
+ const p=await abrir(b);
+ const result=await p.evaluate(()=>{
+  const t=state.devices.find(d=>d.type==='toma_doble');
+  state.wires.push({id:'prueba',a:{d:t.id,t:'F'},b:{d:t.id,t:'N'},pts:[],color:'negro',gauge:'12'});
+  setMode('sim');
+  const live=state.circuits.some(c=>c.tripped);
+  saveLocal();
+  const stored=JSON.parse(localStorage.getItem(PKEY(state.pid))).circuits.some(c=>c.tripped);
+  setMode('select');
+  return {live,stored,after:state.circuits.some(c=>c.tripped)};
+ });
+ assert.deepEqual(result,{live:true,stored:false,after:false});
+ return p;
+});
 
 // ---------------------------------------------------------------- 3D
 prueba('Vista 3D: se construye y dibuja',async b=>{

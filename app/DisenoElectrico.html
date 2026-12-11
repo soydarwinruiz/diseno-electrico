@@ -9,12 +9,14 @@
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;font-family:"Segoe UI",system-ui,Arial,sans-serif;font-size:13px;color:var(--tx);background:var(--bg);overflow:hidden}
 button,select,input{font:inherit}
-#app{display:grid;grid-template-rows:auto auto 1fr auto;grid-template-columns:220px 1fr 370px;height:100vh}
+#app{display:grid;grid-template-rows:auto auto 1fr auto;grid-template-columns:220px minmax(0,1fr) 370px;height:100vh}
 #sideBody table.t td.n{white-space:nowrap}
 .cc{border:1px solid #dde3ea;border-radius:6px;padding:6px;margin:6px 0;background:#fafbfd}
 .cc1{display:flex;gap:6px;align-items:center}.cc1 input{flex:1;padding:3px 5px;border:1px solid #c9d1db;border-radius:4px}
 .cc2{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.3fr) minmax(0,1fr);gap:4px 6px;margin-top:5px}.cc2 label{display:flex;flex-direction:column;font-size:11px;color:var(--mu)}.cc2 select{width:100%;padding:2px;border:1px solid #c9d1db;border-radius:4px;font-size:12px;color:var(--tx)}
 #menubar{grid-column:1/4;display:flex;align-items:center;gap:4px;padding:5px 8px;background:#12355f;color:#fff}
+#menubar{flex-wrap:wrap}
+#compactPanels{display:none}
 #menubar .brand{font-weight:700;font-size:15px;margin-right:14px;white-space:nowrap}
 #menubar .brand small{font-weight:400;opacity:.75;font-size:11px;margin-left:6px}
 #menubar button{background:transparent;color:#fff;border:1px solid transparent;border-radius:4px;padding:4px 8px;cursor:pointer;white-space:nowrap}
@@ -23,7 +25,7 @@ button,select,input{font:inherit}
 #menubar input{margin-left:auto;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:4px;padding:4px 8px;width:220px}
 #viewC{max-width:170px}
 @media (max-width:1500px){.tb{padding:4px 7px}}
-@media (max-width:1560px){#toolbar .lb{display:none}#toolbar .tb{padding-left:8px;padding-right:8px}#viewC{max-width:150px}}
+@media (max-width:1560px){#toolbar .tb{padding-left:8px;padding-right:8px}#viewC{max-width:150px}}
 #tourBox{position:fixed;z-index:3000;background:#fff;border:2px solid #1565c0;border-radius:10px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.25);font-size:14px;line-height:1.4}
 .tourOn{outline:3px solid #f9a825!important;outline-offset:2px;border-radius:6px;position:relative;z-index:2999}
 #toolbar{grid-column:1/4;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:5px 8px;background:#fff;border-bottom:1px solid var(--ln)}
@@ -207,6 +209,26 @@ table.t input,table.t select{width:100%;border:1px solid #d3dae3;border-radius:3
  #print .pg{page-break-after:always}
  #print table{font-size:10px}
 }
+@media(max-width:1100px){
+ #app{grid-template-columns:minmax(0,1fr);position:relative}
+ #menubar,#toolbar,#status{grid-column:1}
+ #compactPanels{display:flex;gap:4px}
+ #palette,#side{display:none;grid-column:1;grid-row:3;z-index:12;width:min(370px,90vw);max-height:100%;box-shadow:0 4px 18px #0003}
+ #app[data-panel="palette"] #palette{display:block;justify-self:start}
+ #app[data-panel="side"] #side{display:flex;justify-self:end}
+ #wrap{grid-column:1;min-height:0}
+ #status{flex-wrap:wrap}
+}
+@media(max-width:620px){
+ #menubar .brand{flex-basis:100%;margin:0}
+ #menubar input{width:min(150px,100%);margin-left:0}
+ #toolbar .grp{flex-wrap:wrap;max-width:100%}
+ #toolbar{gap:4px}
+ #status #hint,#status #hov,#status #coords{display:none}
+ #modal .box{max-width:calc(100vw - 24px)!important;overflow:auto}
+}
+.pi{width:100%;text-align:left;background:transparent;color:inherit}
+:focus-visible{outline:2px solid #1565c0;outline-offset:2px}
 </style>
 </head>
 <body>
@@ -242,6 +264,10 @@ table.t input,table.t select{width:100%;border:1px solid #d3dae3;border-radius:3
 <div id="app">
  <div id="menubar">
   <div class="brand">⚡ Diseño Eléctrico Residencial <span id="appVer" style="font-size:11px;font-weight:600;background:rgba(255,255,255,.18);border-radius:8px;padding:1px 6px"></span><small>RETIE · NTC 2050</small></div>
+  <div id="compactPanels">
+   <button data-panel-target="palette" aria-controls="palette" aria-expanded="false">Componentes</button>
+   <button data-panel-target="side" aria-controls="side" aria-expanded="false">Propiedades y revisión</button>
+  </div>
   <button data-m="lib" title="Todos sus proyectos guardados en este equipo">📂 Mis proyectos</button>
   <button id="fileMenu" title="Nuevo, abrir, guardar, exportar, imprimir">📁 Archivo ▾</button>
   <button data-m="print" title="Planos en PDF con rótulo, unifilar y materiales">🖨 Imprimir / PDF</button>
@@ -278,7 +304,7 @@ table.t input,table.t select{width:100%;border:1px solid #d3dae3;border-radius:3
    <button class="tb" data-a="dup" title="Duplicar (Ctrl+D)">⧉</button>
    <button class="tb" data-a="del" title="Eliminar (Supr)">🗑</button>
    <button class="tb" data-a="v3d" title="Ver la casa en 3D y recorrerla caminando (tecla 3)" style="font-weight:600">🧊 3D</button>
-   <button class="tb" data-a="pview" title="Ver el tablero real con sus tacos (T)">🗄<span class="lb"> Tablero</span></button>
+   <button class="tb" data-a="pview" title="Ver el tablero real con sus tacos (T)">🗄<span class="lb"> Ver tablero</span></button>
    <button class="tb" data-a="auto" title="Cablear automáticamente lo seleccionado (sin selección: todo lo que falta)">⚙<span class="lb"> Auto-conectar</span></button>
   </div>
   <div class="grp"><label title="Atenúa todo lo que no pertenece al circuito elegido">Ver: <select id="viewC"></select></label></div>
@@ -304,14 +330,14 @@ table.t input,table.t select{width:100%;border:1px solid #d3dae3;border-radius:3
   </div>
   <div id="sideBody"></div>
  </div>
- <div id="status"><span id="hint"></span><span id="hov"></span><span id="saved"></span><button id="muteBtn" title="Sonidos" style="border:0;background:none;cursor:pointer;font-size:14px">🔊</button><span id="coords"></span>
+ <div id="status"><span id="hint"></span><span id="hov"></span><span id="saved" role="status"></span><button id="saveRecovery" type="button" hidden>Guardar archivo…</button><button id="muteBtn" title="Sonidos" style="border:0;background:none;cursor:pointer;font-size:14px">🔊</button><span id="coords"></span>
   <span class="zc"><button data-a="zout" title="Alejar">−</button><span id="zoomTxt"></span><button data-a="zin" title="Acercar">+</button><button data-a="fit" title="Ver todo el plano">Ajustar</button>
   <label><input type="checkbox" id="showLabels" checked> etiquetas</label><label><input type="checkbox" id="showGrid" checked> cuadrícula</label><label><input type="checkbox" id="showDims" checked> cotas</label><label title="Muestra la tubería calculada con su diámetro y número de cables"><input type="checkbox" id="showPipe"> tubería</label></span></div>
 </div>
-<div id="toast"></div>
+<div id="toast" role="status"></div>
 <div id="updBar" style="display:none"></div>
 <div id="ctx"></div>
-<div id="modal"><div class="box" id="modalBox"></div></div>
+<div id="modal" role="dialog" aria-modal="true" aria-label="Diseño Eléctrico" tabindex="-1"><div class="box" id="modalBox"></div></div>
 <div id="print"></div>
 
 <script id="three-lib">/* three.js r160.1 — MIT License — Copyright © 2010-2023 three.js authors — https://threejs.org */
@@ -326,7 +352,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 </script>
 <script>
 "use strict";
-const APP_VERSION='2.1.0';
+const APP_VERSION='2.2.0';
 // =====================================================================
 //  Utilidades
 // =====================================================================
@@ -576,10 +602,16 @@ const circ=id=>state.circuits.find(c=>c.id===id);
 const cIdx=id=>state.circuits.findIndex(c=>c.id===id);
 const cName=id=>{const i=cIdx(id);return i<0?'—':'C'+(i+1)};
 const getPanel=()=>state.devices.find(d=>d.type==='tablero');
-const ser=()=>JSON.stringify({...state,view:undefined});
+const simulationProtection=new Map();
+function projectForStorage(){
+ const protect=simulationProtection.get(state);
+ if(!protect)return state;
+ return {...state,...protect.main,circuits:state.circuits.map(c=>protect.circuits.has(c)?{...c,...protect.circuits.get(c)}:c)};
+}
+const ser=()=>JSON.stringify({...projectForStorage(),view:undefined});
 
 function pushUndo(){undoS.push(ser()); if(undoS.length>150) undoS.shift(); redoS=[]}
-function restore(s){const v=state.view; state=JSON.parse(s); state.view=v; fixState(); sel.clear(); changed()}
+function restore(s){const v=state.view;endSimulation(); state=JSON.parse(s); state.view=v; fixState(); sel.clear(); changed()}
 function undo(){if(!undoS.length) return toast('Nada para deshacer'); redoS.push(ser()); restore(undoS.pop())}
 function redo(){if(!redoS.length) return; undoS.push(ser()); restore(redoS.pop())}
 function fixState(){
@@ -646,7 +678,7 @@ function adoptState(obj,keep){
 // ---- Imagen de fondo: se guarda aparte (IndexedDB) para no llenar el almacenamiento del proyecto ----
 const BGI={}; let idbP=null;
 function idb(){if(!idbP)idbP=new Promise((ok,no)=>{try{const q=indexedDB.open('disenoElectrico',1);q.onupgradeneeded=()=>q.result.createObjectStore('img');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)}catch(e){no(e)}});return idbP}
-function idbDo(m,...a){return idb().then(db=>new Promise((ok,no)=>{const t=db.transaction('img',m==='get'||m==='getAllKeys'?'readonly':'readwrite'),q=t.objectStore('img')[m](...a);q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)}))}
+function idbDo(m,...a){return idb().then(db=>new Promise((ok,no)=>{const t=db.transaction('img',m==='get'||m==='getAllKeys'?'readonly':'readwrite'),q=t.objectStore('img')[m](...a);t.oncomplete=()=>ok(q.result);t.onabort=()=>no(t.error);t.onerror=()=>no(t.error||q.error)}))}
 const bgLoading=new Set();
 function bgSrc(){const b=state.bg;if(!b)return null;if(b.src)return b.src;const id=b.img;if(!id)return null;if(BGI[id])return BGI[id];
  if(!bgLoading.has(id)){bgLoading.add(id);idbDo('get',id).then(v=>{if(v){BGI[id]=v;render()}else BGI[id]=''}).catch(()=>{BGI[id]=''})}return null}
@@ -668,10 +700,10 @@ function saveLocal(){
  if(SANDBOX) return;
  try{
   if(!state.pid) state.pid=uid();
-  localStorage.setItem(PKEY(state.pid),JSON.stringify(state)); localStorage.setItem('disenoElectrico.cur',state.pid);
+  localStorage.setItem(PKEY(state.pid),JSON.stringify(projectForStorage())); localStorage.setItem('disenoElectrico.cur',state.pid);
   libPut({id:state.pid,name:state.name,t:Date.now(),rooms:state.rooms.length,devs:state.devices.filter(isElec).length});
-  const t=new Date();$('#saved').textContent='✔ Guardado '+t.toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'})}
- catch(e){$('#saved').textContent='⚠ Sin guardar';if(!quotaWarned){quotaWarned=true;toast('No se pudo guardar en este equipo (espacio lleno, quizás por una imagen de fondo muy grande). Use Guardar para descargar el archivo.',true)}}}
+  $('#saveRecovery').hidden=true; const t=new Date();$('#saved').textContent='✔ Guardado en este navegador · '+t.toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'})}
+ catch(e){$('#saveRecovery').hidden=false;$('#saved').textContent='⚠ Sin guardar';if(!quotaWarned){quotaWarned=true;toast('No se pudo guardar en este equipo (espacio lleno, quizás por una imagen de fondo muy grande). Use Guardar para descargar el archivo.',true)}}}
 function loadLocal(){try{const cur=localStorage.getItem('disenoElectrico.cur'),s=(cur&&localStorage.getItem(PKEY(cur)))||localStorage.getItem('disenoElectrico.v1');if(s){adoptState(JSON.parse(s));if(!state.pid)state.pid=uid();saveLocal();return true}}catch(e){state=newState()}return false}
 
 // =====================================================================
@@ -737,22 +769,22 @@ function buildNet(withSwitches){
  return uf;
 }
 function simulate(){
- const msgs=[];
- for(let it=0;it<20;it++){
-  const uf=buildNet(true), pot=new Map(), panel=getPanel();
+ const msgs=[], trips=new Set(), uf=buildNet(true), panel=getPanel();
+ for(let it=0;it<=state.circuits.length;it++){
+  const pot=new Map();
   const add=(k,p,src)=>{const r=uf.f(k);if(!pot.has(r))pot.set(r,{p:new Set(),src:new Set()});const o=pot.get(r);o.p.add(p);if(src)o.src.add(src)};
   if(panel){
-   if(state.mainOn!==false) state.circuits.forEach(c=>{if(!c.on)return;
+   if(state.mainOn!==false) state.circuits.forEach(c=>{if(!c.on||trips.has(c.id))return;
     if(c.poles==2){add(panel.id+':C'+c.id+'a','L1',c.id);add(panel.id+':C'+c.id+'b','L2',c.id)}
     else add(panel.id+':C'+c.id+'a',c.fase==='B'?'L2':'L1',c.id)});
    add(panel.id+':N','N'); add(panel.id+':T','T');
   }
   let trip=new Set(), kind='';
   pot.forEach(o=>{const L=['L1','L2'].filter(x=>o.p.has(x));if(L.length&&(L.length>1||o.p.has('N')||o.p.has('T'))){o.src.forEach(s=>trip.add(s));kind=o.p.has('T')?'falla a tierra':'cortocircuito'}});
-  if(trip.size){trip.forEach(id=>{const c=circ(id);c.on=false;c.tripped=true;msgs.push(`¡${kind[0].toUpperCase()+kind.slice(1)} en ${cName(id)} (${c.name})! `+(kind==='falla a tierra'&&c.dif?'El taco diferencial detectó la corriente que se escapaba por la tierra y cortó en milésimas de segundo (así protege a las personas).':kind==='falla a tierra'?'El taco se disparó al instante. Con un taco diferencial o un GFCI la protección también cubre fugas pequeñas que pasan por una persona.':'El taco se disparó al instante.'))});continue}
+  if(trip.size){trip.forEach(id=>{const c=circ(id);trips.add(id);msgs.push(`¡${kind[0].toUpperCase()+kind.slice(1)} en ${cName(id)} (${c.name})! `+(kind==='falla a tierra'&&c.dif?'El taco diferencial detectó la corriente que se escapaba por la tierra y cortó en milésimas de segundo (así protege a las personas).':kind==='falla a tierra'?'El taco se disparó al instante. Con un taco diferencial o un GFCI la protección también cubre fugas pequeñas que pasan por una persona.':'El taco se disparó al instante.'))});continue}
   const P=(d,k)=>{const o=pot.get(uf.f(d.id+':'+k));return o?[...o.p][0]:null};
   const SRC=(d,k)=>{const o=pot.get(uf.f(d.id+':'+k));return o?[...o.src]:[]};
-  const res={dev:{},live:new Map(),msgs,amps:{},A:0,B:0,nA:0,nB:0,W:0};
+  const res={dev:{},live:new Map(),msgs,trips,amps:{},A:0,B:0,nA:0,nB:0,W:0};
   const addLoad=(d,W,V,srcs)=>{const cid=srcs[0];if(!cid||!W)return;const c=circ(cid);const I=W/V;res.amps[cid]=(res.amps[cid]||0)+I;
    if(c.poles==2){res.A+=I;res.B+=I}else if(c.fase==='B'){res.B+=I;res.nB+=I}else{res.A+=I;res.nA+=I} res.W+=W; res.dev[d.id].w=W};
   state.devices.forEach(d=>{
@@ -775,7 +807,7 @@ function simulate(){
   res.pk=key=>{const o=pot.get(uf.f(key));return o?[...o.p]:[]};
   return res;
  }
- return {dev:{},live:new Map(),msgs,amps:{},A:0,B:0,nA:0,nB:0,W:0};
+ return {dev:{},live:new Map(),msgs,trips,amps:{},A:0,B:0,nA:0,nB:0,W:0};
 }
 
 // =====================================================================
@@ -901,7 +933,7 @@ function worldSVG(o){
 }
 function render(){
  RW=roomWalls();
- if(mode==='sim'||mode==='meter'){simRes=simulate(); if(simRes.msgs.length){toast(simRes.msgs.join(' '),true);sfx('trip')}
+ if(mode==='sim'||mode==='meter'){simRes=simulate();
   freshOn=new Set(); const now={}; Object.entries(simRes.dev).forEach(([id,r])=>{const d=dev(id);const on=CAT[d.type].kind==='t220'?r.act:r.on;now[id]=on;if(on&&!prevOn[id]){freshOn.add(id);if(d.type==='timbre')sfx('ding')}}); prevOn=now;
  } else {simRes=null;prevOn={};freshOn=new Set()}
  const v=state.view;
@@ -1046,10 +1078,10 @@ function buildPalette(){
  if(tab==='plano'){
   h+=`<h4>1. Espacios</h4><div class="note" style="margin:2px 0 6px">• Elija el tipo y arrastre un rectángulo.<br>• <b>Arrastre un espacio</b> para moverlo: se ancla solo al vecino (línea rosada).<br>• Arrastre un <b>muro</b> o los cuadritos azules para cambiar medidas.<br>• Alt: mover sin imán.</div><div class="rchips">${Object.entries(ROOMT).map(([k,v])=>`<button data-room="${k}" style="background:${ROOMC[k]}">${v.split(' /')[0]}</button>`).join('')}</div>`;
   h+=`<div class="btnrow" style="margin:6px 0"><button class="btn" data-pmode="wall">🧱 Muro suelto</button></div>`;
-  h+=`<h4>Plantillas</h4>${Object.entries(TEMPLATES).map(([k,t])=>`<div class="pi" data-tpl="${k}" title="Insertar plantilla">${tplThumb(t)}<span>${esc(t.n)}<br><small style="color:var(--mu)">${t.d}</small></span></div>`).join('')}`;
+  h+=`<h4>Plantillas</h4>${Object.entries(TEMPLATES).map(([k,t])=>`<button type="button" class="pi" data-tpl="${k}" title="Insertar plantilla">${tplThumb(t)}<span>${esc(t.n)}<br><small style="color:var(--mu)">${t.d}</small></span></button>`).join('')}`;
  }
  h+=`<input id="psearch" placeholder="🔍 Buscar${tab==='plano'?' puerta, mueble…':' aparato…'}" autocomplete="off">`;
- Object.entries(groups).forEach(([g,ks])=>{const mine=tab==='plano'?PLAN.includes(g):!PLAN.includes(g);h+=`<div class="pg" data-mine="${mine?1:0}" style="${mine?'':'display:none'}"><h4>${g}</h4>`+ks.map(k=>`<div class="pi" draggable="true" data-type="${k}" data-q="${norm(CAT[k].n+' '+g)}" title="${esc(CAT[k].n)}${CAT[k].note?'\n\n'+esc(CAT[k].note):''}">${thumb(k)}<span>${esc(CAT[k].n)}</span></div>`).join('')+`</div>`});
+ Object.entries(groups).forEach(([g,ks])=>{const mine=tab==='plano'?PLAN.includes(g):!PLAN.includes(g);h+=`<div class="pg" data-mine="${mine?1:0}" style="${mine?'':'display:none'}"><h4>${g}</h4>`+ks.map(k=>`<button type="button" class="pi" draggable="true" data-type="${k}" data-q="${norm(CAT[k].n+' '+g)}" title="${esc(CAT[k].n)}${CAT[k].note?'\n\n'+esc(CAT[k].note):''}">${thumb(k)}<span>${esc(CAT[k].n)}</span></button>`).join('')+`</div>`});
  h+=`<div class="note" style="margin-top:12px">Clic en un aparato y clic en el plano, o <b>arrástrelo</b> al plano. Interruptores y tomas se pegan solos al muro más cercano mirando hacia el espacio (mantenga <b>Alt</b> para ubicarlos libremente). <b>R</b> rota. <b>Esc</b> termina.</div>`;
  $('#palette').innerHTML=h;
  $('#palette').querySelectorAll('[data-pt]').forEach(b=>b.onclick=()=>{settings.ptab=b.dataset.pt;buildPalette();setMode(mode==='place'?'select':mode)});
@@ -1073,16 +1105,42 @@ const HINTS={
  sim:'SIMULACIÓN: clic en interruptores para accionarlos · clic en tomacorrientes para conectar aparatos · T: ver el tablero con sus tacos',
  place:'Clic para colocar · Se pega al muro más cercano (Alt: libre) · Puertas: abren hacia el lado del ratón · R: rotar · Esc: terminar'
 };
+function tripProtection(c){
+ let protect=simulationProtection.get(state);
+ if(!protect){protect={main:{},circuits:new Map()};simulationProtection.set(state,protect)}
+ if(c){
+  if(!protect.circuits.has(c))protect.circuits.set(c,{on:c.on,tripped:c.tripped});
+  c.on=false;c.tripped=true;
+ }else{
+  if(!Object.hasOwn(protect.main,'mainOn'))protect.main={mainOn:state.mainOn,mainTrip:state.mainTrip};
+  state.mainOn=false;state.mainTrip=true;
+ }
+}
+function endSimulation(){
+ const protect=simulationProtection.get(state);
+ if(!protect)return;
+ Object.assign(state,protect.main);
+ protect.circuits.forEach((before,c)=>Object.assign(c,before));
+ simulationProtection.delete(state);
+ ovAcc={};
+}
+function advanceSimulation(){
+ if(mode!=='sim'&&mode!=='meter')return;
+ const result=simulate();
+ result.trips.forEach(id=>tripProtection(circ(id)));
+ if(result.msgs.length){toast(result.msgs.join(' '),true);sfx('trip')}
+}
 function setMode(m){
+ if(m!=='sim'&&m!=='meter')endSimulation();
  mode=m; wireDraft=null; wallDraft=null; if(m!=='measure') measure=null; if(m!=='calib') calib=null; if(m!=='meter'){meterP={r:null,b:null};const mm=document.getElementById('meterBox');if(mm)mm.style.display='none'} if(m!=='sim'&&m!=='meter') diagTarget=null;
  if(m==='sim'&&getPanel()&&!pv.autoOpened&&!pv.open){pv.autoOpened=true;setTimeout(()=>toast('Consejo: pulse 🗄 Tablero (tecla T) para ver los tacos, el medidor y las corrientes mientras simula.'),50)}
  if(m!=='place') placeType=null;
  if(m==='room'&&!settings.roomType) settings.roomType='alcoba';
  document.querySelectorAll('#palette [data-room]').forEach(b=>b.classList.toggle('on',m==='room'&&settings.roomType===b.dataset.room));
- document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('on',b.dataset.mode===m));
+ document.querySelectorAll('[data-mode]').forEach(b=>{const active=b.dataset.mode===m;b.classList.toggle('on',active);b.setAttribute('aria-pressed',active)});
  document.querySelectorAll('.pi').forEach(el=>el.classList.toggle('on',el.dataset.type===placeType));
  $('#hint').textContent=(m==='place'&&placeType?'Colocando «'+CAT[placeType].n+'». ':'')+HINTS[m];
- render(); renderSide();
+ advanceSimulation(); render(); renderSide();
 }
 function buildToolbar(){
  $('#swatches').innerHTML=Object.entries(COLORS).map(([k,c])=>`<span class="sw ${k===settings.color?'on':''}" data-col="${k}" title="${c.n}" style="background:${c.stripe?`repeating-linear-gradient(45deg,${c.c} 0 4px,${c.stripe} 4px 8px)`:c.c}"></span>`).join(' ');
@@ -1392,6 +1450,19 @@ function onDbl(e){
 //  Teclado
 // =====================================================================
 window.addEventListener('keydown',e=>{
+ const dialog=$('#modal');
+ if(dialog.classList.contains('show')){
+  if(e.key==='Escape'){e.preventDefault();closeModal()}
+  if(e.key==='Tab'){
+   const controls=[...dialog.querySelectorAll('button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled)')].filter(el=>el.getClientRects().length);
+   const first=controls[0],last=controls.at(-1);
+   if(document.activeElement===dialog||(e.shiftKey?document.activeElement===first:document.activeElement===last)){
+    e.preventDefault();(e.shiftKey?last:first)?.focus();
+   }
+  }
+  return;
+ }
+ if(e.key==='Enter'||e.key===' '){if(document.activeElement.matches('button,a[href]'))return}
  const typing=['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName);
  if(V3.open&&!typing){if(e.key==='Escape'&&V3.mode!=='walk'){v3Close();return} if(e.key==='3'){v3Close();return} if(e.key.startsWith('Arrow')||e.key===' ')e.preventDefault(); return}
  if(e.ctrlKey&&e.key.toLowerCase()==='s'){e.preventDefault();saveFile(false);return}
@@ -1424,7 +1495,7 @@ window.addEventListener('keyup',e=>{if(e.key===' ')spaceDown=false;if(e.key==='A
 // =====================================================================
 //  Acciones de edición
 // =====================================================================
-function changed(undoable){if(SANDBOX)return; if(V3.open){if(v3Sig()!==V3.sig)v3Build();else v3Sim()}syncFases();saveLocal();render();renderSide()}
+function changed(undoable){if(SANDBOX)return; if(V3.open){if(v3Sig()!==V3.sig)v3Build();else v3Sim()}syncFases();advanceSimulation();saveLocal();render();renderSide()}
 function delSel(){
  if(!sel.size) return; pushUndo();
  sel.forEach(k=>{if(k[0]!=='d')return;const d=dev(k.slice(2));if(!d||d.type!=='derivacion')return;const ws=wiresAt(d.id,'J');if(ws.length!==2)return;const [w1,w2]=ws;
@@ -1776,8 +1847,8 @@ function check(){
  {const VD=vdrops(); state.circuits.forEach((c,i)=>{const v=VD[c.id]; if(v&&v.vd>3) W(`C${i+1} (${c.name}): caída de tensión de ${f1(v.vd)} % hasta la salida más lejana (${f0(v.L)} m de cable). Se recomienda máximo 3 % en circuitos ramales: use un calibre mayor o reparta la carga. [NTC 2050 Secc. 210-19, nota]`,'c:'+c.id)})}
  const hasRoom=t=>state.rooms.some(r=>r.type===t);
  if(hasRoom('cocina')&&state.circuits.filter(c=>c.kind==='cocina'&&c.breaker>=20).length<2) E('La cocina requiere mínimo DOS circuitos de 20 A para pequeños artefactos. [NTC 2050 Secc. 210-11(c)(1) y 210-52(b)]');
- if(hasRoom('lavadero')&&!state.circuits.some(c=>c.kind==='lavanderia')) E('Se requiere un circuito de 20 A exclusivo para la zona de lavandería. [NTC 2050 Secc. 210-11(c)(2)]');
- if(hasRoom('bano')&&!state.circuits.some(c=>c.kind==='bano')) E('Se requiere al menos un circuito de 20 A para los tomacorrientes de baño. [NTC 2050 Secc. 210-11(c)(3)]');
+ if(hasRoom('lavadero')&&!state.circuits.some(c=>c.kind==='lavanderia'&&c.breaker>=20)) E('Se requiere un circuito de 20 A exclusivo para la zona de lavandería. [NTC 2050 Secc. 210-11(c)(2)]');
+ if(hasRoom('bano')&&!state.circuits.some(c=>c.kind==='bano'&&c.breaker>=20)) E('Se requiere al menos un circuito de 20 A para los tomacorrientes de baño. [NTC 2050 Secc. 210-11(c)(3)]');
  state.devices.forEach(d=>{
   if(!isElec(d)) return;
   const C=CAT[d.type], r=roomOf(d), c=d.c&&circ(d.c);
@@ -1964,10 +2035,10 @@ function sideProp(B){
   [hasP,'Colocar el tablero','Colocar',()=>{placeType='tablero';setMode('place')}],
   [nDev>=3,'Ubicar luces, interruptores y tomas','Buscar',()=>$('#psearch').focus()],
   [nDev>0&&unw===0,'Cablear'+(unw&&nDev?` (faltan ${unw})`:''),'⚙ Automático',()=>autoWireAll()],
-  [state.wires.length>0&&nE===0,'Revisar normas'+(nE?` (${nE} errores)`:''),'Ver',()=>{sideTab='check';renderSide()}],
-  [false,'Probar encendiendo luces','▶ Simular',()=>setMode('sim')]];
- h+=`<h3>🚀 Primeros pasos</h3><ul class="steps">${steps.map((st,i)=>`<li class="${st[0]?'done':''}"><span class="ck">${st[0]?'✔':i+1}</span><b>${st[1]}</b><button class="btn" data-step="${i}">${st[2]}</button></li>`).join('')}</ul>`;
- if(state.rooms.length) h+=`<h3>⚡ Diseño automático</h3><div class="btnrow"><button class="btn" id="adT">🔌 Tomas en todos los espacios</button><button class="btn" id="adL">💡 Luces e interruptores</button><button class="btn pri" id="adA">✨ Todo</button></div><label style="display:flex;gap:6px;align-items:center;font-size:12px;color:var(--mu)"><input type="checkbox" id="adSw" ${settings.autoSw!==false?'checked':''}> Al poner una luz en un espacio sin interruptor, agregar el interruptor junto a la puerta</label>`;
+  [state.wires.length>0&&nE===0,'Revisar instalación'+(nE?` (${nE} errores)`:''),'Ver',()=>{sideTab='check';renderSide()}],
+  [mode==='sim','Probar encendiendo luces','▶ Simular',()=>setMode('sim')]];
+ h+=`<details ${steps.slice(0,5).every(st=>st[0])&&mode==='sim'?'':'open'}><summary><b>Primeros pasos</b></summary><ul class="steps">${steps.map((st,i)=>`<li class="${st[0]?'done':''}"><span class="ck">${st[0]?'✔':i+1}</span><b>${st[1]}</b><button class="btn" data-step="${i}">${st[2]}</button></li>`).join('')}</ul></details>`;
+ if(state.rooms.length) h+=`<h3>⚡ Diseño automático</h3><div class="btnrow"><button class="btn" id="adT">🔌 Tomas en todos los espacios</button><button class="btn" id="adL">💡 Luces e interruptores</button><button class="btn pri" id="adA">✨ Diseñar todos los espacios</button></div><label style="display:flex;gap:6px;align-items:center;font-size:12px;color:var(--mu)"><input type="checkbox" id="adSw" ${settings.autoSw!==false?'checked':''}> Al poner una luz en un espacio sin interruptor, agregar el interruptor junto a la puerta</label>`;
  h+=`<label style="display:flex;gap:6px;align-items:center;font-size:12px;color:var(--mu);margin-top:4px"><input type="checkbox" id="adWR" ${settings.wallRoute!==false?'checked':''}> Trazar los cables por los muros (como en la obra)</label>${state.wires.length?'<div class="btnrow"><button class="btn" id="adRR">↺ Rehacer las rutas de todos los cables</button></div>':''}`;
  h+=`<h3>📐 Proyecto</h3>`+row('Nombre',`<input id="pName" value="${esc(state.name)}">`)+
   row('Tamaño de íconos',`<input id="pScale" type="range" min=".5" max="2" step=".1" value="${state.iconScale}">`)+
@@ -2219,7 +2290,7 @@ document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{sideTab=b.da
 function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 async function saveFile(as){
  if(state.bg&&state.bg.img&&!BGI[state.bg.img]){try{BGI[state.bg.img]=await idbDo('get',state.bg.img)||''}catch(e){}}
- const bgx=state.bg?{...state.bg,src:bgSrc()||undefined}:null, data=JSON.stringify({...state,bg:bgx,view:undefined,app:'DisenoElectrico',appVersion:APP_VERSION},null,1), name=(state.name||'proyecto').replace(/[\\/:*?"<>|]/g,'_')+'.elec.json';
+ const bgx=state.bg?{...state.bg,src:bgSrc()||undefined}:null, data=JSON.stringify({...projectForStorage(),bg:bgx,view:undefined,app:'DisenoElectrico',appVersion:APP_VERSION},null,1), name=(state.name||'proyecto').replace(/[\\/:*?"<>|]/g,'_')+'.elec.json';
  try{
   if(window.showSaveFilePicker){
    if(!fileHandle||as) fileHandle=await showSaveFilePicker({suggestedName:name,types:[{description:'Proyecto de diseño eléctrico',accept:{'application/json':['.json']}}]});
@@ -2229,8 +2300,8 @@ async function saveFile(as){
  download(new Blob([data],{type:'application/json'}),name); toast('Proyecto descargado como «'+name+'»');
 }
 $('#fileIn').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{let s;try{s=JSON.parse(r.result)}catch(x){throw new Error('no es un archivo JSON (puede estar incompleto o dañado)')}saveLocal();adoptState(s,{pid:uid()});resetSession();settings.ptab=undefined;buildPalette();changed();fitView();toast('Proyecto abierto ✔ (quedó también en 📂 Mis proyectos)')}catch(err){toast('No se abrió el archivo: '+(err&&err.message||'no es un proyecto válido')+'. Su proyecto actual no se modificó.',true);render()}};r.onerror=()=>toast('No se pudo leer el archivo.',true);if(f.size>60e6){toast('El archivo es demasiado grande para ser un proyecto.',true);e.target.value='';return}r.readAsText(f);e.target.value=''};
-$('#bkIn').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(!confirm('¿Restaurar el respaldo? Los proyectos del respaldo se agregan a 📂 Mis proyectos; si alguno ya existe, se reemplaza por la copia del respaldo.'))return;
- f.text().then(restoreBackup).then(r=>{toast(`Respaldo restaurado: ${r.n} proyecto${r.n==1?'':'s'}${r.bad?' ('+r.bad+' elementos dañados se omitieron)':''} ✔`);if($('#modal').classList.contains('show'))openLib()}).catch(err=>toast('No se pudo restaurar: '+err.message,true))};
+$('#bkIn').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(!confirm('¿Restaurar el respaldo? Los proyectos del respaldo se agregan a 📂 Mis proyectos; si alguno ya existe, se restaura como una copia independiente.'))return;
+ f.text().then(restoreBackup).then(r=>{toast(`Respaldo restaurado: ${r.n} proyecto${r.n==1?'':'s'}${r.copies?' · '+r.copies+' como copia':''}${r.bad?' · '+r.bad+' elementos no se recuperaron':''}`);if($('#modal').classList.contains('show'))openLib(false)}).catch(err=>toast('No se pudo restaurar: '+err.message,true))};
 $('#imgIn').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const img=new Image();img.onload=()=>{
  const wm=parseFloat((prompt('¿Cuál es el ANCHO aproximado que representa la imagen, en metros? (Después podrá calibrarla exacto con 2 puntos.)','12')||'12').replace(',','.'))||12;
  const data=shrinkImage(img),id=uid();BGI[id]=data;const kb=Math.round(data.length*.75/1024);
@@ -2273,26 +2344,26 @@ function printDoc(){
  <p style="font-size:10px">Documento de apoyo generado con Diseño Eléctrico Residencial v${APP_VERSION}. El diseño definitivo debe ser revisado y firmado por un profesional competente con matrícula, conforme al RETIE vigente y la NTC 2050.</p></div><div class="pside">${rot(3,'Materiales y observaciones')}</div></div>`;
  setTimeout(()=>window.print(),80);
 }
-function resetSession(){undoS=[];redoS=[];sel=new Set();fileHandle=null;wireDraft=null;wallDraft=null;ovAcc={};settings.viewC='';pv.hoverC=''}
+function resetSession(){simulationProtection.clear();undoS=[];redoS=[];sel=new Set();fileHandle=null;wireDraft=null;wallDraft=null;ovAcc={};settings.viewC='';pv.hoverC=''}
 function newProject(name){saveLocal();state=newState();state.pid=uid();if(name)state.name=name;resetSession();settings.ptab='plano';buildPalette();setMode('select');changed();fitView()}
 function openProject(id){const raw=localStorage.getItem(PKEY(id));if(!raw)return toast('No se encontró el proyecto.',true);saveLocal();try{adoptState(JSON.parse(raw))}catch(e){return toast('Ese proyecto está dañado y no se pudo abrir: '+e.message,true)}resetSession();settings.ptab=undefined;buildPalette();setMode('select');changed();fitView();toast('Proyecto abierto: '+state.name)}
 const ago=t=>{const m=Math.round((Date.now()-t)/60000);return m<1?'hace un momento':m<60?`hace ${m} min`:m<1440?`hace ${Math.round(m/60)} h`:new Date(t).toLocaleDateString('es-CO')};
-function openLib(){
- saveLocal(); const ix=libIndex().sort((a,b)=>b.t-a.t);
+function openLib(save=true){
+ if(save!==false)saveLocal(); const ix=libIndex().sort((a,b)=>b.t-a.t);
  $('#modalBox').classList.remove('learn'); $('#modalBox').style.maxWidth='900px';
  $('#modalBox').innerHTML=`<h2>📂 Mis proyectos</h2><p style="color:#555;margin-top:-6px">Se guardan solos en este equipo. Para llevarlos a otro computador use <b>Guardar</b> (descarga un archivo).</p>
   <div class="btnrow"><button class="btn pri" id="lbNew">+ Proyecto nuevo</button><button class="btn" id="lbSample">🏠 Nueva casa de ejemplo</button><button class="btn" id="lbFile">📄 Abrir un archivo…</button></div>
   <div class="note" style="margin:8px 0">🛟 <b>Respaldo:</b> sus proyectos viven en este navegador; si se borran los datos de navegación, se pierden. Haga un respaldo de vez en cuando.${(()=>{const l=+(localStorage.getItem(BK_LAST)||0);return l?' Último: '+ago(l)+'.':' Aún no ha hecho ninguno.'})()}
-   <div class="btnrow" style="margin-top:6px"><button class="btn pri" id="lbBk">🛟 Respaldar todo</button><button class="btn" id="lbRs">♻ Restaurar respaldo…</button>${window.showDirectoryPicker?`<button class="btn" id="lbDir">📁 ${bkDir?'Cambiar carpeta de copias automáticas':'Copias automáticas en una carpeta…'}</button>`:''}</div></div>
+   <div class="btnrow" style="margin-top:6px"><button class="btn pri" id="lbBk">🛟 Respaldar biblioteca…</button><button class="btn" id="lbRs">♻ Restaurar respaldo…</button>${window.showDirectoryPicker?`<button class="btn" id="lbDir">📁 ${bkDir?'Cambiar carpeta de copias automáticas':'Copias automáticas en una carpeta…'}</button>`:''}</div></div>
   <table class="t" style="font-size:13px"><tr><th>Proyecto</th><th>Modificado</th><th>Espacios</th><th>Aparatos</th><th></th></tr>${ix.map(x=>`<tr ${x.id===state.pid?'style="background:#eef4fc"':''}><td><b>${esc(x.name)}</b>${x.id===state.pid?' <span class="chip" style="background:#1565c0">abierto</span>':''}</td><td>${ago(x.t)}</td><td class="n">${x.rooms}</td><td class="n">${x.devs}</td>
    <td style="white-space:nowrap"><button class="btn" data-lo="${x.id}" ${x.id===state.pid?'disabled':''}>Abrir</button> <button class="btn" data-ld="${x.id}">Duplicar</button> <button class="btn danger" data-lx="${x.id}">Eliminar</button></td></tr>`).join('')}</table>
-  <div class="btnrow"><button class="btn" onclick="$('#modal').classList.remove('show')">Cerrar</button></div>`;
- $('#modal').classList.add('show');
- $('#lbNew').onclick=()=>{$('#modal').classList.remove('show');newProject('Proyecto nuevo');toast('Proyecto nuevo creado. El anterior quedó guardado en 📂 Mis proyectos.')};
- $('#lbSample').onclick=()=>{$('#modal').classList.remove('show');saveLocal();buildSample();state.pid=uid();resetSession();settings.ptab=undefined;buildPalette();setMode('select');changed();fitView()};
- $('#lbFile').onclick=()=>{$('#modal').classList.remove('show');$('#fileIn').click()};
+  <div class="btnrow"><button class="btn" onclick="closeModal()">Cerrar</button></div>`;
+ showModal();
+ $('#lbNew').onclick=()=>{closeModal();newProject('Proyecto nuevo');toast('Proyecto nuevo creado. El anterior quedó guardado en 📂 Mis proyectos.')};
+ $('#lbSample').onclick=()=>{closeModal();saveLocal();buildSample();state.pid=uid();resetSession();settings.ptab=undefined;buildPalette();setMode('select');changed();fitView()};
+ $('#lbFile').onclick=()=>{closeModal();$('#fileIn').click()};
  $('#lbBk').onclick=()=>backupNow().then(openLib); $('#lbRs').onclick=()=>$('#bkIn').click(); if($('#lbDir'))$('#lbDir').onclick=()=>bkChooseDir().then(openLib);
- document.querySelectorAll('[data-lo]').forEach(b=>b.onclick=()=>{$('#modal').classList.remove('show');openProject(b.dataset.lo)});
+ document.querySelectorAll('[data-lo]').forEach(b=>b.onclick=()=>{closeModal();openProject(b.dataset.lo)});
  document.querySelectorAll('[data-ld]').forEach(b=>b.onclick=()=>{const raw=localStorage.getItem(PKEY(b.dataset.ld));if(!raw)return;const st=JSON.parse(raw);st.pid=uid();st.name=st.name+' (copia)';try{localStorage.setItem(PKEY(st.pid),JSON.stringify(st));libPut({id:st.pid,name:st.name,t:Date.now(),rooms:st.rooms.length,devs:st.devices.length})}catch(e){toast('No hay espacio para duplicar.',true)}openLib()});
  document.querySelectorAll('[data-lx]').forEach(b=>b.onclick=()=>{const x=ix.find(y=>y.id===b.dataset.lx);if(!confirm(`¿Eliminar el proyecto «${x.name}»? No se puede deshacer.`))return;localStorage.removeItem(PKEY(x.id));Object.keys(localStorage).filter(k=>k.startsWith('disenoElectrico.snap.'+x.id+'.')).forEach(k=>localStorage.removeItem(k));localStorage.setItem(LIBK,JSON.stringify(libIndex().filter(y=>y.id!==x.id)));
   if(x.id===state.pid){const other=libIndex().sort((a,b)=>b.t-a.t)[0];if(other){openProject(other.id)}else{state=newState();state.pid=uid();resetSession();changed()}}openLib()});
@@ -2312,16 +2383,70 @@ async function backupNow(){const data=await backupData();
  if(bkDir){try{await bkWrite(data);toast('Respaldo guardado en la carpeta elegida ✔');return}catch(e){}}
  download(new Blob([data],{type:'application/json'}),bkName());bkMark();toast('Respaldo descargado: guárdelo en una memoria USB o en la nube.')}
 async function restoreBackup(text){
- let o; try{o=JSON.parse(text)}catch(e){throw new Error('el archivo no es JSON')}
- if(!o||o.app!=='DisenoElectrico-respaldo'||!o.items||typeof o.items!=='object') throw new Error('no es un respaldo del Diseño Eléctrico');
- let n=0,bad=0; const keyRe=/^disenoElectrico\.(p\.[a-z0-9]{1,24}|snap\.[a-z0-9]{1,24}\.[a-z0-9]{1,24}|precios)$/;
- for(const [k,v] of Object.entries(o.items)){if(!keyRe.test(k)||typeof v!=='string'){bad++;continue}
-  try{const j=JSON.parse(v); if(k==='disenoElectrico.precios'){const L={};Object.entries(j||{}).forEach(([a,b])=>{if(typeof b==='number'&&isFinite(b)&&a.length<200&&!/[<>`]/.test(a))L[a]=b});localStorage.setItem(k,JSON.stringify(L));continue}
-   const c=sanitizeProject(j); if(k.startsWith('disenoElectrico.p.')){c.pid=k.slice(18);n++;libPut({id:c.pid,name:c.name,t:Date.now(),rooms:c.rooms.length,devs:c.devices.filter(isElec).length})}
-   if(c.bg&&c.bg.src&&!c.bg.img){const id=uid();await idbDo('put',c.bg.src,id).catch(()=>{});c.bg.img=id;delete c.bg.src}
-   localStorage.setItem(k,JSON.stringify(c))}catch(e){bad++}}
- for(const [id,v] of Object.entries(o.images||{})) if(/^[a-z0-9]{1,24}$/.test(id)&&typeof v==='string'&&IMG_RE.test(v)){BGI[id]=v;await idbDo('put',v,id).catch(()=>{})}
- return {n,bad}}
+ let backup;
+ try{backup=JSON.parse(text)}catch(e){throw new Error('el archivo no es JSON')}
+ if(!backup||backup.app!=='DisenoElectrico-respaldo'||!backup.items||typeof backup.items!=='object'||Array.isArray(backup.items))throw new Error('no es un respaldo del Diseño Eléctrico');
+ const projects=new Map(), snapshots=new Map(), images=new Map();
+ let prices=null, n=0, bad=0, copies=0;
+ for(const [key,value] of Object.entries(backup.items)){
+  try{
+   if(typeof value!=='string')throw new Error('entrada inválida');
+   const data=JSON.parse(value);
+   const project=/^disenoElectrico\.p\.([a-z0-9]{1,24})$/.exec(key);
+   const snapshot=/^disenoElectrico\.snap\.([a-z0-9]{1,24})\.([a-z0-9]{1,24})$/.exec(key);
+   if(project)projects.set(project[1],sanitizeProject(data));
+   else if(snapshot)snapshots.set(snapshot[1]+'.'+snapshot[2],sanitizeProject(data));
+   else if(key===PRICE_KEY){
+    prices=Object.fromEntries(Object.entries(data||{}).filter(([name,value])=>name.length<200&&!/[<>`]/.test(name)&&Number.isFinite(value)));
+   }else bad++;
+  }catch(e){bad++}
+ }
+ async function restoreImage(project){
+  const bg=project.bg;
+  if(!bg)return;
+  const src=bg.src||backup.images?.[bg.img];
+  if(typeof src!=='string'||src.length>=40e6||!IMG_RE.test(src)){project.bg=null;bad++;return}
+  let id=images.get(src);
+  if(!id){id=uid();await idbDo('put',src,id);images.set(src,id)}
+  bg.img=id;
+  delete bg.src;
+ }
+ for(const [oldId,project] of projects){
+  const collision=oldId===state.pid||localStorage.getItem(PKEY(oldId))!==null;
+  const id=collision?uid():oldId;
+  const writes=[];
+  try{
+   project.pid=id;
+   if(collision)project.name=(project.name+' (restaurado)').slice(0,500);
+   await restoreImage(project);
+   const versions=[];
+   for(const version of Array.isArray(project.snaps)?project.snaps:[]){
+    const snapshot=snapshots.get(oldId+'.'+version?.id);
+    if(!snapshot){bad++;continue}
+    snapshot.pid=id;
+    await restoreImage(snapshot);
+    versions.push(version);
+    writes.push(['disenoElectrico.snap.'+id+'.'+version.id, JSON.stringify(snapshot)]);
+   }
+   project.snaps=versions;
+   writes.push([PKEY(id),JSON.stringify(project)]);
+   const previous=new Map(writes.map(([key])=>[key,localStorage.getItem(key)]));
+   try{
+    writes.forEach(([key,value])=>localStorage.setItem(key,value));
+    libPut({id,name:project.name,t:Date.now(),rooms:project.rooms.length,devs:project.devices.filter(isElec).length});
+   }catch(error){
+    previous.forEach((value,key)=>{if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,value)});
+    throw error;
+   }
+   n++;
+   if(collision)copies++;
+  }catch(e){bad++}
+ }
+ if(prices){
+  try{localStorage.setItem(PRICE_KEY,JSON.stringify({...prices,...priceList()}))}catch(e){bad++}
+ }
+ return {n,bad,copies};
+}
 // Copia automática a una carpeta (si el navegador lo permite)
 let bkDir=null;
 async function bkWrite(data){const fh=await bkDir.getFileHandle(bkName(),{create:true}),w=await fh.createWritable();await w.write(data);await w.close();bkMark()}
@@ -2338,7 +2463,7 @@ const REL_API='https://api.github.com/repos/soydarwinruiz/diseno-electrico/relea
 const QS=new URLSearchParams(location.search), FROM_EXE=QS.get('exe')==='1';
 function verNewer(a,b){const A=a.replace(/^v/,'').split('.').map(Number),B=b.replace(/^v/,'').split('.').map(Number);for(let i=0;i<3;i++){if((A[i]||0)!==(B[i]||0))return (A[i]||0)>(B[i]||0)}return false}
 const mdLite=t=>esc(t||'').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').split(/\r?\n/).map(l=>/^\s*[-*] /.test(l)?'<li>'+l.replace(/^\s*[-*] /,'')+'</li>':(l.trim()?'<p>'+l+'</p>':'')).join('').replace(/(<li>.*?<\/li>)+/g,m=>'<ul>'+m+'</ul>');
-function showNotes(rel){$('#modalBox').classList.remove('learn');$('#modalBox').style.maxWidth='720px';$('#modalBox').innerHTML=`<h2>🎉 ${esc(rel.name||rel.tag_name)}</h2>${mdLite(rel.body)}<div class="btnrow">${rel.zip&&!FROM_EXE?`<a class="btn pri" href="${rel.zip}" target="_blank" style="text-decoration:none">⬇ Descargar</a>`:''}<a class="btn" href="${REL_PAGE}" target="_blank" style="text-decoration:none">Ver todas las versiones</a><button class="btn" onclick="$('#modal').classList.remove('show')">Cerrar</button></div>`;$('#modal').classList.add('show')}
+function showNotes(rel){$('#modalBox').classList.remove('learn');$('#modalBox').style.maxWidth='720px';$('#modalBox').innerHTML=`<h2>🎉 ${esc(rel.name||rel.tag_name)}</h2>${mdLite(rel.body)}<div class="btnrow">${rel.zip&&!FROM_EXE?`<a class="btn pri" href="${rel.zip}" target="_blank" style="text-decoration:none">⬇ Descargar</a>`:''}<a class="btn" href="${REL_PAGE}" target="_blank" style="text-decoration:none">Ver todas las versiones</a><button class="btn" onclick="closeModal()">Cerrar</button></div>`;showModal()}
 async function fetchRel(path){const r=await fetch(REL_API+path,{headers:{Accept:'application/vnd.github+json'}});if(!r.ok)throw new Error(r.status);const j=await r.json();const a=(j.assets||[]).find(x=>/-Windows\.zip$/.test(x.name));j.zip=a&&a.browser_download_url;return j}
 async function checkUpdate(manual){
  let off=false;try{off=localStorage.getItem('disenoElectrico.noUpd')==='1'}catch(e){}
@@ -2358,8 +2483,8 @@ function shortcuts(){
  const K=(k,d)=>`<tr><td style="white-space:nowrap"><span class="term">${k}</span></td><td>${d}</td></tr>`;
  $('#modalBox').innerHTML=`<h2>⌨ Atajos de teclado</h2><div class="cols" style="display:grid;grid-template-columns:1fr 1fr;gap:16px"><table class="t">${K('V','Seleccionar')+K('H','Dibujar espacio')+K('M','Muro suelto')+K('C','Cable')+K('D','Medir')+K('S','Simular')+K('T','Ver tablero real')+K('R','Rotar')+K('Supr','Eliminar')+K('Esc','Cancelar / terminar')}</table>
  <table class="t">${K('Ctrl+Z / Ctrl+Y','Deshacer / rehacer')+K('Ctrl+C / Ctrl+V','Copiar / pegar donde está el ratón')+K('Ctrl+D','Duplicar')+K('Ctrl+A','Seleccionar todos los aparatos')+K('Ctrl+S','Guardar archivo')+K('Flechas','Mover fino (Shift: 50 cm)')+K('Alt','Ubicar o mover sin imán')+K('Espacio + arrastrar','Desplazar la vista')+K('Rueda','Zoom')+K('Doble clic','Renombrar espacio / abrir tablero')+K('Clic derecho','Menú de opciones')+K('? o F1','Esta ayuda')}</table></div>
- <div class="btnrow"><button class="btn pri" onclick="$('#modal').classList.remove('show')">Cerrar</button></div>`;
- $('#modal').classList.add('show');
+ <div class="btnrow"><button class="btn pri" onclick="closeModal()">Cerrar</button></div>`;
+ showModal();
 }
 function unifilarSVG(){
  const cs=state.circuits, LT=loadTable(), n=cs.length, SP=96, W=Math.max(760,260+n*SP), H=560, X0=230, BUS=230;
@@ -2390,34 +2515,45 @@ function unifilarSVG(){
 }
 function openUnifilar(){
  $('#modalBox').classList.remove('learn');
- $('#modalBox').innerHTML=`<h2>📐 Diagrama unifilar</h2><p style="color:#555;margin-top:-6px">Se genera solo a partir del tablero y los circuitos. Se incluye al imprimir o guardar como PDF.</p><div style="overflow:auto;border:1px solid #dde3ea;border-radius:8px">${unifilarSVG()}</div><div class="btnrow"><button class="btn pri" onclick="$('#modal').classList.remove('show');printDoc()">🖨 Imprimir / PDF</button><button class="btn" onclick="$('#modal').classList.remove('show')">Cerrar</button></div>`;
- $('#modalBox').style.maxWidth='1100px'; $('#modal').classList.add('show');
+ $('#modalBox').innerHTML=`<h2>📐 Diagrama unifilar</h2><p style="color:#555;margin-top:-6px">Se genera solo a partir del tablero y los circuitos. Se incluye al imprimir o guardar como PDF.</p><div style="overflow:auto;border:1px solid #dde3ea;border-radius:8px">${unifilarSVG()}</div><div class="btnrow"><button class="btn pri" onclick="closeModal();printDoc()">🖨 Imprimir / PDF</button><button class="btn" onclick="closeModal()">Cerrar</button></div>`;
+ $('#modalBox').style.maxWidth='1100px'; showModal();
 }
 
 // ---------- recorrido de bienvenida ----------
 const TOUR=[
- ['[data-pt="plano"]','1 · El plano','Empiece aquí: escoja el tipo de espacio (sala, alcoba, baño…) y arrastre un rectángulo en el plano. Los muros y las medidas se dibujan solos.'],
+ ['[data-pt="plano"]','1 · El plano','Para dibujar su plano, escoja el tipo de espacio y arrastre un rectángulo. Los muros y las medidas se agregan automáticamente.'],
  ['[data-pt="elec"]','2 · Lo eléctrico','Coloque el <b>tablero</b> y luego los bombillos, interruptores y tomas. También puede usar el <b>diseño automático</b> (pestaña Propiedades, sin nada seleccionado).'],
  ['[data-mode="wire"]','3 · Los cables','Con <b>Cable</b> haga clic en un borne (tornillo) y luego en otro. Los colores siguen el código: fase negro/rojo, neutro blanco, tierra verde.'],
  ['[data-a="auto"]','4 · Conexión automática','Seleccione aparatos y pulse este botón: el programa los cablea por los muros hasta el tablero.'],
  ['[data-mode="sim"]','5 · Simular','Encienda interruptores, conecte aparatos en los tomas y vea qué pasa. Si algo está mal conectado, el taco se dispara como en la vida real.'],
- ['[data-tab="check"]','6 · Revisión','Aquí aparecen los puntos del RETIE / NTC 2050 que no se cumplen. Haga clic en uno para ubicarlo en el plano.'],
+ ['[data-tab="check"]','6 · Revisión','Aquí aparecen los hallazgos de las comprobaciones disponibles. Seleccione uno para localizar el elemento y corregirlo.'],
  ['[data-a="v3d"]','7 · Vista 3D','Recorra la casa caminando, de día o de noche, con las luces que encendió en la simulación.'],
  ['[data-m="lib"]','8 · Sus proyectos','Se guardan solos en este equipo. Use <b>🛟 Respaldar todo</b> de vez en cuando. En <b>📖 Guías</b> y <b>Ayuda</b> encuentra el resto. ¡Listo!']];
 let tourI=-1;
-function tourEnd(){tourI=-1;const b=$('#tourBox');if(b)b.remove();document.querySelectorAll('.tourOn').forEach(e=>e.classList.remove('tourOn'));try{localStorage.setItem('disenoElectrico.tour','1')}catch(e){}}
+function tourEnd(){tourI=-1;showCompactPanel('');const b=$('#tourBox');if(b)b.remove();document.querySelectorAll('.tourOn').forEach(e=>e.classList.remove('tourOn'));try{localStorage.setItem('disenoElectrico.tour','1')}catch(e){}}
 function tourGo(i){
  document.querySelectorAll('.tourOn').forEach(e=>e.classList.remove('tourOn'));
  if(i<0||i>=TOUR.length) return tourEnd();
  tourI=i; const [q,t,m]=TOUR[i], el=document.querySelector(q);
+ if(el?.closest('#palette'))showCompactPanel('palette');else if(el?.closest('#side'))showCompactPanel('side');else showCompactPanel('');
  if(!el||!el.getClientRects().length) return tourGo(i+1);
  el.classList.add('tourOn'); let b=$('#tourBox'); if(!b){b=document.createElement('div');b.id='tourBox';document.body.appendChild(b)}
  b.innerHTML=`<div style="font-weight:700;margin-bottom:4px">${t}</div><div>${m}</div><div class="btnrow" style="margin-top:8px"><button class="btn" id="tourSkip">Saltar</button>${i?'<button class="btn" id="tourPrev">← Atrás</button>':''}<button class="btn pri" id="tourNext">${i==TOUR.length-1?'Terminar':'Siguiente →'}</button></div>`;
- const r=el.getBoundingClientRect(), W=320; b.style.width=W+'px';
+ const r=el.getBoundingClientRect(), W=Math.min(320,innerWidth-16); b.style.width=W+'px';
  let x=Math.min(Math.max(8,r.left),innerWidth-W-8), y=r.bottom+10; b.style.left=x+'px'; b.style.top=y+'px';
  const h=b.getBoundingClientRect().height; if(y+h>innerHeight-8){b.style.top=Math.max(8,r.top-h-10)+'px'}
  $('#tourSkip').onclick=tourEnd; $('#tourNext').onclick=()=>tourGo(i+1); if($('#tourPrev'))$('#tourPrev').onclick=()=>tourGo(i-1)}
-function tourStart(){$('#modal').classList.remove('show');settings.ptab='plano';buildPalette();tourGo(0)}
+function tourStart(){closeModal();settings.ptab='plano';buildPalette();tourGo(0)}
+function welcome(){
+ $('#modalBox').classList.remove('learn');
+ $('#modalBox').style.maxWidth='';
+ $('#modalBox').innerHTML=`<h2>¿Cómo quiere empezar?</h2>
+ <div class="btnrow"><button class="btn pri" id="welcomeNew">Crear un proyecto</button>
+ <button class="btn" id="welcomeSample">Explorar la casa de ejemplo</button></div>`;
+ $('#welcomeNew').onclick=()=>{closeModal();newProject('Proyecto nuevo');tourStart()};
+ $('#welcomeSample').onclick=()=>{closeModal();tourGo(4)};
+ showModal();
+}
 function help(){
  $('#modalBox').style.maxWidth='';
  setTimeout(()=>{if($('#hUpd')){$('#hUpd').onclick=()=>checkUpdate(true);$('#hUpdAuto').onchange=e=>{try{localStorage.setItem('disenoElectrico.noUpd',e.target.checked?'0':'1')}catch(x){}}}},0);
@@ -2448,10 +2584,28 @@ function help(){
  <b>Desde 3 o más sitios:</b> igual, pero los viajeros pasan por cada interruptor de cruce (A1/A2 entran, B1/B2 salen).</p>
  <p style="font-size:12px;color:#555">Herramienta de apoyo para diseño y aprendizaje. No reemplaza el criterio ni la firma de un profesional competente. Verifique siempre contra el RETIE y la NTC 2050 vigentes.</p>
  <p style="font-size:12px;color:#555">Versión ${APP_VERSION} · <a href="https://github.com/soydarwinruiz/diseno-electrico/releases" target="_blank">ver novedades y descargas</a> · <button class="btn" id="hUpd" style="padding:2px 8px">🔄 Buscar actualizaciones</button> <label><input type="checkbox" id="hUpdAuto" style="width:auto" ${(()=>{try{return localStorage.getItem('disenoElectrico.noUpd')==='1'?'':'checked'}catch(e){return 'checked'}})()}> buscar al abrir el programa</label></p>
- <div class="btnrow"><button class="btn pri" onclick="$('#modal').classList.remove('show')">Cerrar</button></div>`;
- $('#modal').classList.add('show');
+ <div class="btnrow"><button class="btn pri" onclick="closeModal()">Cerrar</button></div>`;
+ showModal();
 }
-$('#modal').onclick=e=>{if(e.target.id==='modal')$('#modal').classList.remove('show')};
+let dialogReturnFocus=null;
+function showModal(){
+ const dialog=$('#modal');
+ if(!dialog.classList.contains('show')) dialogReturnFocus=document.activeElement;
+ const title=dialog.querySelector('h2');
+ dialog.setAttribute('aria-label',title?.textContent.trim()||'Diseño Eléctrico');
+ dialog.classList.add('show');
+ $('#app').inert=true;
+ dialog.focus();
+}
+function closeModal(){
+ const dialog=$('#modal');
+ if(!dialog.classList.contains('show'))return;
+ dialog.classList.remove('show');
+ $('#app').inert=false;
+ if(dialogReturnFocus?.isConnected)dialogReturnFocus.focus();
+ dialogReturnFocus=null;
+}
+$('#modal').onclick=e=>{if(e.target.id==='modal')closeModal()};
 let toastT=null;
 function toast(m,err,ms){const t=$('#toast');t.textContent=m;t.className='show'+(err?' err':'');clearTimeout(toastT);toastT=setTimeout(()=>t.className='',ms||(err?6000:Math.max(3500,m.length*45)))}
 
@@ -2616,7 +2770,7 @@ function guideInsert(g,sim){
  if(state.devices.length){const b=bounds(); ox=sn(b.x+b.w+320); oy=sn(b.y+150)}
  const ds=guideBuild(state,g,ox,oy,false);
  undoS.length=n0; sel=new Set(ds.map(d=>'d:'+d.id)); settings.ptab='elec'; buildPalette();
- $('#modal').classList.remove('show'); changed(); fitView();
+ closeModal(); changed(); fitView();
  if(sim){setMode('sim');toast('Ejemplo listo. Haga clic en los interruptores (o tomas) para probarlo.')}
  else toast('Ejemplo insertado en el plano. Pulse ▶ Simular para probarlo.');
 }
@@ -2636,7 +2790,7 @@ function startReto(id){
  state.rooms.push({id:uid(),name:'Práctica',type:'alcoba',x:0,y:0,w:820,h:420});
  state.devices.push({id:uid(),type:'tablero',x:110,y:120,r:0,st:[]}); defaultCircuits();
  R0.dev.forEach(([t,x,y,r])=>{const d={id:uid(),type:t,x,y,r,st:Array(CAT[t].sw||0).fill(false)};if(CAT[t].va!=null)d.va=CAT[t].va;state.devices.push(d);if(isElec(d))d.c=defaultCircuit(d)});
- retoRes=null; settings.ptab='elec'; $('#modal').classList.remove('show'); buildPalette(); setMode('wire'); changed(); fitView();
+ retoRes=null; settings.ptab='elec'; closeModal(); buildPalette(); setMode('wire'); changed(); fitView();
  toast('Reto iniciado: conecte los cables con la herramienta Cable y pulse «Comprobar».');
 }
 function checkReto(){
@@ -2675,7 +2829,7 @@ function retoBar(){
  $('#rtX').onclick=()=>{state.reto=null;retoRes=null;changed()};
 }
 let learnTab='guias', learnGuide='sencillo', learnQ='';
-function openLearn(tab,gid){$('#modalBox').style.maxWidth='';if(tab)learnTab=tab;if(gid)learnGuide=gid;$('#modalBox').classList.add('learn');renderLearn();$('#modal').classList.add('show')}
+function openLearn(tab,gid){$('#modalBox').style.maxWidth='';if(tab)learnTab=tab;if(gid)learnGuide=gid;$('#modalBox').classList.add('learn');renderLearn();showModal()}
 function renderLearn(){
  let h=`<div class="lh"><b>📖 Aprender</b><button data-lt="guias" class="${learnTab==='guias'?'on':''}">Guías rápidas</button><button data-lt="glosario" class="${learnTab==='glosario'?'on':''}">Glosario</button><button data-lt="retos" class="${learnTab==='retos'?'on':''}">🎯 Retos</button><button id="lClose">✕</button></div><div class="lb">`;
  if(learnTab==='guias'){
@@ -2695,7 +2849,7 @@ function renderLearn(){
  }
  $('#modalBox').innerHTML=h+'</div>';
  document.querySelectorAll('[data-lt]').forEach(b=>b.onclick=()=>{learnTab=b.dataset.lt;renderLearn()});
- $('#lClose').onclick=()=>{$('#modal').classList.remove('show')};
+ $('#lClose').onclick=()=>{closeModal()};
  document.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{learnGuide=b.dataset.g;renderLearn()});
  const g=GUIDES.find(x=>x.id===learnGuide)||GUIDES[0];
  if($('#gIns')){$('#gIns').onclick=()=>guideInsert(g,false);$('#gSim').onclick=()=>guideInsert(g,true);$('#toGl').onclick=e=>{e.preventDefault();learnTab='glosario';renderLearn()}}
@@ -2733,6 +2887,13 @@ function v3WallFace(d){
  return {x:(d.x+bx*back)/100,z:(d.y+by*back)/100,fx:-bx,fz:-by};
 }
 function v3Build(){
+ const geometries=new Set(), materials=new Set();
+ V3.scene?.traverse(o=>{
+  if(o.geometry)geometries.add(o.geometry);
+  if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>materials.add(m));
+ });
+ geometries.forEach(g=>g.dispose());
+ materials.forEach(m=>m.dispose());
  const S=new THREE.Scene(); V3.scene=S; V3.lamps=[]; V3.click=[]; V3.fans=[]; V3.sig=v3Sig();
  V3.hemi=new THREE.HemisphereLight(0xffffff,0x8d8d80,2.2); S.add(V3.hemi);
  V3.sun=new THREE.DirectionalLight(0xfff4e0,2.2); V3.sun.position.set(-8,20,-12); S.add(V3.sun);
@@ -3265,8 +3426,8 @@ setInterval(()=>{
  state.circuits.forEach(c=>{if(c.on&&!c.tripped&&state.mainOn!==false)step(c.id,simRes.amps[c.id]||0,c.breaker);else ovAcc[c.id]=0});
  if(state.mainOn!==false) step('main',Math.max(simRes.A,simRes.B),state.mainA||60);
  if(trips.length){
-  trips.forEach(([k,I,In])=>{ovAcc[k]=0;if(k==='main'){state.mainOn=false;state.mainTrip=true;toast(`¡Sobrecarga en el TOTALIZADOR! ${f1(I)} A en una fase con totalizador de ${In} A. Se disparó para proteger la acometida.`,true)}
-   else{const c=circ(k);c.on=false;c.tripped=true;toast(`¡Sobrecarga en ${cName(k)} (${c.name})! ${f1(I)} A en un taco de ${In} A: se calentó y se disparó para proteger el cable ${c.gauge} AWG. Desconecte aparatos y rearme el taco (OFF → ON).`,true)}});
+  trips.forEach(([k,I,In])=>{ovAcc[k]=0;if(k==='main'){tripProtection();toast(`¡Sobrecarga en el TOTALIZADOR! ${f1(I)} A en una fase con totalizador de ${In} A. Se disparó para proteger la acometida.`,true)}
+   else{const c=circ(k);tripProtection(c);toast(`¡Sobrecarga en ${cName(k)} (${c.name})! ${f1(I)} A en un taco de ${In} A: se calentó y se disparó para proteger el cable ${c.gauge} AWG. Desconecte aparatos y rearme el taco (OFF → ON).`,true)}});
   sfx('trip'); changed();
  } else if(flip) render();
 },250);
@@ -3298,6 +3459,15 @@ document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const a=b.datase
  if(a==='auto'){const ids=[...sel].filter(k=>k[0]==='d').map(k=>k.slice(2));if(ids.length)autoConnect(ids);else if(confirm('No hay nada seleccionado.\n\n¿Cablear automáticamente TODOS los aparatos que aún no tienen cables, espacio por espacio?'))autoWireAll()}
  if(a==='fit')fitView();
  if(a==='zin'||a==='zout'){const R=svg.getBoundingClientRect(),v=state.view,f=a==='zin'?1.25:.8,mx=R.width/2,my=R.height/2;v.x=mx-(mx-v.x)*f;v.y=my-(my-v.y)*f;v.z*=f;render()}});
+$('#saveRecovery').onclick=()=>saveFile(true);
+function showCompactPanel(name){
+ const app=$('#app');
+ if(name && !matchMedia('(max-width:1100px)').matches)return;
+ app.dataset.panel=name;
+ app.querySelectorAll('[data-panel-target]').forEach(b=>b.setAttribute('aria-expanded',b.dataset.panelTarget===name));
+}
+document.querySelectorAll('[data-panel-target]').forEach(b=>b.onclick=()=>showCompactPanel($('#app').dataset.panel===b.dataset.panelTarget?'':b.dataset.panelTarget));
+$('#palette').addEventListener('click',e=>{if(e.target.closest('[data-room],[data-pmode],[data-tpl],[data-type]'))showCompactPanel('')});
 $('#projName').onchange=e=>{state.name=e.target.value;changed()};
 $('#gaugeSel').onchange=e=>settings.gauge=e.target.value;
 $('#autoColor').onchange=e=>settings.autoColor=e.target.checked;
@@ -3313,7 +3483,7 @@ if(!had){buildSample();}
 $('#appVer').textContent='v'+APP_VERSION;
 buildPalette();
 setMode('select');
-requestAnimationFrame(()=>{fitView(); if(!had) setTimeout(()=>{let seen=false;try{seen=!!localStorage.getItem('disenoElectrico.tour')}catch(e){}seen?help():tourStart()},300)});
+requestAnimationFrame(()=>{fitView(); if(!had) setTimeout(()=>{let seen=false;try{seen=!!localStorage.getItem('disenoElectrico.tour')}catch(e){}seen?help():welcome()},300)});
 if(QS.get('actualizado')) setTimeout(()=>{toast(`✔ Programa actualizado a la versión ${QS.get('actualizado')}.`);fetchRel('/tags/v'+QS.get('actualizado')).then(showNotes).catch(()=>{})},800);
 setTimeout(()=>checkUpdate(false),2500);
 </script>

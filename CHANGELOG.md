@@ -2,6 +2,14 @@
 
 Todas las versiones se pueden descargar en la sección **Releases** del repositorio.
 
+## v2.2.0 — Proyectos más seguros y editor adaptable
+- La restauración conserva los proyectos existentes y recupera las versiones en una copia independiente cuando coincide el identificador.
+- En ventanas estrechas, los paneles de componentes y propiedades se abren cuando se necesitan y el plano conserva el ancho de la ventana.
+- Los diálogos admiten Escape y devuelven el foco al control de origen. Las plantillas y los aparatos son accesibles con el teclado.
+- La bienvenida ofrece crear un proyecto o explorar el ejemplo. Las acciones de guardado local, archivo y respaldo tienen etiquetas distintas.
+- Los disparos de simulación son temporales. La revisión comprueba la capacidad mínima de los circuitos de baño y lavandería.
+- El lanzador informa errores de preparación y arranque. Se ampliaron las pruebas de restauración, teclado y simulación.
+
 ## v2.1.0 — Solidez: seguridad, respaldos y pruebas automáticas
 - **Archivos seguros**: todo proyecto que se abre (archivo, Mis proyectos o versión guardada) se revisa antes de usarlo. Un archivo preparado con código malicioso ya no puede ejecutar nada, y un archivo dañado o incompleto no se abre y **deja intacto el proyecto actual**, con un mensaje claro de qué falló.
 - **Imagen de fondo liviana**: se reduce sola a máximo 2000 px y se guarda aparte del proyecto, así una foto grande ya no llena el almacenamiento ni impide guardar. Los proyectos antiguos con imagen se convierten solos.

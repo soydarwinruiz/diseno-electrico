@@ -15,6 +15,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -69,8 +70,10 @@ func readText(p string) string {
 }
 
 // prepare escribe el HTML activo y devuelve su ruta, su versión y la versión con la que se abrió la vez anterior.
-func prepare(dir string) (string, string, string) {
-	_ = os.MkdirAll(dir, 0o755)
+func prepare(dir string) (string, string, string, error) {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", "", "", err
+	}
 	file := filepath.Join(dir, "DisenoElectrico.html")
 	embedded := versionOf(page)
 	cached := readText(filepath.Join(dir, "version.txt"))
@@ -81,15 +84,39 @@ func prepare(dir string) (string, string, string) {
 		}
 	}
 	if active == embedded {
-		_ = os.WriteFile(file, page, 0o644)
-		_ = os.WriteFile(filepath.Join(dir, "version.txt"), []byte(embedded), 0o644)
+		if err := writeProgram(file, page); err != nil {
+			return "", "", "", err
+		}
+		if err := os.WriteFile(filepath.Join(dir, "version.txt"), []byte(embedded), 0o644); err != nil {
+			return "", "", "", err
+		}
 	}
 	last := readText(filepath.Join(dir, "ultima-apertura.txt"))
-	_ = os.WriteFile(filepath.Join(dir, "ultima-apertura.txt"), []byte(active), 0o644)
-	return file, active, last
+	if err := os.WriteFile(filepath.Join(dir, "ultima-apertura.txt"), []byte(active), 0o644); err != nil {
+		return "", "", "", err
+	}
+	return file, active, last, nil
 }
 
-func launch(file, base, updatedTo string) {
+// writeProgram publishes a fully written file from the same directory.
+func writeProgram(path string, html []byte) error {
+	f, err := os.CreateTemp(filepath.Dir(path), ".diseno-*.html")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	_, writeErr := f.Write(html)
+	closeErr := f.Close()
+	if writeErr != nil {
+		return writeErr
+	}
+	if closeErr != nil {
+		return closeErr
+	}
+	return os.Rename(f.Name(), path)
+}
+
+func launch(file, base, updatedTo string) error {
 	u := &url.URL{Scheme: "file", Path: "/" + filepath.ToSlash(file)}
 	q := url.Values{"exe": {"1"}}
 	if updatedTo != "" {
@@ -107,11 +134,11 @@ func launch(file, base, updatedTo string) {
 	for _, b := range browsers {
 		if st, err := os.Stat(b); err == nil && !st.IsDir() {
 			if exec.Command(b, "--app="+u.String(), "--window-size=1440,900").Start() == nil {
-				return
+				return nil
 			}
 		}
 	}
-	_ = exec.Command("rundll32", "url.dll,FileProtocolHandler", file).Start()
+	return exec.Command("rundll32", "url.dll,FileProtocolHandler", file).Start()
 }
 
 type release struct {
@@ -182,7 +209,10 @@ func update(dir, active string) (string, error) {
 		api = defaultReleaseURL
 	}
 	client := &http.Client{Timeout: 15 * time.Second}
-	req, _ := http.NewRequest("GET", api, nil)
+	req, err := http.NewRequest("GET", api, nil)
+	if err != nil {
+		return "", err
+	}
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("User-Agent", "DisenoElectrico-actualizador")
 	res, err := client.Do(req)
@@ -248,18 +278,23 @@ func update(dir, active string) (string, error) {
 			if err := verify(html, tag, sum); err != nil {
 				return "", err
 			}
-			tmp := filepath.Join(dir, "DisenoElectrico.html.nuevo")
-			if err := os.WriteFile(tmp, html, 0o644); err != nil {
+			if err := writeProgram(filepath.Join(dir, "DisenoElectrico.html"), html); err != nil {
 				return "", err
 			}
-			if err := os.Rename(tmp, filepath.Join(dir, "DisenoElectrico.html")); err != nil {
+			if err := os.WriteFile(filepath.Join(dir, "version.txt"), []byte(tag), 0o644); err != nil {
 				return "", err
 			}
-			_ = os.WriteFile(filepath.Join(dir, "version.txt"), []byte(tag), 0o644)
 			return tag, nil
 		}
 	}
 	return "", errors.New("el ZIP no contiene el programa")
+}
+
+func reportLaunchError(base string, err error) {
+	fmt.Fprintln(os.Stderr, err)
+	if os.WriteFile(filepath.Join(base, "DisenoElectrico-error.txt"), []byte(err.Error()+"\n"), 0o644) != nil {
+		_ = os.WriteFile(filepath.Join(os.TempDir(), "DisenoElectrico-error.txt"), []byte(err.Error()+"\n"), 0o644)
+	}
 }
 
 func main() {
@@ -268,13 +303,20 @@ func main() {
 		base = os.TempDir()
 	}
 	dir := filepath.Join(base, "DisenoElectrico")
-	file, active, last := prepare(dir)
+	file, active, last, err := prepare(dir)
+	if err != nil {
+		reportLaunchError(base, fmt.Errorf("preparar el programa: %w", err))
+		os.Exit(1)
+	}
 	updated := ""
 	if last != "" && newer(active, last) {
 		updated = active
 	}
 	if os.Getenv("DE_NO_LAUNCH") == "" {
-		launch(file, base, updated)
+		if err := launch(file, base, updated); err != nil {
+			reportLaunchError(base, fmt.Errorf("abrir el programa: %w", err))
+			os.Exit(1)
+		}
 	}
 	// Buscar la versión nueva en segundo plano; quedará lista para la próxima apertura.
 	if v, err := update(dir, active); err != nil {

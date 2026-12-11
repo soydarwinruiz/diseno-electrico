@@ -32,7 +32,7 @@ jobs:
       - name: Pruebas del programa (Chromium)
         working-directory: tests
         run: |
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund
           npx playwright install --with-deps chromium
           npm test
 
