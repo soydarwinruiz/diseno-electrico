@@ -2,6 +2,12 @@
 
 Todas las versiones se pueden descargar en la sección **Releases** del repositorio.
 
+## v2.2.1 — Correcciones de proyectos, revisión y compras
+- La revisión detecta tableros en baños y avisa cuando faltan cables.
+- El respaldo incorpora la edición activa aunque falle el guardado local y avisa si falta una imagen.
+- Duplicar conserva las versiones disponibles y eliminar el proyecto abierto evita que reaparezca al elegir otro.
+- Se conserva el importe de cada compra al actualizar la lista de precios. Las compras antiguas sin importe registrado toman el subtotal al abrir Costos y permiten corregirlo.
+
 ## v2.2.0 — Proyectos más seguros y editor adaptable
 - La restauración conserva los proyectos existentes y recupera las versiones en una copia independiente cuando coincide el identificador.
 - En ventanas estrechas, los paneles de componentes y propiedades se abren cuando se necesitan y el plano conserva el ancho de la ventana.

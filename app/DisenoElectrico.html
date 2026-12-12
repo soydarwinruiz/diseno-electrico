@@ -352,7 +352,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 </script>
 <script>
 "use strict";
-const APP_VERSION='2.2.0';
+const APP_VERSION='2.2.1';
 // =====================================================================
 //  Utilidades
 // =====================================================================
@@ -690,7 +690,11 @@ function shrinkImage(img){const M=2000,k=Math.min(1,M/Math.max(img.width,img.hei
  const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.85)}
 // Borra del almacén las imágenes que ya no usa ningún proyecto ni versión.
 function bgGC(){if(SANDBOX)return;const used=new Set();try{Object.keys(localStorage).filter(k=>k.startsWith('disenoElectrico.p.')||k.startsWith('disenoElectrico.snap.')).forEach(k=>{const m=(localStorage.getItem(k)||'').match(/"img":"([a-z0-9]+)"/);if(m)used.add(m[1])})}catch(e){return}
- if(state.bg&&state.bg.img)used.add(state.bg.img);idbDo('getAllKeys').then(ks=>ks.forEach(k=>{if(!used.has(k)&&!String(k).startsWith('cfg:'))idbDo('delete',k)})).catch(()=>{})}
+ if(state.bg&&state.bg.img)used.add(state.bg.img);
+ idbDo('getAllKeys').then(keys=>keys.forEach(key=>{
+  if(!used.has(key)&&!BGI[key]&&!String(key).startsWith('cfg:'))idbDo('delete',key).catch(()=>{});
+ })).catch(()=>{});
+}
 function cleanWires(){state.wires=state.wires.filter(w=>{const a=dev(w.a.d),b=dev(w.b.d);return a&&b&&termsOf(a).some(t=>t.k===w.a.t)&&termsOf(b).some(t=>t.k===w.b.t)})}
 const LIBK='disenoElectrico.lib', PKEY=id=>'disenoElectrico.p.'+id;
 function libIndex(){try{return JSON.parse(localStorage.getItem(LIBK)||'[]')}catch(e){return []}}
@@ -1845,6 +1849,9 @@ function check(){
   else if(L.used/L.total>.9) I(`El tablero queda casi lleno (${L.used} de ${L.total}). Se recomienda dejar espacios de reserva para ampliaciones.`);
   if(state.circuits.some(c=>c.bk==='tandem')) I('Hay tacos dobles (tándem): solo se permiten en tableros fabricados para recibirlos; verifique la ficha del fabricante.');}
  {const VD=vdrops(); state.circuits.forEach((c,i)=>{const v=VD[c.id]; if(v&&v.vd>3) W(`C${i+1} (${c.name}): caída de tensión de ${f1(v.vd)} % hasta la salida más lejana (${f0(v.L)} m de cable). Se recomienda máximo 3 % en circuitos ramales: use un calibre mayor o reparta la carga. [NTC 2050 Secc. 210-19, nota]`,'c:'+c.id)})}
+ for(const board of state.devices.filter(d=>d.type==='tablero')){
+  if(roomOf(board)?.type==='bano') E('El tablero no debe instalarse en un baño. [NTC 2050 Secc. 240-24]','d:'+board.id);
+ }
  const hasRoom=t=>state.rooms.some(r=>r.type===t);
  if(hasRoom('cocina')&&state.circuits.filter(c=>c.kind==='cocina'&&c.breaker>=20).length<2) E('La cocina requiere mínimo DOS circuitos de 20 A para pequeños artefactos. [NTC 2050 Secc. 210-11(c)(1) y 210-52(b)]');
  if(hasRoom('lavadero')&&!state.circuits.some(c=>c.kind==='lavanderia'&&c.breaker>=20)) E('Se requiere un circuito de 20 A exclusivo para la zona de lavandería. [NTC 2050 Secc. 210-11(c)(2)]');
@@ -1854,10 +1861,9 @@ function check(){
   const C=CAT[d.type], r=roomOf(d), c=d.c&&circ(d.c);
   if(!c) W(`${C.n}${d.label?' «'+d.label+'»':''}: no tiene circuito asignado.`,'d:'+d.id);
   if(isOutlet(d)&&r&&WET.includes(r.type)&&d.type!=='toma_gfci'&&!(c&&c.dif)) E(`Tomacorriente en ${r.name} (${ROOMT[r.type]}): debe tener protección contra falla a tierra (GFCI) o el circuito debe tener protección diferencial. [NTC 2050 Secc. 210-8, RETIE]`,'d:'+d.id);
-  if(c&&isOutlet(d)&&c.kind==='iluminacion'&&false) {}
   if(c&&r&&isOutlet(d)&&r.type==='bano'&&c.kind!=='bano') W(`Tomacorriente del baño ${r.name} conectado a ${cName(c.id)}: debería ir en el circuito de baño de 20 A.`,'d:'+d.id);
   if(c&&r&&isOutlet(d)&&r.type==='cocina'&&c.kind!=='cocina') W(`Tomacorriente de cocina en ${cName(c.id)}: debería ir en un circuito de pequeños artefactos de 20 A.`,'d:'+d.id);
-  if(r&&r.type==='bano'&&d.type==='tablero') E('El tablero no debe instalarse en un baño. [NTC 2050 Secc. 240-24]','d:'+d.id);
+
  });
  state.rooms.forEach(r=>{
   const ds=devsIn(r), L=ds.filter(isLight).length, O=ds.filter(d=>isOutlet(d)).length, ref='r:'+r.id, per=2*(r.w+r.h)/100;
@@ -1879,7 +1885,7 @@ function check(){
   state.devices.forEach(d=>{
    const C=CAT[d.type]; if(!isElec(d)) return;
    const n=termsOf(d).reduce((s,t)=>s+wiresAt(d.id,t.k).length,0);
-   if(!n){I(`${C.n}${d.label?' «'+d.label+'»':''}: todavía sin cablear.`,'d:'+d.id);return}
+   if(!n){W(`${C.n}${d.label?' «'+d.label+'»':''}: todavía sin cablear.`,'d:'+d.id);return}
    if((isOutlet(d)||C.kind==='t220')&&panel&&uf.f(d.id+':T')!==uf.f(panel.id+':T')) E(`${C.n}: el borne de tierra no está conectado a la tierra del tablero. RETIE exige polo a tierra en tomacorrientes.`,'d:'+d.id);
    if((isLight(d)||isOutlet(d))&&panel&&uf.f(d.id+':N')!==uf.f(panel.id+':N')) W(`${C.n}: el neutro no llega a la barra de neutro del tablero.`,'d:'+d.id);
   });
@@ -1895,7 +1901,7 @@ function check(){
    const cid=w.c||dev(w.a.d).c||dev(w.b.d).c, c=cid&&circ(cid);
    if(c&&!ts.has('t')&&w.role!=='spt'&&+w.gauge>+c.gauge) E(`Cable ${w.gauge} AWG en ${cName(c.id)} que exige mínimo ${c.gauge} AWG.`,ref);
   });
- } else I('Aún no hay cables. Use la herramienta 〰 Cable o seleccione aparatos y pulse ⚙ Conexión automática.');
+ } else W('Diseño incompleto. Aún no hay cables. Use la herramienta 〰 Cable o seleccione aparatos y pulse ⚙ Conexión automática.');
  const order={error:0,warn:1,info:2}; out.sort((a,b)=>order[a.l]-order[b.l]);
  return out;
 }
@@ -1991,9 +1997,9 @@ function renderSide(){
  if(sideTab==='check') return sideCheck(B,iss);
  if(sideTab==='mat') return sideMat(B);
  if(sideTab==='cost') return sideCost(B);
- sideProp(B);
+ sideProp(B,nE);
 }
-function sideProp(B){
+function sideProp(B,nE){
  sel.forEach(k=>{const [t,id]=k.split(':');if((t==='d'&&!dev(id))||(t==='w'&&!wireById(id))||(t==='r'&&!state.rooms.some(r=>r.id===id))||(t==='l'&&!state.walls.some(w=>w.id===id)))sel.delete(k)});
  const items=[...sel]; let h='';
  if(mode==='sim'||mode==='meter'){
@@ -2029,13 +2035,13 @@ function sideProp(B){
   return;
  }
  // nada seleccionado: proyecto
- const nE=check().filter(i=>i.l==='error').length, hasP=!!getPanel(), nDev=state.devices.filter(isElec).length, unw=state.devices.filter(d=>isElec(d)&&!termsOf(d).some(t=>wiresAt(d.id,t.k).length)).length;
+ const hasP=!!getPanel(), nDev=state.devices.filter(isElec).length, unw=state.devices.filter(d=>isElec(d)&&!termsOf(d).some(t=>wiresAt(d.id,t.k).length)).length;
  const steps=[
   [state.rooms.length>0,'Dibujar los espacios','⬚ Espacio',()=>setMode('room')],
   [hasP,'Colocar el tablero','Colocar',()=>{placeType='tablero';setMode('place')}],
   [nDev>=3,'Ubicar luces, interruptores y tomas','Buscar',()=>$('#psearch').focus()],
   [nDev>0&&unw===0,'Cablear'+(unw&&nDev?` (faltan ${unw})`:''),'⚙ Automático',()=>autoWireAll()],
-  [state.wires.length>0&&nE===0,'Revisar instalación'+(nE?` (${nE} errores)`:''),'Ver',()=>{sideTab='check';renderSide()}],
+  [state.wires.length>0&&unw===0&&nE===0,'Revisar instalación'+(nE?` (${nE} errores)`:''),'Ver',()=>{sideTab='check';renderSide()}],
   [mode==='sim','Probar encendiendo luces','▶ Simular',()=>setMode('sim')]];
  h+=`<details ${steps.slice(0,5).every(st=>st[0])&&mode==='sim'?'':'open'}><summary><b>Primeros pasos</b></summary><ul class="steps">${steps.map((st,i)=>`<li class="${st[0]?'done':''}"><span class="ck">${st[0]?'✔':i+1}</span><b>${st[1]}</b><button class="btn" data-step="${i}">${st[2]}</button></li>`).join('')}</ul></details>`;
  if(state.rooms.length) h+=`<h3>⚡ Diseño automático</h3><div class="btnrow"><button class="btn" id="adT">🔌 Tomas en todos los espacios</button><button class="btn" id="adL">💡 Luces e interruptores</button><button class="btn pri" id="adA">✨ Diseñar todos los espacios</button></div><label style="display:flex;gap:6px;align-items:center;font-size:12px;color:var(--mu)"><input type="checkbox" id="adSw" ${settings.autoSw!==false?'checked':''}> Al poner una luz en un espacio sin interruptor, agregar el interruptor junto a la puerta</label>`;
@@ -2194,7 +2200,8 @@ function sidePanel(B){
 function sideCheck(B,iss){
  const n={error:0,warn:0,info:0}; iss.forEach(i=>n[i.l]++);
  let h=`<h3>✔ Revisión RETIE / NTC 2050</h3><div style="margin-bottom:8px"><span style="color:#c62828">● ${n.error} errores</span> · <span style="color:#e08600">● ${n.warn} advertencias</span> · <span style="color:#1e88e5">● ${n.info} notas</span></div>`;
- if(!n.error&&!n.warn) h+=`<div class="iss l-ok"><span class="dot"></span><span>No se encontraron errores ni advertencias en las verificaciones automáticas.</span></div>`;
+ if(!state.wires.length) h+='<div class="note warnbox"><b>Diseño incompleto</b>. La revisión de conexiones requiere cables.</div>';
+ else if(!n.error&&!n.warn) h+=`<div class="iss l-ok"><span class="dot"></span><span>No se encontraron errores ni advertencias en las verificaciones automáticas.</span></div>`;
  h+=iss.map((i,k)=>`<div class="iss l-${i.l}" data-k="${k}"><span class="dot"></span><span>${esc(i.m)}</span></div>`).join('');
  h+=`<div class="note" style="margin-top:12px">Estas verificaciones son una ayuda y no reemplazan la revisión de un profesional competente. El diseño definitivo debe cumplir el RETIE vigente y la NTC 2050, y ser firmado por un técnico, tecnólogo o ingeniero electricista con matrícula profesional.</div>`;
  B.innerHTML=h;
@@ -2223,7 +2230,12 @@ function defPrice(k){
 }
 function priceList(){try{return JSON.parse(localStorage.getItem(PRICE_KEY)||'{}')}catch(e){return {}}}
 function priceOf(k){const L=priceList();return L[k]!=null?L[k]:defPrice(k)}
-function setPrice(k,v){const L=priceList();L[k]=v;try{localStorage.setItem(PRICE_KEY,JSON.stringify(L))}catch(e){}}
+function setPrice(k,v){
+ if(!Number.isFinite(v)||v<0)return toast('Use un precio mayor o igual a cero.',true);
+ const L=priceList();
+ L[k]=v;
+ try{localStorage.setItem(PRICE_KEY,JSON.stringify(L))}catch(e){toast('No se pudo guardar el precio.',true)}
+}
 function budgetRows(){
  const M=materials(), rows=[], add=(g,k,qty,u)=>{if(qty>0)rows.push({g,k,qty,u})};
  Object.entries(M.dev).forEach(([k,v])=>add('Aparatos y tablero',k,v,'und'));
@@ -2248,9 +2260,19 @@ function budgetTotals(rows){
 }
 const $$=v=>'$ '+Math.round(v).toLocaleString('es-CO');
 function sideCost(B){
- const rows=budgetRows(), T=budgetTotals(rows), groups=[...new Set(rows.map(r=>r.g))];
+ const rows=budgetRows();
+ // En compras antiguas sin importe registrado, fijar la estimación antes de editar los precios.
+ let migrated=false;
+ for(const row of rows){
+  if(row.bought&&(row.real==null||row.real==='')){
+   state.budget.items[row.k].real=row.real=row.sub;
+   migrated=true;
+  }
+ }
+ if(migrated)saveLocal();
+ const T=budgetTotals(rows), groups=[...new Set(rows.map(r=>r.g))];
  let h=`<h3>💲 Presupuesto</h3><div class="note warnbox" style="font-size:12px">Precios de <b>ejemplo</b> (referencia aproximada en pesos colombianos). Cámbielos por los de su proveedor: los precios que escriba se recuerdan para todos sus proyectos.</div>`;
- groups.forEach(g=>{h+=`<h4>${g}</h4><table class="t"><tr><th title="Comprado">✓</th><th>Descripción</th><th>Cant.</th><th>Precio unit.</th><th>Subtotal</th></tr>`+rows.filter(r=>r.g===g).map(r=>`<tr style="${r.bought?'background:#f1f8e9':''}"><td><input type="checkbox" data-bk="${esc(r.k)}" ${r.bought?'checked':''} style="width:auto"></td><td>${esc(r.k)}${r.bought?`<br><small>Pagado: <input data-rk="${esc(r.k)}" type="number" value="${r.real!=null?r.real:''}" placeholder="${Math.round(r.sub)}" style="width:80px"> ${r.date||''}</small>`:''}</td><td class="n">${r.qty} ${r.u}</td><td><input data-pk="${esc(r.k)}" type="number" value="${r.price}" style="width:72px"></td><td class="n">${$$(r.sub)}</td></tr>`).join('')+`</table>`});
+ groups.forEach(g=>{h+=`<h4>${g}</h4><table class="t"><tr><th title="Comprado">✓</th><th>Descripción</th><th>Cant.</th><th>Precio unit.</th><th>Subtotal</th></tr>`+rows.filter(r=>r.g===g).map(r=>`<tr style="${r.bought?'background:#f1f8e9':''}"><td><input type="checkbox" data-bk="${esc(r.k)}" ${r.bought?'checked':''} style="width:auto"></td><td>${esc(r.k)}${r.bought?`<br><small>Pagado: <input min="0" data-rk="${esc(r.k)}" type="number" value="${r.real!=null?r.real:''}" placeholder="${Math.round(r.sub)}" style="width:80px"> ${r.date||''}</small>`:''}</td><td class="n">${r.qty} ${r.u}</td><td><input min="0" data-pk="${esc(r.k)}" type="number" value="${r.price}" style="width:72px"></td><td class="n">${$$(r.sub)}</td></tr>`).join('')+`</table>`});
  h+=`<h4>Totales</h4><table class="t"><tr><td>Materiales</td><td class="n">${$$(T.mat)}</td></tr><tr><td>Misceláneos (cinta, conectores, amarres) <input id="bMisc" type="number" value="${T.misc}" style="width:44px"> %</td><td class="n">${$$(T.mis)}</td></tr>
   <tr><td><label><input id="bIva" type="checkbox" ${T.iva?'checked':''} style="width:auto"> IVA 19 % sobre materiales</label></td><td class="n">${$$(T.ivaV)}</td></tr><tr><td>Mano de obra</td><td class="n">${$$(T.mo)}</td></tr>
   <tr><th>TOTAL</th><th class="n" style="font-size:15px">${$$(T.total)}</th></tr><tr><td>Ya comprado / pagado</td><td class="n" style="color:#2e7d32">${$$(T.paid)}</td></tr><tr><td>Pendiente</td><td class="n" style="color:#c62828">${$$(Math.max(0,T.total-T.paid))}</td></tr></table>
@@ -2258,8 +2280,10 @@ function sideCost(B){
  B.innerHTML=h;
  const BG=()=>{state.budget=state.budget||{};state.budget.items=state.budget.items||{};return state.budget};
  B.querySelectorAll('[data-pk]').forEach(el=>el.onchange=()=>{setPrice(el.dataset.pk,+el.value||0);renderSide()});
- B.querySelectorAll('[data-bk]').forEach(el=>el.onchange=()=>{const b=BG(),it=b.items[el.dataset.bk]=b.items[el.dataset.bk]||{};it.bought=el.checked;it.date=el.checked?new Date().toLocaleDateString('es-CO'):'';saveLocal();renderSide()});
- B.querySelectorAll('[data-rk]').forEach(el=>el.onchange=()=>{const b=BG(),it=b.items[el.dataset.rk]=b.items[el.dataset.rk]||{};it.real=el.value===''?null:+el.value;saveLocal();renderSide()});
+ B.querySelectorAll('[data-bk]').forEach(el=>el.onchange=()=>{const b=BG(),it=b.items[el.dataset.bk]=b.items[el.dataset.bk]||{};it.bought=el.checked;
+  if(it.bought)it.real=rows.find(r=>r.k===el.dataset.bk).sub;
+  it.date=el.checked?new Date().toLocaleDateString('es-CO'):'';saveLocal();renderSide()});
+ B.querySelectorAll('[data-rk]').forEach(el=>el.onchange=()=>{const b=BG(),it=b.items[el.dataset.rk]=b.items[el.dataset.rk]||{};if(el.value!==''&&+el.value>=0)it.real=+el.value;saveLocal();renderSide()});
  $('#bMisc').onchange=e=>{BG().misc=+e.target.value||0;saveLocal();renderSide()}; $('#bIva').onchange=e=>{BG().iva=e.target.checked;saveLocal();renderSide()};
  $('#bReset').onclick=()=>{if(confirm('¿Volver a los precios de ejemplo? Se borran los precios que usted escribió.')){localStorage.removeItem(PRICE_KEY);renderSide()}};
  $('#bCsv').onclick=()=>{const L=['Grupo;Descripción;Cantidad;Unidad;Precio unitario;Subtotal;Comprado;Pagado;Fecha'];rows.forEach(r=>L.push([r.g,r.k,r.qty,r.u,r.price,Math.round(r.sub),r.bought?'sí':'',r.real??'',r.date||''].join(';')));
@@ -2346,7 +2370,7 @@ function printDoc(){
 }
 function resetSession(){simulationProtection.clear();undoS=[];redoS=[];sel=new Set();fileHandle=null;wireDraft=null;wallDraft=null;ovAcc={};settings.viewC='';pv.hoverC=''}
 function newProject(name){saveLocal();state=newState();state.pid=uid();if(name)state.name=name;resetSession();settings.ptab='plano';buildPalette();setMode('select');changed();fitView()}
-function openProject(id){const raw=localStorage.getItem(PKEY(id));if(!raw)return toast('No se encontró el proyecto.',true);saveLocal();try{adoptState(JSON.parse(raw))}catch(e){return toast('Ese proyecto está dañado y no se pudo abrir: '+e.message,true)}resetSession();settings.ptab=undefined;buildPalette();setMode('select');changed();fitView();toast('Proyecto abierto: '+state.name)}
+function openProject(id,{saveCurrent=true}={}){const raw=localStorage.getItem(PKEY(id));if(!raw)return toast('No se encontró el proyecto.',true);if(saveCurrent)saveLocal();try{adoptState(JSON.parse(raw))}catch(e){return toast('Ese proyecto está dañado y no se pudo abrir: '+e.message,true)}resetSession();settings.ptab=undefined;buildPalette();setMode('select');changed();fitView();toast('Proyecto abierto: '+state.name)}
 const ago=t=>{const m=Math.round((Date.now()-t)/60000);return m<1?'hace un momento':m<60?`hace ${m} min`:m<1440?`hace ${Math.round(m/60)} h`:new Date(t).toLocaleDateString('es-CO')};
 function openLib(save=true){
  if(save!==false)saveLocal(); const ix=libIndex().sort((a,b)=>b.t-a.t);
@@ -2362,24 +2386,82 @@ function openLib(save=true){
  $('#lbNew').onclick=()=>{closeModal();newProject('Proyecto nuevo');toast('Proyecto nuevo creado. El anterior quedó guardado en 📂 Mis proyectos.')};
  $('#lbSample').onclick=()=>{closeModal();saveLocal();buildSample();state.pid=uid();resetSession();settings.ptab=undefined;buildPalette();setMode('select');changed();fitView()};
  $('#lbFile').onclick=()=>{closeModal();$('#fileIn').click()};
- $('#lbBk').onclick=()=>backupNow().then(openLib); $('#lbRs').onclick=()=>$('#bkIn').click(); if($('#lbDir'))$('#lbDir').onclick=()=>bkChooseDir().then(openLib);
+ $('#lbBk').onclick=()=>backupNow().then(()=>openLib(false)); $('#lbRs').onclick=()=>$('#bkIn').click(); if($('#lbDir'))$('#lbDir').onclick=()=>bkChooseDir().then(openLib);
  document.querySelectorAll('[data-lo]').forEach(b=>b.onclick=()=>{closeModal();openProject(b.dataset.lo)});
- document.querySelectorAll('[data-ld]').forEach(b=>b.onclick=()=>{const raw=localStorage.getItem(PKEY(b.dataset.ld));if(!raw)return;const st=JSON.parse(raw);st.pid=uid();st.name=st.name+' (copia)';try{localStorage.setItem(PKEY(st.pid),JSON.stringify(st));libPut({id:st.pid,name:st.name,t:Date.now(),rooms:st.rooms.length,devs:st.devices.length})}catch(e){toast('No hay espacio para duplicar.',true)}openLib()});
+ document.querySelectorAll('[data-ld]').forEach(button=>button.onclick=()=>{
+  const source=button.dataset.ld;
+  const copyId=uid();
+  const written=[];
+  try{
+   const copy=source===state.pid?JSON.parse(ser()):JSON.parse(localStorage.getItem(PKEY(source)));
+   copy.pid=copyId;
+   copy.name+=' (copia)';
+   const versions=[];
+   for(const version of copy.snaps||[]){
+    const raw=localStorage.getItem('disenoElectrico.snap.'+source+'.'+version.id);
+    if(!raw)continue;
+    const key='disenoElectrico.snap.'+copyId+'.'+version.id;
+    localStorage.setItem(key,JSON.stringify({...JSON.parse(raw),pid:copyId}));
+    written.push(key);
+    versions.push(version);
+   }
+   const missing=(copy.snaps||[]).length-versions.length;
+   copy.snaps=versions;
+   localStorage.setItem(PKEY(copyId),JSON.stringify(copy));
+   written.push(PKEY(copyId));
+   libPut({id:copyId,name:copy.name,t:Date.now(),rooms:copy.rooms.length,devs:copy.devices.filter(isElec).length});
+   if(missing)toast('Versiones ausentes en el original: '+missing,true);
+  }catch(error){
+   written.forEach(key=>localStorage.removeItem(key));
+   return toast('No se pudo duplicar el proyecto. Revise el espacio disponible y las versiones.',true);
+  }
+  openLib(false);
+ });
  document.querySelectorAll('[data-lx]').forEach(b=>b.onclick=()=>{const x=ix.find(y=>y.id===b.dataset.lx);if(!confirm(`¿Eliminar el proyecto «${x.name}»? No se puede deshacer.`))return;localStorage.removeItem(PKEY(x.id));Object.keys(localStorage).filter(k=>k.startsWith('disenoElectrico.snap.'+x.id+'.')).forEach(k=>localStorage.removeItem(k));localStorage.setItem(LIBK,JSON.stringify(libIndex().filter(y=>y.id!==x.id)));
-  if(x.id===state.pid){const other=libIndex().sort((a,b)=>b.t-a.t)[0];if(other){openProject(other.id)}else{state=newState();state.pid=uid();resetSession();changed()}}openLib()});
+  if(x.id===state.pid){const other=libIndex().sort((a,b)=>b.t-a.t)[0];state=newState();
+   state.pid=uid();
+   resetSession();
+   setMode('select');
+   if(other)openProject(other.id,{saveCurrent:false});
+   else changed();
+  }openLib()});
 }
 
 // ---------- respaldo completo (todos los proyectos, versiones, imágenes y precios) ----------
 const BK_LAST='disenoElectrico.lastBk';
 async function backupData(){
- saveLocal(); const out={app:'DisenoElectrico-respaldo',appVersion:APP_VERSION,fecha:new Date().toISOString(),lib:libIndex(),items:{},images:{}};
- Object.keys(localStorage).filter(k=>k.startsWith('disenoElectrico.p.')||k.startsWith('disenoElectrico.snap.')||k==='disenoElectrico.precios').forEach(k=>out.items[k]=localStorage.getItem(k));
- const ids=new Set(); Object.values(out.items).forEach(v=>{const m=String(v).match(/"img":"([a-z0-9]+)"/);if(m)ids.add(m[1])});
- for(const id of ids){try{const v=BGI[id]||await idbDo('get',id);if(v)out.images[id]=v}catch(e){}}
- return JSON.stringify(out)}
+ if(!state.pid)state.pid=uid();
+ const current=projectForStorage();
+ const entry={id:current.pid,name:current.name,t:Date.now(),rooms:current.rooms.length,devs:current.devices.filter(isElec).length};
+ const lib=libIndex().filter(item=>item.id!==current.pid).concat(entry);
+ const out={app:'DisenoElectrico-respaldo',appVersion:APP_VERSION,fecha:new Date().toISOString(),lib,items:{},images:{}};
+ for(const key of Object.keys(localStorage)){
+  if(key.startsWith('disenoElectrico.p.')||key.startsWith('disenoElectrico.snap.')||key===PRICE_KEY)
+   out.items[key]=localStorage.getItem(key);
+ }
+ // La edición activa puede ser más reciente que la última escritura en disco.
+ out.items[PKEY(current.pid)]=JSON.stringify(current);
+ for(const item of lib){
+  if(!out.items[PKEY(item.id)])throw new Error('Falta el proyecto '+item.name);
+ }
+ const ids=new Set();
+ for(const [key,value] of Object.entries(out.items)){
+  if(key===PRICE_KEY)continue;
+  const project=JSON.parse(value);
+  if(project.bg?.img&&!project.bg.src)ids.add(project.bg.img);
+ }
+ for(const id of ids){
+  const image=BGI[id]||await idbDo('get',id);
+  if(!image||!IMG_RE.test(image))throw new Error('Falta una imagen de fondo. Revise los proyectos y sus versiones.');
+  out.images[id]=image;
+ }
+ return JSON.stringify(out);
+}
 function bkName(){return 'respaldo-diseno-electrico-'+new Date().toISOString().slice(0,10)+'.json'}
 function bkMark(){try{localStorage.setItem(BK_LAST,String(Date.now()))}catch(e){}}
-async function backupNow(){const data=await backupData();
+async function backupNow(){
+ let data;
+ try{data=await backupData()}catch(error){return toast('No se pudo completar el respaldo. '+error.message,true)}
  if(bkDir){try{await bkWrite(data);toast('Respaldo guardado en la carpeta elegida ✔');return}catch(e){}}
  download(new Blob([data],{type:'application/json'}),bkName());bkMark();toast('Respaldo descargado: guárdelo en una memoria USB o en la nube.')}
 async function restoreBackup(text){

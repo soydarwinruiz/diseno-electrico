@@ -154,6 +154,86 @@ prueba('El disparo de simulación no se guarda en el proyecto',async b=>{
  return p;
 });
 
+prueba('Revisión identifica el tablero en un baño y el diseño sin cablear',async b=>{
+ const p=await abrir(b);
+ const findings=await p.evaluate(()=>{
+  const board=getPanel(), bath=state.rooms.find(room=>room.type==='bano');
+  board.x=bath.x+bath.w/2;
+  board.y=bath.y+bath.h/2;
+  const issue=check().find(item=>item.ref==='d:'+board.id&&item.m.includes('baño'));
+  buildSample();
+  state.wires=[];
+  sideTab='check';
+  renderSide();
+  return {level:issue?.l,review:document.querySelector('#sideBody').textContent};
+ });
+ assert.equal(findings.level,'error');
+ assert.match(findings.review,/Diseño incompleto/);
+ assert.doesNotMatch(findings.review,/No se encontraron errores/);
+ return p;
+});
+
+prueba('La copia conserva sus versiones aunque se elimine el proyecto abierto',async b=>{
+ const p=await abrir(b);
+ const original=await p.evaluate(()=>state.pid);
+ await p.click('#snapNew');
+ await p.click('[data-m=lib]');
+ await p.click('[data-ld="'+original+'"]');
+ const copy=await p.evaluate(()=>libIndex().find(x=>x.name.endsWith('(copia)')));
+ await p.click('[data-lx="'+original+'"]');
+ await p.reload();
+ await p.waitForSelector('#snapNew');
+ assert.equal(await p.evaluate(id=>libIndex().some(x=>x.id===id)||!!localStorage.getItem(PKEY(id)),original),false);
+ await p.evaluate(id=>openProject(id),copy.id);
+ await p.evaluate(()=>{
+  const target=state.devices.find(isElec);
+  sel=new Set(['d:'+target.id]);
+  delSel();
+ });
+ assert.equal(await p.evaluate(()=>state.devices.filter(isElec).length),copy.devs-1);
+ await p.click('[data-sr]');
+ assert.equal(await p.evaluate(()=>state.devices.filter(isElec).length),copy.devs);
+ assert.equal(await p.evaluate(()=>state.pid),copy.id);
+ assert.match(await p.locator('#toast').innerText(),/restaurada/i);
+ return p;
+});
+
+prueba('El respaldo incluye cambios pendientes si se agota la cuota',async b=>{
+ const p=await abrir(b);
+ const result=await p.evaluate(async()=>{
+  const original=Storage.prototype.setItem;
+  try{
+   Storage.prototype.setItem=function(key,value){
+    if(key===PKEY(state.pid))throw new DOMException('Cuota','QuotaExceededError');
+    original.call(this,key,value);
+   };
+   state.name='Última edición';
+   saveLocal();
+   const data=JSON.parse(await backupData());
+   return [JSON.parse(data.items[PKEY(state.pid)]).name,document.querySelector('#saveRecovery').hidden];
+  }finally{Storage.prototype.setItem=original}
+ });
+ assert.deepEqual(result,['Última edición',false]);
+ return p;
+});
+
+prueba('El gasto pagado se conserva al cambiar la tarifa y recargar',async b=>{
+ const p=await abrir(b);
+ await p.click('[data-tab=cost]');
+ await p.locator('[data-bk]').first().check();
+ const paid=p.locator('[data-rk]').first();
+ const amount=await paid.inputValue();
+ assert.ok(+amount>0);
+ const price=p.locator('[data-pk]').first();
+ await price.fill(String(+amount+10000));
+ await price.press('Tab');
+ assert.equal(await paid.inputValue(),amount);
+ await p.reload();
+ await p.click('[data-tab=cost]');
+ assert.equal(await paid.inputValue(),amount);
+ return p;
+});
+
 // ---------------------------------------------------------------- 3D
 prueba('Vista 3D: se construye y dibuja',async b=>{
  const p=await abrir(b);const r=await p.evaluate(()=>{v3Open();return new Promise(ok=>setTimeout(()=>ok({open:!!V3&&!!V3.scene,n:V3.scene?V3.scene.children.length:0}),800))});
