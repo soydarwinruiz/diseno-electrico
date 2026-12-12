@@ -607,7 +607,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 </script>
 <script>
 "use strict";
-const APP_VERSION='2.4.0';
+const APP_VERSION='2.4.1';
 // =====================================================================
 //  Utilidades
 // =====================================================================
@@ -3072,7 +3072,7 @@ async function backupData(){
  return JSON.stringify(out);
 }
 function bkName(){return 'respaldo-diseno-electrico-'+new Date().toISOString().slice(0,10)+'.json'}
-function bkMark(){try{localStorage.setItem(BK_LAST,String(Date.now()))}catch(e){}}
+function bkMark(){backupReminderPending=false;try{localStorage.setItem(BK_LAST,String(Date.now()))}catch(e){}}
 async function backupNow(){
  let data;
  try{data=await backupData()}catch(error){return toast('No se pudo completar el respaldo. '+error.message,true)}
@@ -3152,8 +3152,18 @@ async function bkAuto(){
  try{const h=window.showDirectoryPicker&&await idbDo('get','cfg:dir');if(h){bkDir=h;const today=new Date().toISOString().slice(0,10),last=+(localStorage.getItem(BK_LAST)||0);
   if(new Date(last).toISOString().slice(0,10)!==today&&await h.queryPermission({mode:'readwrite'})==='granted'){await bkWrite(await backupData());return}
   if(await h.queryPermission({mode:'readwrite'})==='granted') return}}catch(e){}
- const last=+(localStorage.getItem(BK_LAST)||0), days=(Date.now()-last)/864e5, real=libIndex().some(x=>x.devs>0);
- if(real&&days>7) toast(`${last?'Hace '+Math.floor(days)+' días que no':'Todavía no'} hace un respaldo de sus proyectos. Están guardados solo en este navegador: use 📂 Mis proyectos → 🛟 Respaldo.`,false,9000)}
+ backupReminderPending=true;
+ showBackupReminder();
+}
+let backupReminderPending=false;
+function showBackupReminder(){
+ if(!backupReminderPending||$('#toast').classList.contains('show')||$('#modal').classList.contains('show'))return;
+ backupReminderPending=false;
+ const last=+(localStorage.getItem(BK_LAST)||0),days=(Date.now()-last)/864e5;
+ if(days<=7||!libIndex().some(x=>x.devs>0))return;
+ const message=last?'El último respaldo fue hace '+Math.floor(days)+' días.':'Todavía no ha creado un respaldo.';
+ toast(message+' Para guardar una copia de sus proyectos, abra Proyectos → Respaldar biblioteca.',false,9000);
+}
 // ---------- actualizaciones ----------
 const REL_API='https://api.github.com/repos/soydarwinruiz/diseno-electrico/releases', REL_PAGE='https://github.com/soydarwinruiz/diseno-electrico/releases';
 const QS=new URLSearchParams(location.search), FROM_EXE=QS.get('exe')==='1';
@@ -3337,10 +3347,20 @@ function closeModal(){
  $('#app').inert=false;
  if(dialogReturnFocus?.isConnected)dialogReturnFocus.focus();
  dialogReturnFocus=null;
+ showBackupReminder();
 }
 $('#modal').onclick=e=>{if(e.target.id==='modal')closeModal()};
 let toastT=null;
-function toast(m,err,ms){const t=$('#toast');t.textContent=m;t.className='show'+(err?' err':'');clearTimeout(toastT);toastT=setTimeout(()=>t.className='',ms||(err?6000:Math.max(3500,m.length*45)))}
+function toast(m,err,ms){
+ const t=$('#toast');
+ t.textContent=m;
+ t.className='show'+(err?' err':'');
+ clearTimeout(toastT);
+ toastT=setTimeout(()=>{
+  t.className='';
+  showBackupReminder();
+ },ms||(err?6000:Math.max(3500,m.length*45)));
+}
 
 // =====================================================================
 //  Guías rápidas y glosario

@@ -2,6 +2,10 @@
 
 Todas las versiones se pueden descargar en la sección **Releases** del repositorio.
 
+## v2.4.1 — Recordatorios de respaldo
+- El recordatorio de respaldo espera a que termine el aviso en pantalla y se cierre el diálogo activo. Si se hace una copia mientras espera, el recordatorio se cancela.
+- Se añadió una prueba para evitar que el recordatorio tape la confirmación al restaurar una versión.
+
 ## v2.4.0 — Diagnóstico en el plano y vista previa del diseño
 - Revisión permite filtrar los resultados y localizar circuitos, espacios, cables y aparatos. En los avisos de caída de tensión se resalta el recorrido calculado hasta la salida más lejana. Editar abre el elemento indicado y Volver a revisión recupera la vista anterior.
 - El diseño automático de toda la casa muestra una propuesta por espacio, con cantidades y advertencias. Se puede cancelar sin modificar el proyecto o aplicar y deshacer en un solo paso.

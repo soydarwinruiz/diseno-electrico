@@ -205,6 +205,26 @@ prueba('La copia conserva sus versiones aunque se elimine el proyecto abierto',a
  return p;
 });
 
+prueba('El recordatorio de respaldo espera a que termine la confirmación activa',async b=>{
+ const p=await abrir(b);
+ const message=await p.evaluate(async()=>{
+  window.showDirectoryPicker=undefined;
+  toast('Versión restaurada',false,350);
+  await bkAuto();
+  return $('#toast').textContent;
+ });
+ assert.equal(message,'Versión restaurada');
+ await p.waitForFunction(()=>$('#toast').textContent.includes('Respaldar biblioteca'));
+ const pending=await p.evaluate(async()=>{
+  toast('Guardado');
+  await bkAuto();
+  bkMark();
+  return backupReminderPending;
+ });
+ assert.equal(pending,false);
+ return p;
+});
+
 prueba('El respaldo incluye cambios pendientes si se agota la cuota',async b=>{
  const p=await abrir(b);
  const result=await p.evaluate(async()=>{
