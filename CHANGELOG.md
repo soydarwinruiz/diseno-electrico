@@ -2,6 +2,13 @@
 
 Todas las versiones se pueden descargar en la sección **Releases** del repositorio.
 
+## v2.3.0 — Editor adaptable, catálogo y navegación táctil
+- El editor incorpora tema oscuro, pantalla completa, paneles ajustables y acceso directo a Guardar archivo.
+- En pantallas pequeñas hay una barra inferior para acceder a los paneles, la revisión, la simulación y la vista 3D. El zoom con dos dedos mantiene el punto de interés sin insertar aparatos.
+- La búsqueda encuentra componentes de todo el catálogo. Intro selecciona el primer resultado. Las estrellas guardan favoritos y el catálogo recuerda los últimos componentes usados.
+- Mis proyectos muestra miniaturas de los últimos planos y permite gestionar la biblioteca desde una pantalla estrecha.
+- Los resultados de la revisión tienen controles accesibles por teclado. Se añadieron pruebas de favoritos, tema, proyectos recientes y gestos táctiles.
+
 ## v2.2.1 — Correcciones de proyectos, revisión y compras
 - La revisión detecta tableros en baños y avisa cuando faltan cables.
 - El respaldo incorpora la edición activa aunque falle el guardado local y avisa si falta una imagen.

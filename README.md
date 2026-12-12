@@ -15,6 +15,12 @@ No requiere internet ni instalación.
 
 ## Funciones
 
+### Editor y catálogo en v2.3
+- Para retomar un plano, abra **Mis proyectos** y elija una miniatura. **Guardar archivo** descarga una copia del proyecto activo. **Respaldar biblioteca** incluye también los demás proyectos y sus versiones.
+- Busque componentes desde cualquiera de las pestañas del catálogo. Pulse **Intro** para seleccionar el primer resultado o marque una estrella para guardar un favorito.
+- Arrastre los bordes de los paneles para cambiar su ancho. También puede enfocar el separador con **Tab** y usar las flechas. La barra superior permite ocultar los paneles, cambiar el tema y activar la pantalla completa.
+- En pantallas pequeñas, use la barra inferior para abrir el catálogo o revisar el plano. Junte o separe dos dedos sobre el plano para cambiar el zoom.
+
 ### Plano fácil (pestaña 🏠 Plano)
 - Elija el tipo de espacio y arrastre un rectángulo: **los muros y las cotas se dibujan solos** (15 cm exteriores, 12 cm interiores).
 - **Arrastre un espacio** desde cualquier punto para moverlo: **se ancla solo** al borde del vecino (guía rosada) y lleva consigo sus muebles, puertas, ventanas y aparatos. Alt: mover sin imán.
@@ -121,11 +127,11 @@ El programa avisa cuando hay una versión nueva; con el `.exe` se actualiza solo
 
 El historial está en [CHANGELOG.md](CHANGELOG.md). Para publicar una versión nueva:
 
-1. Cambie `APP_VERSION` en `app/DisenoElectrico.html` (por ejemplo `2.2.0`).
-2. Agregue la sección `## v2.2.0 — Título` al inicio de `CHANGELOG.md`.
+1. Cambie `APP_VERSION` en `app/DisenoElectrico.html` (por ejemplo `2.3.0`).
+2. Agregue la sección `## v2.3.0 — Título` al inicio de `CHANGELOG.md`.
 3. Ejecute `./build.sh` y suba los cambios a `main`.
 
-La acción de GitHub *Publicar versión* (`.github/workflows/publicar-version.yml`) primero corre las pruebas (Chromium en Linux, el actualizador y el `.exe` en Windows). Solo si todas pasan, compila el ZIP, crea la etiqueta `v2.2.0` y la **Release** con sus notas, el ZIP y la huella SHA-256 que comprueba la actualización automática.
+La acción de GitHub *Publicar versión* (`.github/workflows/publicar-version.yml`) primero corre las pruebas (Chromium en Linux, el actualizador y el `.exe` en Windows). Solo si todas pasan, compila el ZIP, crea la etiqueta `v2.3.0` y la **Release** con sus notas, el ZIP y la huella SHA-256 que comprueba la actualización automática.
 
 Para correr las pruebas en su equipo:
 

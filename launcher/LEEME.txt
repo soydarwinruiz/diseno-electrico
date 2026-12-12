@@ -14,8 +14,8 @@ No necesita internet ni instalación.
 
 GUARDAR EL TRABAJO
 - Cada proyecto se guarda solo en el equipo (botón «Mis proyectos»).
-- Use "Guardar" para crear un archivo .elec.json (para llevarlo a otro PC).
-- Mis proyectos > «Respaldar todo» guarda TODOS los proyectos en un solo archivo.
+- Use "Guardar archivo" para crear un archivo .elec.json (para llevarlo a otro PC).
+- Mis proyectos > «Respaldar biblioteca» guarda TODOS los proyectos en un solo archivo.
   Hágalo de vez en cuando: los proyectos viven en el navegador y se pierden si se
   borran los datos de navegación. «Restaurar respaldo» los recupera.
 - "Imprimir / PDF" genera el plano, el cuadro de cargas, los materiales y las observaciones.

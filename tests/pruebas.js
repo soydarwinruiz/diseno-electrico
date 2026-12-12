@@ -234,6 +234,57 @@ prueba('El gasto pagado se conserva al cambiar la tarifa y recargar',async b=>{
  return p;
 });
 
+// ---------------------------------------------------------------- interfaz
+prueba('Catálogo: buscar con teclado y conservar favoritos y tema',async b=>{
+ const p=await abrir(b);
+ await p.fill('#psearch','bombillo');
+ await p.locator('.pg [data-favorite=bombillo]').click();
+ await p.press('#psearch','Enter');
+ assert.equal(await p.evaluate(()=>placeType),'bombillo');
+ await p.click('#theme');
+ await p.reload();
+ await p.waitForSelector('#shortcutsCatalog [data-type=bombillo]',{timeout:5000});
+ assert.ok(await p.evaluate(()=>document.documentElement.classList.contains('dark')));
+ return p;
+});
+prueba('Proyectos recientes: abrir desde una miniatura en pantalla estrecha',async b=>{
+ const p=await abrir(b);
+ await p.setViewportSize({width:390,height:844});
+ const id=await p.evaluate(()=>{
+  const id=state.pid;
+  newProject('Segundo plano');
+  openLib();
+  return id;
+ });
+ assert.ok(await p.locator('#modalBox').evaluate(box=>box.scrollWidth<=box.clientWidth+1));
+ await p.locator('[data-recent="'+id+'"] svg').click({timeout:5000});
+ assert.equal(await p.evaluate(()=>state.pid),id);
+ assert.equal(await p.isVisible('#modal'),false);
+ return p;
+});
+prueba('Zoom táctil: dos dedos amplían sin insertar aparatos',async b=>{
+ const p=await abrir(b);
+ await p.setViewportSize({width:390,height:844});
+ const client=await p.context().newCDPSession(p);
+ await client.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});
+ await p.click('[data-panel-target=palette]');
+ await p.fill('#psearch','bombillo');
+ await p.locator('.pg [data-type=bombillo]').click();
+ assert.ok((await p.locator('#wrap').boundingBox()).height>550);
+ const measure=()=>p.evaluate(()=>({z:state.view.z,n:state.devices.length}));
+ const before=await measure();
+ for(const [type,xs] of [['touchStart',[150,240]],['touchMove',[100,290]],['touchEnd',[]]]){
+  await client.send('Input.dispatchTouchEvent',{type,touchPoints:xs.map((x,id)=>({x,y:400,id}))});
+ }
+ const after=await measure();
+ assert.ok(after.z>before.z*1.5);
+ assert.equal(after.n,before.n);
+ await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:210,y:435,id:0}]});
+ await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+ assert.equal((await measure()).n,before.n+1);
+ return p;
+});
+
 // ---------------------------------------------------------------- 3D
 prueba('Vista 3D: se construye y dibuja',async b=>{
  const p=await abrir(b);const r=await p.evaluate(()=>{v3Open();return new Promise(ok=>setTimeout(()=>ok({open:!!V3&&!!V3.scene,n:V3.scene?V3.scene.children.length:0}),800))});
