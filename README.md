@@ -15,6 +15,13 @@ No requiere internet ni instalación.
 
 ## Funciones
 
+### Revisión en el plano y diseño automático en v2.4
+- Abra **Revisión** y filtre los errores, advertencias o notas. Seleccione una observación con ubicación para centrar el plano. Los avisos de caída de tensión resaltan el trayecto estimado y la salida más lejana.
+- Pulse **Editar** para consultar las propiedades del elemento o el circuito. Use **Volver a revisión** para recuperar el encuadre anterior.
+- En **Propiedades**, sin elementos seleccionados, elija **Diseñar todos los espacios**. Revise la propuesta y los avisos antes de pulsar **Aplicar diseño**. Puede cancelar o deshacer el conjunto con **Ctrl+Z**.
+
+![Recorrido de un circuito en la revisión](docs/revision-circuito.png)
+
 ### Editor y catálogo en v2.3
 - Para retomar un plano, abra **Mis proyectos** y elija una miniatura. **Guardar archivo** descarga una copia del proyecto activo. **Respaldar biblioteca** incluye también los demás proyectos y sus versiones.
 - Busque componentes desde cualquiera de las pestañas del catálogo. Pulse **Intro** para seleccionar el primer resultado o marque una estrella para guardar un favorito.
@@ -46,7 +53,8 @@ No requiere internet ni instalación.
 - Actualizaciones verificadas con SHA-256; GFCI con TEST/RESET en la simulación; recorrido de bienvenida.
 - Pruebas automáticas en Linux y en Windows antes de cada publicación.
 
-### 🧊 Vista 3D y recorrido (v2.0)
+### 🧊 Vista 3D y recorrido
+- En el modo **Girar**, arrastre con un dedo para girar y use dos dedos para cambiar el zoom o desplazar la vista. **Centrar** restablece el encuadre.
 - La casa en 3D con muebles y los aparatos eléctricos a su altura real; las luces encendidas en la simulación iluminan la casa.
 - **Caminar** por dentro en primera persona y accionar interruptores con un clic.
 
@@ -64,7 +72,7 @@ No requiere internet ni instalación.
 
 ### Proyectos y planos para entregar
 - **📂 Mis proyectos**: varios proyectos guardados en el equipo (abrir, duplicar, eliminar).
-- **PDF en 3 hojas** con rótulo, convenciones, **diagrama unifilar**, cuadro de cargas con **caída de tensión** y lista de materiales.
+- El [informe PDF de ejemplo](docs/ejemplo-planos.pdf) incluye plano con convenciones, diagrama unifilar, cuadro de cargas, materiales y revisión completa. La impresión en A4 horizontal añade páginas si hace falta.
 - Herramientas **📏 Medir** y **notas de texto**; atajos de teclado con la tecla **?**.
 
 ### Guías y glosario
@@ -127,11 +135,11 @@ El programa avisa cuando hay una versión nueva; con el `.exe` se actualiza solo
 
 El historial está en [CHANGELOG.md](CHANGELOG.md). Para publicar una versión nueva:
 
-1. Cambie `APP_VERSION` en `app/DisenoElectrico.html` (por ejemplo `2.3.0`).
-2. Agregue la sección `## v2.3.0 — Título` al inicio de `CHANGELOG.md`.
+1. Cambie `APP_VERSION` en `app/DisenoElectrico.html` (por ejemplo `2.4.0`).
+2. Agregue la sección `## v2.4.0 — Título` al inicio de `CHANGELOG.md`.
 3. Ejecute `./build.sh` y suba los cambios a `main`.
 
-La acción de GitHub *Publicar versión* (`.github/workflows/publicar-version.yml`) primero corre las pruebas (Chromium en Linux, el actualizador y el `.exe` en Windows). Solo si todas pasan, compila el ZIP, crea la etiqueta `v2.3.0` y la **Release** con sus notas, el ZIP y la huella SHA-256 que comprueba la actualización automática.
+La acción de GitHub *Publicar versión* (`.github/workflows/publicar-version.yml`) primero corre las pruebas (Chromium en Linux, el actualizador y el `.exe` en Windows). Solo si todas pasan, compila el ZIP, crea la etiqueta `v2.4.0` y la **Release** con sus notas, el ZIP y la huella SHA-256 que comprueba la actualización automática.
 
 Para correr las pruebas en su equipo:
 

@@ -63,8 +63,15 @@ prueba('Tablero: cambiar el número de espacios se refleja en el plano',async b=
 prueba('Cuadro de cargas, materiales, presupuesto, unifilar e impresión se generan',async b=>{
  const p=await abrir(b);const r=await p.evaluate(()=>{const L=loadTable(),M=materials(),R=budgetRows(),U=unifilarSVG();return {l:L.rows?L.rows.length:Object.keys(L).length,m:Object.keys(M.dev).length,r:R.length,u:U.length}});
  assert.ok(r.l>0&&r.m>0&&r.r>0&&r.u>1000,JSON.stringify(r));
- const [pop]=await Promise.all([p.waitForEvent('popup',{timeout:10000}).catch(()=>null),p.evaluate(()=>printDoc())]);
- if(pop){await pop.waitForLoadState();assert.ok((await pop.content()).length>5000)}return p});
+ await p.evaluate(()=>{window.print=()=>window.printed=true;printDoc()});
+ await p.waitForFunction(()=>window.printed);
+ assert.equal(await p.locator('#print .pg').count(),4);
+ assert.equal(await p.locator('#print .reportDiagram tbody tr').count(),r.l);
+ assert.equal(await p.locator('#print .reportFinding').count(),await p.evaluate(()=>check().length));
+ const pdf=await p.pdf({preferCSSPageSize:true});
+ assert.ok(pdf.length>5000);
+ return p;
+});
 
 // ---------------------------------------------------------------- archivos y seguridad
 prueba('Guardar y volver a abrir un archivo conserva el proyecto',async b=>{
@@ -285,10 +292,78 @@ prueba('Zoom táctil: dos dedos amplían sin insertar aparatos',async b=>{
  return p;
 });
 
+prueba('Propuesta automática: cancelar mantiene el original y aplicar se deshace en un paso',async b=>{
+ const p=await abrir(b,{sample:false});
+ const initial=await p.evaluate(()=>{
+  state=newState();state.pid=uid();resetSession();insertTemplate('estudio',true);
+  state.devices.push({id:'P',type:'tablero',x:120,y:130,r:0,st:[]});
+  defaultCircuits();changed();
+  return ser();
+ });
+ await p.click('#adA');
+ const changes=await p.locator('.designTotals b').allTextContents();
+ assert.ok(Number(changes[0])>0&&Number(changes[1])>0);
+ await p.click('#cancelDesign');
+ assert.equal(await p.evaluate(()=>ser()),initial);
+ assert.equal(await p.evaluate(()=>undoS.length),0);
+ await p.click('#adA');await p.click('#applyDesign');
+ assert.equal(await p.evaluate(()=>state.wires.length),Number(changes[1]));
+ assert.equal(await p.evaluate(()=>undoS.length),1);
+ await p.keyboard.press('Control+z');
+ assert.equal(await p.evaluate(()=>ser()),initial);
+ return p;
+});
+prueba('Revisión: filtrar, seguir la caída de tensión y volver al mismo plano',async b=>{
+ const p=await abrir(b);
+ const before=await p.evaluate(()=>{fitView();return {view:state.view,project:ser()}});
+ await p.click('[data-tab=check]');
+ await p.click('[data-level=warn]');
+ assert.equal(await p.locator('.iss.l-info').count(),0);
+ const target=await p.evaluate(()=>check().find(i=>i.drop));
+ assert.ok(target.drop.route.length>0);
+ await p.locator('.iss').filter({hasText:'Ver recorrido'}).first().click();
+ assert.equal(await p.locator('#reviewLayer polyline').count(),target.drop.route.length);
+ assert.equal(await p.locator('#reviewLayer circle').count(),1);
+ assert.equal(await p.evaluate(()=>reviewFocus.circuit),target.ref.slice(2));
+ await p.click('#editIssue');
+ assert.equal(await p.evaluate(()=>document.activeElement.dataset.ci),target.ref.slice(2));
+ await p.click('#returnReview');
+ assert.deepEqual(await p.evaluate(()=>state.view),before.view);
+ assert.equal(await p.evaluate(()=>ser()),before.project);
+ assert.equal(await p.locator('#reviewLayer *').count(),0);
+ assert.equal(await p.locator('[data-level=warn]').getAttribute('aria-pressed'),'true');
+ return p;
+});
+prueba('Revisión móvil: centrar el aviso y regresar a la lista',async b=>{
+ const p=await abrir(b);
+ await p.setViewportSize({width:390,height:844});
+ await p.click('#mobileCheck');
+ await p.locator('button.iss').first().click();
+ assert.equal(await p.isVisible('#side'),false);
+ assert.equal(await p.isVisible('#returnReview'),true);
+ await p.click('#returnReview');
+ assert.equal(await p.isVisible('#side'),true);
+ assert.equal(await p.evaluate(()=>sideTab),'check');
+ return p;
+});
+
 // ---------------------------------------------------------------- 3D
 prueba('Vista 3D: se construye y dibuja',async b=>{
  const p=await abrir(b);const r=await p.evaluate(()=>{v3Open();return new Promise(ok=>setTimeout(()=>ok({open:!!V3&&!!V3.scene,n:V3.scene?V3.scene.children.length:0}),800))});
- assert.ok(r.open&&r.n>5,JSON.stringify(r));await p.evaluate(()=>v3Close());return p});
+ assert.ok(r.open&&r.n>5,JSON.stringify(r));
+ const client=await p.context().newCDPSession(p);
+ await client.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});
+ const distance=()=>p.evaluate(()=>V3.orbit.dist);
+ const before=await distance();
+ for(const [type,xs] of [['touchStart',[490,590]],['touchMove',[440,640]],['touchEnd',[]]]){
+  await client.send('Input.dispatchTouchEvent',{type,touchPoints:xs.map((x,id)=>({x,y:420,id}))});
+ }
+ assert.ok(await distance()<before*.8);
+ await p.click('[data-v3=fit]');
+ assert.equal(await distance(),before);
+ await p.evaluate(()=>v3Close());
+ return p;
+});
 
 // ---------------------------------------------------------------- ejecutar
 (async()=>{

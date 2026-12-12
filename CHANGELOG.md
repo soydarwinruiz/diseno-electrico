@@ -2,6 +2,12 @@
 
 Todas las versiones se pueden descargar en la sección **Releases** del repositorio.
 
+## v2.4.0 — Diagnóstico en el plano y vista previa del diseño
+- Revisión permite filtrar los resultados y localizar circuitos, espacios, cables y aparatos. En los avisos de caída de tensión se resalta el recorrido calculado hasta la salida más lejana. Editar abre el elemento indicado y Volver a revisión recupera la vista anterior.
+- El diseño automático de toda la casa muestra una propuesta por espacio, con cantidades y advertencias. Se puede cancelar sin modificar el proyecto o aplicar y deshacer en un solo paso.
+- El informe A4 horizontal incluye plano, diagrama unifilar y cargas, materiales y una revisión con ubicaciones. Las listas largas continúan en páginas adicionales.
+- En la vista 3D se puede ampliar y desplazar la casa con dos dedos. Centrar recupera el encuadre general. Se corrigió el inicio del recorrido en planos con muros sueltos sin espacios.
+
 ## v2.3.0 — Editor adaptable, catálogo y navegación táctil
 - El editor incorpora tema oscuro, pantalla completa, paneles ajustables y acceso directo a Guardar archivo.
 - En pantallas pequeñas hay una barra inferior para acceder a los paneles, la revisión, la simulación y la vista 3D. El zoom con dos dedos mantiene el punto de interés sin insertar aparatos.

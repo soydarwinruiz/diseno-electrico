@@ -121,7 +121,7 @@ table.t input,table.t select{width:100%;border:1px solid #d3dae3;border-radius:3
 .v3bar button{border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);color:#fff;border-radius:6px;padding:4px 10px;cursor:pointer}
 .v3bar button.on{background:#fff;color:#12355f;font-weight:600}
 #v3hint{flex:1;font-size:12px;opacity:.85}
-#v3c{flex:1;position:relative;min-height:0}#v3c canvas{display:block;width:100%;height:100%;outline:none}
+#v3c{flex:1;position:relative;min-height:0}#v3c canvas{touch-action:none;display:block;width:100%;height:100%;outline:none}
 #v3cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-30%);color:#fff;font:700 22px monospace;text-shadow:0 0 4px #000;pointer-events:none;display:none}
 #v3start{position:absolute;left:50%;top:55%;transform:translate(-50%,-50%);background:rgba(18,53,95,.92);color:#fff;padding:16px 22px;border-radius:12px;text-align:center;line-height:1.5;display:none;cursor:pointer;max-width:420px}
 #updBar{position:fixed;right:16px;bottom:44px;width:360px;background:#fff;border:2px solid #2e7d32;border-radius:12px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.25);z-index:45;font-size:13px;line-height:1.4}
@@ -190,14 +190,14 @@ table.t input,table.t select{width:100%;border:1px solid #d3dae3;border-radius:3
 .ptabs{display:flex;gap:4px;margin-bottom:6px}.ptabs button{flex:1;border:1px solid #c9d1db;background:#f5f7fa;border-radius:6px;padding:6px 4px;cursor:pointer;font-weight:600}.ptabs button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
 #palette .rchips button{font-size:12px}
 @media print{
- @page{size:landscape;margin:10mm}
+ @page{size:A4 landscape;margin:10mm}
  html,body{overflow:visible;height:auto;background:#fff}
  #app,#toast,#modal{display:none!important}
- #print{display:block}
+ #print{display:block;font-size:11px;color:#19304a;overflow-wrap:anywhere;print-color-adjust:exact}
  #print svg{width:100%;height:auto;max-height:170mm}
- #print .p1{display:grid;grid-template-columns:1fr 62mm;gap:5mm;height:186mm}
- #print .pmain{overflow:hidden}
- #print .pside{display:flex;flex-direction:column;gap:3mm;justify-content:space-between;font-size:9px;overflow:hidden}
+ #print .p1{display:grid;grid-template-columns:1fr 62mm;gap:5mm;min-height:178mm}
+ #print .pmain{min-width:0;align-self:center}
+ #print .pside{display:flex;flex-direction:column;gap:3mm;justify-content:space-between;font-size:9px}
  #print .pside .rot{margin-top:auto}
  #print .lg{display:grid;grid-template-columns:1fr 1fr;gap:.6mm 1.5mm;font-size:7px;line-height:1.1}#print .lg div{display:flex;align-items:center;gap:1mm}#print .lg svg{width:16px!important;height:16px!important;flex:none}
  #print .pl h4{margin:0 0 1mm;font-size:9px;letter-spacing:.08em}
@@ -206,7 +206,22 @@ table.t input,table.t select{width:100%;border:1px solid #d3dae3;border-radius:3
  #print .rt{font-weight:800;font-size:11px;text-align:center;background:#eee}
  #print h3{margin:3mm 0 1mm;font-size:12px}
  #print .t{width:100%;border-collapse:collapse}#print .t td,#print .t th{border:1px solid #bbb;padding:.6mm 1mm;font-size:8.5px}
- #print .pg{page-break-after:always}
+ #print .pg+.pg{break-before:page}
+ #print .reportHeader{border-bottom:2px solid #12355f;display:flex;align-items:center;justify-content:space-between;padding:0 0 2mm;margin-bottom:3mm;break-after:avoid;gap:4mm}
+ #print .reportHeader b{font-size:15px}
+ #print .reportHeader span{color:#415876}
+ #print .reportDiagram svg{display:block;max-height:91mm;margin:0 auto}
+ #print .t th{background:#e6eef7;color:#12355f}
+ #print .t td,#print .t th{font-size:10px}
+ #print .t tr:nth-child(even){background:#f6f9fc}
+ #print .t tr,#print .reportFinding,#print .rot{break-inside:avoid}
+ #print .reportFinding{padding:2mm 3mm;margin:2mm 0;border-left:1mm solid #325b91;background:#f6f9fc;line-height:1.45}
+ #print .reportFinding.error{border-color:#ae2034}
+ #print .reportFinding.warn{border-color:#b75a05}
+ #print .reportFinding b{display:block;margin-bottom:1mm}
+ #print .reportSummary{display:flex;gap:5mm;padding:3mm;background:#ecf4ff;color:#12355f;font-size:12px;font-weight:600;break-inside:avoid}
+ #print h3{break-after:avoid}
+ #print .reportFoot{margin-top:5mm;border-top:1px solid #abc;padding:2mm 0;color:#415876;line-height:1.45;break-inside:avoid}
  #print table{font-size:10px}
 }
 @media(max-width:1100px){
@@ -341,7 +356,9 @@ table.t input,table.t select{width:100%;border:1px solid #d3dae3;border-radius:3
  #mobileNav button{flex:1;border:0;background:transparent;color:var(--tx);padding:6px 2px;cursor:pointer;font-size:11px;display:grid;justify-items:center;gap:4px}
  #mobileNav button[aria-expanded=true],#mobileNav button.on{color:var(--ac);background:var(--tint)}
  #pview{min-width:0;min-height:0;resize:none;inset:5px!important;max-width:none;max-height:none;width:auto!important;height:auto!important}
- .pvh b,#v3hint{display:none}
+ .pvh b,#v3hint,.v3bar b{display:none}
+ .v3bar{padding:4px;gap:4px}
+ .v3bar button{font-size:12px;padding:7px;flex:auto}
  .pvh{justify-content:space-between}
  .pvh button{padding:4px}
  .lh{flex-wrap:wrap}
@@ -432,6 +449,29 @@ table.t input,table.t select{width:100%;border:1px solid #d3dae3;border-radius:3
   #toolbar [data-mode=sim]{display:none}
  }
 }
+@media screen{
+ #modalBox:has(#applyDesign){width:min(680px,94vw);overflow-wrap:anywhere}
+ .designTotals{display:flex;gap:8px;margin:12px 0;font-size:12px}
+ .designTotals span{flex:1;border-radius:8px;background:var(--soft);padding:10px}
+ .designTotals b{display:block;font-size:20px;color:var(--ac)}
+ #modalBox:has(#applyDesign) details{margin:16px 0;font-size:13px}
+ #modalBox:has(#applyDesign) summary{cursor:pointer;font-weight:600}
+ #modalBox:has(#applyDesign) table{width:100%;font-size:12px}
+ #modalBox:has(#applyDesign) .btnrow{justify-content:flex-end}
+ .reviewFilters{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+ .reviewFilters button{display:flex;justify-content:space-between;align-items:center;flex:1 1 42%;border:1px solid var(--ln);border-radius:7px;padding:7px 10px;background:var(--pn);color:var(--tx);cursor:pointer}
+ .reviewFilters button[aria-pressed=true]{border-color:var(--ac);background:var(--tint);color:var(--ac)}
+ .reviewFilters b{font-size:14px}
+ #sideBody .iss small{display:block;margin-top:4px;font-weight:600;color:var(--ac);font-size:12px}
+ #reviewLayer *{vector-effect:non-scaling-stroke;stroke-width:4px;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:8 5}
+ #reviewBar:not([hidden]){position:absolute;bottom:10px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 28px);display:flex;align-items:center;gap:10px;border:1px solid var(--ln);background:var(--pn);box-shadow:0 4px 16px #12234224;padding:7px 9px;border-radius:10px;font-size:12px}
+ #reviewBar span{overflow-wrap:anywhere}
+ #reviewBar .btn{flex:none}
+ @media (max-width:620px){
+  #reviewBar:not([hidden]){display:grid;grid-template-columns:1fr auto}
+  #reviewBar span{grid-column:1/-1}
+ }
+}
 </style>
 </head>
 <body>
@@ -520,9 +560,10 @@ table.t input,table.t select{width:100%;border:1px solid #d3dae3;border-radius:3
  <div id="wrap">
   <div class="grip" id="gripLeft" role="separator" tabindex="0" aria-label="Ancho del catálogo" aria-orientation="vertical"></div>
   <div class="grip" id="gripRight" role="separator" tabindex="0" aria-label="Ancho del inspector" aria-orientation="vertical"></div>
-  <svg id="cv"><g id="world"><g id="layer"></g><g id="ov"></g></g></svg>
+  <svg id="cv"><g id="world"><g id="layer"></g><g id="reviewLayer" pointer-events="none"></g><g id="ov"></g></g></svg>
+  <div id="reviewBar" hidden><span role="status"></span><button class="btn" id="editIssue">Editar</button><button class="btn" id="returnReview">Volver a revisión</button></div>
   <div id="meterBox" style="display:none"></div>
-  <div id="v3d"><div class="v3bar"><b>🧊 Vista 3D</b><button data-v3="orbit" class="on">🔄 Girar</button><button data-v3="walk">🚶 Caminar</button><button data-v3="night">🌙 Noche</button><button data-v3="low">▭ Muros bajos</button><span id="v3hint"></span><button data-v3="close">✕ Volver al plano</button></div>
+  <div id="v3d"><div class="v3bar"><b>🧊 Vista 3D</b><button data-v3="orbit" class="on">🔄 Girar</button><button data-v3="walk">🚶 Caminar</button><button data-v3="fit" title="Centrar la casa y recuperar el ángulo inicial">Centrar</button><button data-v3="night">🌙 Noche</button><button data-v3="low">▭ Muros bajos</button><span id="v3hint"></span><button data-v3="close">✕ Volver al plano</button></div>
    <div id="v3c"></div><div id="v3cross">+</div><div id="v3start"></div></div>
   <div id="retoBar" style="display:none"></div>
   <div id="pview"><div class="pvh" id="pvHead"><b>🗄 Tablero de distribución</b>
@@ -566,7 +607,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 </script>
 <script>
 "use strict";
-const APP_VERSION='2.3.0';
+const APP_VERSION='2.4.0';
 // =====================================================================
 //  Utilidades
 // =====================================================================
@@ -824,7 +865,7 @@ function projectForStorage(){
 }
 const ser=()=>JSON.stringify({...projectForStorage(),view:undefined});
 
-function pushUndo(){undoS.push(ser()); if(undoS.length>150) undoS.shift(); redoS=[]}
+function pushUndo(){if(SANDBOX)return;undoS.push(ser()); if(undoS.length>150) undoS.shift(); redoS=[]}
 function restore(s){const v=state.view;endSimulation(); state=JSON.parse(s); state.view=v; fixState(); sel.clear(); changed()}
 function undo(){if(!undoS.length) return toast('Nada para deshacer'); redoS.push(ser()); restore(undoS.pop())}
 function redo(){if(!redoS.length) return; undoS.push(ser()); restore(redoS.pop())}
@@ -1134,7 +1175,7 @@ function worldSVG(o){
  state.devices.filter(d=>CAT[d.type].arch&&!CAT[d.type].furn).forEach(d=>s+=deviceSVG(d,o));
  s+=labels;
  const elec=state.devices.filter(d=>!CAT[d.type].arch);
- const vc0=o.ui?(pv.hoverC||settings.viewC):''; const vc=vc0&&circ(vc0)?vc0:'';
+ const vc0=o.ui?(reviewFocus?reviewFocus.circuit:pv.hoverC||settings.viewC):''; const vc=vc0&&circ(vc0)?vc0:'';
  const dimD=d=>vc&&isElec(d)&&d.c!==vc, wc=w=>w.c||dev(w.a.d).c||dev(w.b.d).c, dimW=w=>vc&&wc(w)!==vc;
  const G=(dim,x,op)=>dim?`<g opacity="${op}">${x}</g>`:x;
  if(settings.pipes) s+=conduitSVG();
@@ -1415,6 +1456,7 @@ function advanceSimulation(){
  if(result.msgs.length){toast(result.msgs.join(' '),true);sfx('trip')}
 }
 function setMode(m){
+ clearReview();
  if(m!=='sim'&&m!=='meter')endSimulation();
  $('#mobileSim').classList.toggle('on',m==='sim');
  $('#mobileSim').setAttribute('aria-pressed',m==='sim');
@@ -1528,6 +1570,7 @@ window.addEventListener('pointercancel',e=>{
  renderOv();
 });
 function startPlanAction(e){
+ if(reviewFocus){clearReview();render()}
  const p=toWorld(e), ps=snapP(p), hit=e.target.closest('[data-hit]'), H=hit?hit.dataset:{};
  if(e.button===1||spaceDown||(mode==='pan'&&e.button===0)){drag={t:'pan',cx:e.clientX,cy:e.clientY,vx:state.view.x,vy:state.view.y};e.preventDefault();return}
  if(e.button===2){if((mode==='sim'||mode==='meter')&&(H.hit==='dev'||H.hit==='term')){diagTarget=H.id;sideTab='prop';renderSide();return}
@@ -1841,6 +1884,7 @@ window.addEventListener('keydown',e=>{
  if(e.key===' '){spaceDown=true;e.preventDefault();return}
  if(e.key==='Escape'&&tourI>=0){tourEnd();return}
  if(e.key==='Escape'&&closeMenu())return;
+ if(e.key==='Escape'&&reviewFocus){returnToReview();return}
  if(e.key==='Escape'&&editor.dataset.panel){showCompactPanel('');return}
  if(e.key==='Escape'){if(wireDraft||wallDraft){wireDraft=null;wallDraft=null;renderOv()}else{setMode('select');sel.clear();render();renderSide()}return}
  if(e.key==='Delete'){delSel();return}
@@ -1859,7 +1903,7 @@ window.addEventListener('keyup',e=>{if(e.key===' ')spaceDown=false;if(e.key==='A
 // =====================================================================
 //  Acciones de edición
 // =====================================================================
-function changed(undoable){if(SANDBOX)return; if(V3.open){if(v3Sig()!==V3.sig)v3Build();else v3Sim()}syncFases();advanceSimulation();saveLocal();render();renderSide()}
+function changed(undoable){if(SANDBOX)return;clearReview(); if(V3.open){if(v3Sig()!==V3.sig)v3Build();else v3Sim()}syncFases();advanceSimulation();saveLocal();render();renderSide()}
 function delSel(){
  if(!sel.size) return; pushUndo();
  sel.forEach(k=>{if(k[0]!=='d')return;const d=dev(k.slice(2));if(!d||d.type!=='derivacion')return;const ws=wiresAt(d.id,'J');if(ws.length!==2)return;const [w1,w2]=ws;
@@ -1941,7 +1985,7 @@ function ctxMenu(e,H,p){
  }
  openMenu(e.clientX,e.clientY,items);
 }
-function setViewC(id){settings.viewC=id||'';$('#viewC').dataset.sig='';render();renderSide()}
+function setViewC(id){clearReview();settings.viewC=id||'';$('#viewC').dataset.sig='';render();renderSide()}
 // ---------- diseño automático por espacio ----------
 function roomEdges(r){return [{ax:'h',c:r.y,a:r.x,b:r.x+r.w,n:[0,1]},{ax:'v',c:r.x+r.w,a:r.y,b:r.y+r.h,n:[-1,0]},{ax:'h',c:r.y+r.h,a:r.x,b:r.x+r.w,n:[0,-1]},{ax:'v',c:r.x,a:r.y,b:r.y+r.h,n:[1,0]}]}
 const edgePt=(e,t,inset)=>e.ax==='h'?{x:t,y:e.c+e.n[1]*inset}:{x:e.c+e.n[0]*inset,y:t};
@@ -1985,11 +2029,68 @@ function lightWithSwitch(r,existing,quiet){
  if(!quiet) toast(pos.length===1?`Interruptor ubicado junto a la puerta de ${r.name}${getPanel()?' y conectado':''}.`:`${r.name} tiene ${pos.length} puertas: la luz se controla desde cada una (${pos.length===2?'2 conmutables':'conmutables y cruce'}).`);
  return made;
 }
-function autoDesignAll(what){
- pushUndo(); const n0=undoS.length; let t=0,l=0;
- state.rooms.forEach(r=>{if(what!=='luz')t+=autoOutlets(r,true).length;if(what!=='tomas')l+=lightWithSwitch(r,null,true).length});
- const P=getPanel(); let gv=''; if(what==='todo'&&P&&!state.devices.some(d=>d.type==='varilla')){const v={id:uid(),type:'varilla',x:P.x+70,y:P.y+40,r:0,st:[]};state.devices.push(v);autoConnect([v.id],true);gv=' y la varilla de puesta a tierra'}
- undoS.length=n0; changed(); toast(`Listo: ${t} tomacorrientes y ${l} luces/interruptores agregados${gv}${P?' y conectados':''}. Ctrl+Z para deshacer.`);
+// Calcular en una copia evita guardados intermedios y conserva el historial al cancelar.
+function designProposal(what){
+ const original=state,originalWalls=RW,wasSandbox=SANDBOX;
+ const before=ser();
+ try{
+  SANDBOX=true;
+  state=JSON.parse(before);
+  RW=roomWalls();
+  for(const room of state.rooms){
+   if(what!=='luz')autoOutlets(room,true);
+   if(what!=='tomas')lightWithSwitch(room,null,true);
+  }
+  const panel=getPanel();
+  if(what==='todo'&&panel&&!state.devices.some(d=>d.type==='varilla')){
+   const rod={id:uid(),type:'varilla',x:panel.x+70,y:panel.y+40,r:0,st:[]};
+   state.devices.push(rod);
+   autoConnect([rod.id],true);
+  }
+  syncFases();
+  const added=state.devices.slice(original.devices.length);
+  const rooms=state.rooms.map(room=>{
+   const devices=added.filter(d=>roomOf(d)===room);
+   return {name:room.name,lights:devices.filter(isLight).length,outlets:devices.filter(isOutlet).length,
+    switches:devices.filter(d=>SWITCHES.includes(d.type)).length};
+  }).filter(row=>row.lights+row.outlets+row.switches);
+  return {before,project:state,rooms,issues:check(),added:added.length,ground:added.some(d=>d.type==='varilla'),
+   wires:state.wires.length-original.wires.length,circuits:state.circuits.length-original.circuits.length};
+ }finally{
+  state=original;RW=originalWalls;SANDBOX=wasSandbox;
+ }
+}
+function applyDesign(proposal){
+ if(proposal.before!==ser())return toast('El proyecto cambió. Vuelva a generar la propuesta.',true);
+ if(!proposal.added)return toast('No hay componentes nuevos para agregar.');
+ pushUndo();
+ state={...proposal.project,view:state.view};
+ sel.clear();
+ changed();
+ showCompactPanel('');
+ toast('Diseño aplicado. '+proposal.added+' componentes y '+proposal.wires+' cables nuevos. Ctrl+Z deshace el conjunto.');
+}
+function autoDesignAll(what){applyDesign(designProposal(what))}
+function previewDesign(what){
+ const proposal=designProposal(what);
+ const {rooms,added,issues,wires,circuits,ground}=proposal;
+ const box=$('#modalBox');
+ box.classList.remove('learn');
+ box.style.maxWidth='680px';
+ const count=level=>issues.filter(i=>i.l===level).length;
+ box.innerHTML=`<h2>Propuesta de diseño</h2>
+  <p>${added?'Revise los cambios antes de aplicarlos. Puede deshacerlos en un solo paso.':'No se encontraron componentes nuevos para agregar.'}</p>
+  <div class="designTotals"><span><b>${added}</b>Componentes</span><span><b>${wires}</b>Cables</span><span><b>${circuits}</b>Circuitos nuevos</span></div>
+  ${rooms.length?`<table class="t"><thead><tr><th>Espacio</th><th>Tomas</th><th>Luces</th><th>Interruptores</th></tr></thead>
+  <tbody>${rooms.map(r=>`<tr><td>${esc(r.name)}</td><td>${r.outlets}</td><td>${r.lights}</td><td>${r.switches}</td></tr>`).join('')}</tbody></table>`:''}
+  ${ground?'<p>Incluye una varilla de puesta a tierra.</p>':''}
+  ${!getPanel()?'<p class="note warnbox">Falta el tablero. Los componentes se colocarán sin conectar.</p>':''}
+  <details ${count('error')?'open':''}><summary>Revisión de la propuesta · Errores (${count('error')}) · Advertencias (${count('warn')})</summary>
+  ${issues.filter(i=>i.l!=='info').map(i=>'<p><b>'+(i.l==='error'?'Error':'Advertencia')+'</b> · '+esc(i.m)+'</p>').join('')||'<p>Sin errores ni advertencias en la revisión automática.</p>'}</details>
+  <div class="btnrow"><button class="btn" id="cancelDesign">Cancelar</button><button class="btn pri" id="applyDesign" ${added?'':'disabled'}>Aplicar diseño</button></div>`;
+ $('#cancelDesign').onclick=closeModal;
+ $('#applyDesign').onclick=()=>{closeModal();applyDesign(proposal)};
+ showModal();
 }
 function autoWireAll(onlyRoom){
  if(!getPanel()) return toast('Primero coloque el TABLERO en el plano.',true);
@@ -2187,7 +2288,7 @@ function autoConnect(ids,silent){
 //  Revisión normativa (RETIE / NTC 2050)
 // =====================================================================
 function check(){
- const out=[], E=(m,ref)=>out.push({l:'error',m,ref}), W=(m,ref)=>out.push({l:'warn',m,ref}), I=(m,ref)=>out.push({l:'info',m,ref});
+ const out=[], E=(m,ref)=>out.push({l:'error',m,ref}), W=(m,ref,drop)=>out.push({l:'warn',m,ref,drop}), I=(m,ref)=>out.push({l:'info',m,ref});
  const panel=getPanel();
  if(!panel) E('No hay tablero de distribución en el plano.');
  state.circuits.forEach((c,i)=>{
@@ -2204,11 +2305,11 @@ function check(){
   if(devs.some(d=>CAT[d.type].kind==='t220')&&c.poles!=2) E(`${nm}: alimenta una carga de 240 V pero el taco es de 1 polo.`,'c:'+c.id);
   if(!devs.length) I(`${nm}: sin salidas asignadas (circuito de reserva).`,'c:'+c.id);
  });
- {const L=panelLayout(),P=PNL();
-  if(L.overflow.size) E(`${panelDesc()}: no alcanza para todos los tacos (se necesitan más ${P.style==='riel'?'módulos':'espacios'}). Escoja un tablero más grande o use tacos dobles tándem si el tablero lo permite.`);
-  else if(L.used/L.total>.9) I(`El tablero queda casi lleno (${L.used} de ${L.total}). Se recomienda dejar espacios de reserva para ampliaciones.`);
-  if(state.circuits.some(c=>c.bk==='tandem')) I('Hay tacos dobles (tándem): solo se permiten en tableros fabricados para recibirlos; verifique la ficha del fabricante.');}
- {const VD=vdrops(); state.circuits.forEach((c,i)=>{const v=VD[c.id]; if(v&&v.vd>3) W(`C${i+1} (${c.name}): caída de tensión de ${f1(v.vd)} % hasta la salida más lejana (${f0(v.L)} m de cable). Se recomienda máximo 3 % en circuitos ramales: use un calibre mayor o reparta la carga. [NTC 2050 Secc. 210-19, nota]`,'c:'+c.id)})}
+ {const L=panelLayout(),P=PNL(),ref=panel?'d:'+panel.id:undefined;
+  if(L.overflow.size) E(`${panelDesc()}: no alcanza para todos los tacos (se necesitan más ${P.style==='riel'?'módulos':'espacios'}). Escoja un tablero más grande o use tacos dobles tándem si el tablero lo permite.`,ref);
+  else if(L.used/L.total>.9) I(`El tablero queda casi lleno (${L.used} de ${L.total}). Se recomienda dejar espacios de reserva para ampliaciones.`,ref);
+  if(state.circuits.some(c=>c.bk==='tandem')) I('Hay tacos dobles (tándem): solo se permiten en tableros fabricados para recibirlos; verifique la ficha del fabricante.',ref);}
+ {const VD=vdrops(); state.circuits.forEach((c,i)=>{const v=VD[c.id]; if(v&&v.vd>3) W(`C${i+1} (${c.name}): caída de tensión de ${f1(v.vd)} % hasta la salida más lejana (${f0(v.L)} m de cable). Se recomienda máximo 3 % en circuitos ramales: use un calibre mayor o reparta la carga. [NTC 2050 Secc. 210-19, nota]`,'c:'+c.id,v)})}
  for(const board of state.devices.filter(d=>d.type==='tablero')){
   if(roomOf(board)?.type==='bano') E('El tablero no debe instalarse en un baño. [NTC 2050 Secc. 240-24]','d:'+board.id);
  }
@@ -2273,18 +2374,32 @@ const OHM_KM={'14':8.45,'12':5.31,'10':3.34,'8':2.10,'6':1.32,'4':0.83};
 function vdrops(){
  // camino más largo (por los cables) desde el taco hasta la salida más lejana de cada circuito
  const P=getPanel(), out={}; if(!P||!state.wires.length) return out;
- const adj=new Map(), add=(a,b,w)=>{(adj.get(a)||adj.set(a,[]).get(a)).push([b,w]);(adj.get(b)||adj.set(b,[]).get(b)).push([a,w])};
- state.wires.forEach(w=>add(w.a.d+':'+w.a.t,w.b.d+':'+w.b.t,wireLen(w)/100));
+ const adj=new Map(), add=(a,b,w,id)=>{(adj.get(a)||adj.set(a,[]).get(a)).push([b,w,id]);(adj.get(b)||adj.set(b,[]).get(b)).push([a,w,id])};
+ state.wires.forEach(w=>add(w.a.d+':'+w.a.t,w.b.d+':'+w.b.t,wireLen(w)/100,w.id));
  const ALL={int_sencillo:[['COM','S']],pulsador:[['COM','S']],int_doble:[['COM','S1'],['COM','S2']],int_triple:[['COM','S1'],['COM','S2'],['COM','S3']],int_conmutable:[['COM','V1'],['COM','V2']],int_cruce:[['A1','B1'],['A1','B2'],['A2','B1'],['A2','B2']],int_toma:[['L','S']]};
  state.devices.forEach(d=>(ALL[d.type]||[]).forEach(([a,b])=>add(d.id+':'+a,d.id+':'+b,0)));
  const LT=loadTable();
  state.circuits.forEach(c=>{
-  const dist0=new Map([[P.id+':C'+c.id+'a',0]]), q=[P.id+':C'+c.id+'a'];
-  while(q.length){q.sort((a,b)=>dist0.get(b)-dist0.get(a));const u=q.pop(),du=dist0.get(u);(adj.get(u)||[]).forEach(([v,w])=>{if(du+w<(dist0.has(v)?dist0.get(v):1e9)){dist0.set(v,du+w);q.push(v)}})}
-  let L=0; state.devices.filter(d=>d.c===c.id).forEach(d=>['F','L','F1'].forEach(k=>{const v=dist0.get(d.id+':'+k);if(v!=null)L=Math.max(L,v)}));
+  const prev=new Map(), dist0=new Map([[P.id+':C'+c.id+'a',0]]), q=[P.id+':C'+c.id+'a'];
+  while(q.length){q.sort((a,b)=>dist0.get(b)-dist0.get(a));const u=q.pop(),du=dist0.get(u);(adj.get(u)||[]).forEach(([v,w,id])=>{if(du+w<(dist0.has(v)?dist0.get(v):1e9)){dist0.set(v,du+w);prev.set(v,{u,id});q.push(v)}})}
+  let L=0, farthest, end;
+  for(const d of state.devices.filter(d=>d.c===c.id)){
+   for(const key of ['F','L','F1']){
+    const terminal=d.id+':'+key, distance=dist0.get(terminal);
+    if(distance>L){L=distance;farthest=d.id;end=terminal}
+   }
+  }
   if(!L) return;
+  // Los puentes internos de los interruptores no corresponden a cables dibujados.
+  const route=[];
+  while(prev.has(end)){
+   const {u,id}=prev.get(end);
+   if(id)route.push(id);
+   end=u;
+  }
+  route.reverse();
   L+=2.5; const r=LT.rows.find(x=>x.c===c), I=r?r.I:0, V=c.poles==2?240:120, R_=OHM_KM[c.gauge]||5.31;
-  out[c.id]={L,vd:2*L*I*R_/1000/V*100};
+  out[c.id]={L,vd:2*L*I*R_/1000/V*100,farthest,route};
  });
  return out;
 }
@@ -2424,7 +2539,7 @@ function sideProp(B,nE){
  B.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>steps[+b.dataset.step][3]());
  $('#pName').onchange=e=>{state.name=e.target.value;changed()};
  if($('#adWR')) $('#adWR').onchange=e=>{settings.wallRoute=e.target.checked}; if($('#adRR')) $('#adRR').onclick=rerouteAll;
- if($('#adT')){$('#adT').onclick=()=>autoDesignAll('tomas');$('#adL').onclick=()=>autoDesignAll('luz');$('#adA').onclick=()=>autoDesignAll('todo');$('#adSw').onchange=e=>settings.autoSw=e.target.checked}
+ if($('#adT')){$('#adT').onclick=()=>previewDesign('tomas');$('#adL').onclick=()=>previewDesign('luz');$('#adA').onclick=()=>previewDesign('todo');$('#adSw').onchange=e=>settings.autoSw=e.target.checked}
  const SK=id=>'disenoElectrico.snap.'+state.pid+'.'+id;
  if($('#snapNew')) $('#snapNew').onclick=()=>{const n=prompt('Nombre de la versión:','Versión '+((state.snaps||[]).length+1)+' – '+new Date().toLocaleDateString('es-CO'));if(!n)return;const id=uid(),copy=JSON.parse(ser());delete copy.snaps;try{localStorage.setItem(SK(id),JSON.stringify(copy));state.snaps=[...(state.snaps||[]),{id,name:n,t:Date.now()}];changed();toast('Versión guardada: '+n)}catch(e){toast('No hay espacio para guardar la versión en este equipo.',true)}};
  B.querySelectorAll('[data-sr]').forEach(b=>b.onclick=()=>{const x=(state.snaps||[]).find(v=>v.id===b.dataset.sr),raw=localStorage.getItem(SK(x.id));if(!raw)return toast('No se encontró esa versión.',true);if(!confirm(`¿Restaurar «${x.name}»? El estado actual se puede recuperar con Ctrl+Z.`))return;const keep={pid:state.pid,snaps:state.snaps,view:state.view},u=ser();try{adoptState(JSON.parse(raw),keep)}catch(e){return toast('Esa versión está dañada: '+e.message,true)}undoS.push(u);redoS=[];sel.clear();changed();toast('Versión restaurada: '+x.name)});
@@ -2557,26 +2672,129 @@ function sidePanel(B){
  $('#openPv').onclick=openPview; $('#openUni').onclick=openUnifilar; bindModel('tbm');
  B.querySelectorAll('[data-vc]').forEach(el=>el.onclick=()=>setViewC(settings.viewC===el.dataset.vc?'':el.dataset.vc));
 }
+let reviewFocus=null,reviewFilter='all';
+function clearReview(){
+ if(!reviewFocus)return;
+ reviewFocus=null;
+ $('#reviewLayer').replaceChildren();
+ $('#reviewBar').hidden=true;
+}
+function returnToReview(){
+ if(!reviewFocus)return;
+ const previous=reviewFocus;
+ clearReview();
+ state.view=previous.view;
+ sel=previous.selection;
+ sideTab='check';
+ showCompactPanel('side');
+ render();renderSide();
+ const button=$('#sideBody [data-k="'+previous.index+'"]');
+ if(button)button.focus();
+}
+$('#returnReview').onclick=returnToReview;
+$('#editIssue').onclick=()=>{
+ if(!reviewFocus)return;
+ const id=reviewFocus.circuit;
+ sideTab=id?'panel':'prop';
+ showCompactPanel('side');
+ renderSide();
+ if(id){
+  const input=Array.from(document.querySelectorAll('#sideBody input[data-ci]')).find(el=>el.dataset.ci===id);
+  input?.focus();
+  input?.scrollIntoView({block:'center'});
+ }
+};
+function locateIssue(item,index){
+ const [type,id]=item.ref.split(':');
+ const previous=reviewFocus||{view:{...state.view},selection:new Set(sel)};
+ if(V3.open)v3Close();
+ if(pv.open)closePview();
+ if(mode!=='select')setMode('select');
+ const points=[],marks=[];
+ const color=item.l==='error'?'#be123c':item.l==='warn'?'#c2410c':'#0369a1';
+ let title='', circuit='';
+ function markDevice(d){
+  if(!d)return;
+  const [w,h]=bbOf(d),radius=Math.max(w,h)*scaleOf(d)/2+12;
+  points.push({x:d.x-radius,y:d.y-radius},{x:d.x+radius,y:d.y+radius});
+  marks.push(`<circle cx="${d.x}" cy="${d.y}" r="${radius}"/>`);
+ }
+ function markWire(w){
+  const path=wirePts(w);
+  points.push(...path);
+  marks.push('<polyline points="'+path.map(p=>p.x+','+p.y).join(' ')+'"/>');
+ }
+ if(type==='c'){
+  circuit=id;
+  const c=circ(id),drop=item.drop;
+  title=cName(id)+' · '+c.name;
+  if(drop){
+   const d=dev(drop.farthest);
+   drop.route.forEach(w=>markWire(wireById(w)));
+   markDevice(d);
+   title=cName(id)+' · '+f1(drop.vd)+' % · '+CAT[d.type].n+' · '+(roomOf(d)?.name||'salida más lejana');
+  }else{
+   state.wires.filter(w=>(w.c||dev(w.a.d).c||dev(w.b.d).c)===id).forEach(markWire);
+   state.devices.filter(d=>d.c===id).forEach(markDevice);
+   if(!points.length)markDevice(getPanel());
+  }
+ }else if(type==='d'){
+  const d=dev(id);
+  title=devLabel(d);
+  markDevice(d);
+ }else if(type==='w'){
+  const w=wireById(id);
+  title='Cable '+w.gauge+' AWG · '+COLORS[w.color].n;
+  markWire(w);
+ }else if(type==='r'){
+  const r=state.rooms.find(r=>r.id===id);
+  title=r.name;
+  points.push(r,{x:r.x+r.w,y:r.y+r.h});
+  marks.push(`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}"/>`);
+ }
+ reviewFocus={view:previous.view,selection:previous.selection,circuit,index};
+ sel=new Set(type==='c'?[]:[item.ref]);
+ showCompactPanel('');
+ const bar=$('#reviewBar');
+ bar.querySelector('span').textContent=title;
+ bar.hidden=false;
+ if(points.length){
+  const xs=points.map(p=>p.x),ys=points.map(p=>p.y);
+  const x=Math.min(...xs),y=Math.min(...ys),w=Math.max(...xs)-x,h=Math.max(...ys)-y;
+  const R=svg.getBoundingClientRect(),height=R.height-bar.offsetHeight-14;
+  const z=clamp(Math.min(R.width/(w+90),height/(h+90)),.08,3);
+  state.view={x:R.width/2-(x+w/2)*z,y:height/2-(y+h/2)*z,z};
+ }
+ $('#reviewLayer').innerHTML='<g fill="none" stroke="'+color+'">'+marks.join('')+'</g>';
+ render();
+ if(narrow.matches)$('#returnReview').focus();
+}
 function sideCheck(B,iss){
  const n={error:0,warn:0,info:0}; iss.forEach(i=>n[i.l]++);
- let h=`<h3>Revisión RETIE / NTC 2050</h3><div style="margin-bottom:8px"><span style="color:#c62828">● ${n.error} errores</span> · <span style="color:#e08600">● ${n.warn} advertencias</span> · <span style="color:#1e88e5">● ${n.info} notas</span></div>`;
+ const filters=[['all','Todas',iss.length],['error','Errores',n.error],['warn','Advertencias',n.warn],['info','Notas',n.info]];
+ let h='<h3>Revisión RETIE / NTC 2050</h3><div class="reviewFilters" role="group" aria-label="Filtrar observaciones">'+
+  filters.map(([key,label,count])=>`<button data-level="${key}" aria-pressed="${key===reviewFilter}">${label} <b>${count}</b></button>`).join('')+'</div>';
+ if(reviewFilter!=='all'&&!n[reviewFilter])h+='<p role="status">No hay resultados para este filtro.</p>';
  if(!state.wires.length) h+='<div class="note warnbox"><b>Diseño incompleto</b>. La revisión de conexiones requiere cables.</div>';
  else if(!n.error&&!n.warn) h+=`<div class="iss l-ok"><span class="dot"></span><span>No se encontraron errores ni advertencias en las verificaciones automáticas.</span></div>`;
  h+=iss.map((item,k)=>{
+  if(reviewFilter!=='all'&&item.l!==reviewFilter)return '';
   const tag=item.ref?'button':'div';
   const target=item.ref?' data-k="'+k+'"':'';
   const level={error:'Error',warn:'Advertencia',info:'Nota'}[item.l];
-  return `<${tag} class="iss l-${item.l}"${target}><span class="dot"></span><span><b>${level}</b> · ${esc(item.m)}</span></${tag}>`;
+  return `<${tag} class="iss l-${item.l}"${target}><span class="dot"></span><span><b>${level}</b> · ${esc(item.m)}${item.ref?'<small>'+(item.drop?'Ver recorrido hasta la salida':'Localizar en el plano')+' →</small>':''}</span></${tag}>`;
  }).join('');
  h+=`<div class="note" style="margin-top:12px">Estas verificaciones son una ayuda y no reemplazan la revisión de un profesional competente. El diseño definitivo debe cumplir el RETIE vigente y la NTC 2050, y ser firmado por un técnico, tecnólogo o ingeniero electricista con matrícula profesional.</div>`;
  B.innerHTML=h;
- B.querySelectorAll('.iss[data-k]').forEach(el=>el.onclick=()=>{const r=iss[+el.dataset.k].ref;if(!r)return;
-  if(r.startsWith('c:')){sideTab='panel';renderSide();return}
-  showCompactPanel('');
-  sel=new Set([r]); const [t,id]=r.split(':'); let p=null;
-  if(t==='d'){const d=dev(id);p=d}else if(t==='r'){const q=state.rooms.find(x=>x.id===id);p={x:q.x+q.w/2,y:q.y+q.h/2}}else if(t==='w'){const P=wirePts(wireById(id));p=P[Math.floor(P.length/2)]}
-  if(p){const R=svg.getBoundingClientRect();state.view.x=R.width/2-p.x*state.view.z;state.view.y=R.height/2-p.y*state.view.z}
-  sideTab='prop'; if(mode!=='select')setMode('select'); else{render();renderSide()}});
+ B.querySelectorAll('[data-level]').forEach(el=>el.onclick=()=>{
+  reviewFilter=el.dataset.level;
+  sideCheck(B,iss);
+  B.querySelector('[data-level="'+reviewFilter+'"]').focus();
+ });
+ B.querySelectorAll('.iss[data-k]').forEach(el=>el.onclick=()=>{
+  const index=+el.dataset.k;
+  locateIssue(iss[index],index);
+ });
 }
 // ---------- presupuesto ----------
 const PRICE_KEY='disenoElectrico.precios';
@@ -2705,7 +2923,7 @@ function bounds(){
  if(x1>x2) return {x:0,y:0,w:1000,h:700};
  return {x:x1-30,y:y1-30,w:x2-x1+60,h:y2-y1+60};
 }
-function fitView(){const b=bounds(),R=svg.getBoundingClientRect();if(!R.width)return;const z=clamp(Math.min(R.width/b.w,R.height/b.h)*.95,.08,4);state.view={z,x:(R.width-b.w*z)/2-b.x*z,y:(R.height-b.h*z)/2-b.y*z};render()}
+function fitView(){clearReview();const b=bounds(),R=svg.getBoundingClientRect();if(!R.width)return;const z=clamp(Math.min(R.width/b.w,R.height/b.h)*.95,.08,4);state.view={z,x:(R.width-b.w*z)/2-b.x*z,y:(R.height-b.h*z)/2-b.y*z};render()}
 function exportSVG(withSim){
  const b=bounds(); const defs=$('#defs').outerHTML;
  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${b.x} ${b.y} ${b.w} ${b.h}" width="${b.w}" height="${b.h}">${defs}<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="#fff"/>${worldSVG({ui:false,grid:false,labels:true,sim:withSim?simRes:null})}</svg>`;
@@ -2717,24 +2935,52 @@ function exportPNG(){
  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s);
 }
 function printDoc(){
- const LT=loadTable(), M=materials(), VD=vdrops(), iss=check().filter(i=>i.l!=='info'), INF=state.info||{}, today=new Date().toLocaleDateString('es-CO');
- const tb=(o,u='')=>Object.entries(o).map(([k,v])=>`<tr><td>${esc(k)}</td><td style="text-align:right">${v}${u}</td></tr>`).join('');
+ const LT=loadTable(), M=materials(), VD=vdrops(), iss=check(), INF=state.info||{}, today=new Date().toLocaleDateString('es-CO');
+ const header=(n,title)=>`<header class="reportHeader"><b>0${n} · ${title}</b><span>${esc(state.name)} · ${today} · v${APP_VERSION}</span></header>`;
+ const levels={error:'Error',warn:'Advertencia',info:'Nota'};
+ const count=level=>iss.filter(i=>i.l===level).length;
+ const location=item=>{
+  if(item.drop){
+   const d=dev(item.drop.farthest);
+   return cName(d.c)+' · '+CAT[d.type].n+' · '+(roomOf(d)?.name||'salida más lejana');
+  }
+  if(!item.ref)return 'General';
+  const [type,id]=item.ref.split(':');
+  if(type==='c')return cName(id);
+  if(type==='r')return state.rooms.find(r=>r.id===id).name;
+  if(type==='w'){
+   const w=wireById(id);
+   return devLabel(dev(w.a.d))+' → '+devLabel(dev(w.b.d));
+  }
+  const d=dev(id);
+  return [devLabel(d),roomOf(d)?.name].filter(Boolean).join(' · ');
+ };
  const types={}; state.devices.forEach(d=>{const C=CAT[d.type];if(C.furn||d.type==='nota')return;types[d.type]=(types[d.type]||0)+1});
  const usedCols=[...new Set(state.wires.map(w=>w.color))];
  const roleOf={negro:'Fase',rojo:'Fase',blanco:'Neutro',gris:'Neutro',verde:'Tierra',verdeamarillo:'Tierra',desnudo:'Tierra / SPT'}; roleOf[state.colors.retorno]=roleOf[state.colors.retorno]||'Retorno'; roleOf[state.colors.viajero]=roleOf[state.colors.viajero]||'Viajero';
  const legend=`<div class="pl"><h4>CONVENCIONES</h4><div class="lg">${Object.entries(types).map(([k,n])=>`<div>${thumb(k,16)}<span>${esc(CAT[k].n.replace(/ \(.*\)/,''))} <b>${n}</b></span></div>`).join('')}</div>
   <h4>CABLES</h4><table>${usedCols.map(c=>`<tr><td><span style="display:inline-block;width:26px;height:6px;border-radius:3px;background:${COLORS[c].stripe?`repeating-linear-gradient(90deg,${COLORS[c].c} 0 5px,${COLORS[c].stripe} 5px 10px)`:COLORS[c].c};border:1px solid #888"></span></td><td>${COLORS[c].n}</td><td>${roleOf[c]||''}</td></tr>`).join('')}</table></div>`;
- const rot=(hoja,cont)=>`<table class="rot"><tr><td colspan="2" class="rt">${esc(state.name)}</td></tr><tr><td>Contenido</td><td>${cont}</td></tr><tr><td>Dirección</td><td>${esc(INF.dir||'')} ${esc(INF.ciu||'')}</td></tr><tr><td>Propietario</td><td>${esc(INF.prop||'')}</td></tr><tr><td>Diseñó</td><td>${esc(INF.dis||'')}</td></tr><tr><td>Matrícula</td><td>${esc(INF.mat||'')}</td></tr><tr><td>Fecha</td><td>${today}</td></tr><tr><td>Escala</td><td>Indicada en cotas</td></tr><tr><td>Norma</td><td>RETIE · NTC 2050</td></tr><tr><td>Hoja</td><td><b>${hoja} de 3</b></td></tr><tr><td colspan="2" style="height:34px;vertical-align:bottom;text-align:center;color:#777">Firma</td></tr></table>`;
+ const rot=(hoja,cont)=>`<table class="rot"><tr><td colspan="2" class="rt">${esc(state.name)}</td></tr><tr><td>Contenido</td><td>${cont}</td></tr><tr><td>Dirección</td><td>${esc(INF.dir||'')} ${esc(INF.ciu||'')}</td></tr><tr><td>Propietario</td><td>${esc(INF.prop||'')}</td></tr><tr><td>Diseñó</td><td>${esc(INF.dis||'')}</td></tr><tr><td>Matrícula</td><td>${esc(INF.mat||'')}</td></tr><tr><td>Fecha</td><td>${today}</td></tr><tr><td>Escala</td><td>Indicada en cotas</td></tr><tr><td>Norma</td><td>RETIE · NTC 2050</td></tr><tr><td>Sección</td><td><b>${hoja} de 4</b></td></tr><tr><td colspan="2" style="height:34px;vertical-align:bottom;text-align:center;color:#777">Firma</td></tr></table>`;
  $('#print').innerHTML=`<div class="pg p1"><div class="pmain">${exportSVG(false)}</div><div class="pside">${legend}${rot(1,'Plano de instalaciones eléctricas')}</div></div>
- <div class="pg p1"><div class="pmain">${unifilarSVG()}<h3>Cuadro de cargas</h3><table class="t"><tr><th>Circ.</th><th>Descripción</th><th>Ilum.</th><th>Tomas</th><th>Esp.</th><th>Carga VA</th><th>Corriente A</th><th>Taco</th><th>Calibre AWG</th><th>Fase</th><th>Long. m</th><th>ΔV %</th></tr>
- ${LT.rows.map(r=>{const v=VD[r.c.id];return `<tr><td>C${r.i+1}</td><td>${esc(r.c.name)}</td><td>${r.il}</td><td>${r.to}</td><td>${r.es}</td><td>${f0(r.va)}</td><td>${f1(r.I)}</td><td>${BKT[bkOf(r.c)].s} ${r.c.breaker} A</td><td>${r.c.gauge}</td><td>${r.c.poles==2?'A-B':r.c.fase}</td><td>${v?f0(v.L):'—'}</td><td>${v?f1(v.vd):'—'}</td></tr>`}).join('')}</table>
- <p>Fase A: ${f0(LT.A)} VA · Fase B: ${f0(LT.B)} VA · Demanda: ${f0(LT.dem)} VA (${f1(LT.Id)} A a 240 V) · Totalizador: ${state.mainA} A (sugerido ${LT.tot} A)</p></div><div class="pside">${rot(2,'Diagrama unifilar y cuadro de cargas')}</div></div>
- <div class="pg p1"><div class="pmain"><h3>Lista de materiales</h3>${(()=>{const rows=[...Object.entries(M.dev),...Object.entries(M.boxes),...Object.entries(M.brk),...Object.entries(M.cab).map(([k,v])=>[k,v+' m']),...Object.entries(M.tub||{})],h=Math.ceil(rows.length/2),T=a=>`<table class="t"><tr><th>Descripción</th><th>Cant.</th></tr>${a.map(([k,v])=>`<tr><td>${esc(k)}</td><td style="text-align:right">${v}</td></tr>`).join('')}</table>`;return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:4mm">${T(rows.slice(0,h))}${T(rows.slice(h))}</div>`})()}
- <h3>Observaciones de la revisión automática</h3>${iss.length?'<ul>'+iss.map(i=>`<li>${i.l==='error'?'❌':'⚠'} ${esc(i.m)}</li>`).join('')+'</ul>':'<p>Sin observaciones.</p>'}
- <p style="font-size:10px">Documento de apoyo generado con Diseño Eléctrico Residencial v${APP_VERSION}. El diseño definitivo debe ser revisado y firmado por un profesional competente con matrícula, conforme al RETIE vigente y la NTC 2050.</p></div><div class="pside">${rot(3,'Materiales y observaciones')}</div></div>`;
+ <section class="pg reportDiagram">${header(2,'Diagrama unifilar y cuadro de cargas')}${unifilarSVG()}<h3>Cuadro de cargas</h3><table class="t"><thead><tr><th>Circ.</th><th>Descripción</th><th>Ilum.</th><th>Tomas</th><th>Esp.</th><th>Carga VA</th><th>Corriente A</th><th>Taco</th><th>Calibre AWG</th><th>Fase</th><th>Long. m</th><th>ΔV %</th></tr></thead><tbody>
+ ${LT.rows.map(r=>{const v=VD[r.c.id];return `<tr><td>C${r.i+1}</td><td>${esc(r.c.name)}</td><td>${r.il}</td><td>${r.to}</td><td>${r.es}</td><td>${f0(r.va)}</td><td>${f1(r.I)}</td><td>${BKT[bkOf(r.c)].s} ${r.c.breaker} A</td><td>${r.c.gauge}</td><td>${r.c.poles==2?'A-B':r.c.fase}</td><td>${v?f0(v.L):'—'}</td><td>${v?f1(v.vd):'—'}</td></tr>`}).join('')}</tbody></table>
+ <p>Fase A: ${f0(LT.A)} VA · Fase B: ${f0(LT.B)} VA · Demanda: ${f0(LT.dem)} VA (${f1(LT.Id)} A a 240 V) · Totalizador: ${state.mainA} A (sugerido ${LT.tot} A)</p>
+ <p>La caída de tensión se estima con la carga del circuito y el trayecto hasta la salida más lejana. El guion indica que no se pudo calcular.</p></section>
+ <section class="pg">${header(3,'Lista de materiales')}
+ ${(()=>{
+  const rows=[...Object.entries(M.dev),...Object.entries(M.boxes),...Object.entries(M.brk),...Object.entries(M.cab).map(([k,v])=>[k,v+' m']),...Object.entries(M.tub||{})];
+  const half=Math.ceil(rows.length/2);
+  const cells=row=>row?`<td>${esc(row[0])}</td><td class="n">${esc(String(row[1]))}</td>`:'<td></td><td></td>';
+  return '<table class="t"><thead><tr><th>Descripción</th><th>Cantidad</th><th>Descripción</th><th>Cantidad</th></tr></thead><tbody>'+
+   rows.slice(0,half).map((r,i)=>'<tr>'+cells(r)+cells(rows[i+half])+'</tr>').join('')+'</tbody></table>';
+ })()}</section>
+ <section class="pg">${header(4,'Revisión automática')}
+ <div class="reportSummary"><span>Errores · ${count('error')}</span><span>Advertencias · ${count('warn')}</span><span>Notas · ${count('info')}</span></div>
+ ${iss.map(i=>`<article class="reportFinding ${i.l}"><b>${levels[i.l]} · ${esc(location(i))}</b>${esc(i.m)}</article>`).join('')||'<p>Sin observaciones en las verificaciones automáticas.</p>'}
+ <p class="reportFoot">Documento de apoyo generado con Diseño Eléctrico Residencial v${APP_VERSION}. El diseño definitivo debe ser revisado y firmado por un profesional competente con matrícula, conforme al RETIE vigente y la NTC 2050.</p></section>`;
  setTimeout(()=>window.print(),80);
 }
-function resetSession(){simulationProtection.clear();undoS=[];redoS=[];sel=new Set();fileHandle=null;wireDraft=null;wallDraft=null;ovAcc={};settings.viewC='';pv.hoverC=''}
+function resetSession(){clearReview();reviewFilter='all';simulationProtection.clear();undoS=[];redoS=[];sel=new Set();fileHandle=null;wireDraft=null;wallDraft=null;ovAcc={};settings.viewC='';pv.hoverC=''}
 function newProject(name){saveLocal();state=newState();state.pid=uid();if(name)state.name=name;resetSession();settings.ptab='plano';buildPalette();setMode('select');changed();fitView()}
 function openProject(id,{saveCurrent=true}={}){const raw=localStorage.getItem(PKEY(id));if(!raw)return toast('No se encontró el proyecto.',true);if(saveCurrent)saveLocal();try{adoptState(JSON.parse(raw))}catch(e){return toast('Ese proyecto está dañado y no se pudo abrir: '+e.message,true)}resetSession();settings.ptab=undefined;buildPalette();setMode('select');changed();fitView();toast('Proyecto abierto: '+state.name)}
 const ago=t=>{const m=Math.round((Date.now()-t)/60000);return m<1?'hace un momento':m<60?`hace ${m} min`:m<1440?`hace ${Math.round(m/60)} h`:new Date(t).toLocaleDateString('es-CO')};
@@ -2978,7 +3224,7 @@ const TOUR=[
  ['[data-mode="sim"]','5 · Simular','Encienda interruptores, conecte aparatos en los tomas y vea qué pasa. Si algo está mal conectado, el taco se dispara como en la vida real.'],
  ['[data-tab="check"]','6 · Revisión','Aquí aparecen los hallazgos de las comprobaciones disponibles. Seleccione uno para localizar el elemento y corregirlo.'],
  ['[data-a="v3d"]','7 · Vista 3D','Recorra la casa caminando, de día o de noche, con las luces que encendió en la simulación.'],
- ['[data-m="lib"]','8 · Sus proyectos','Se guardan solos en este equipo. Use <b>🛟 Respaldar todo</b> de vez en cuando. En <b>📖 Guías</b> y <b>Ayuda</b> encuentra el resto. ¡Listo!']];
+ ['[data-m="lib"]','8 · Sus proyectos','Se guardan solos en este equipo. Use <b>Respaldar biblioteca</b> de vez en cuando. En <b>📖 Guías</b> y <b>Ayuda</b> encuentra el resto. ¡Listo!']];
 let tourI=-1;
 function tourEnd(){tourI=-1;showCompactPanel('');const b=$('#tourBox');if(b)b.remove();document.querySelectorAll('.tourOn').forEach(e=>e.classList.remove('tourOn'));try{localStorage.setItem('disenoElectrico.tour','1')}catch(e){}}
 function tourGo(i){
@@ -3054,7 +3300,7 @@ function help(){
  <li><b>Conexión automática:</b> seleccione varios aparatos (Shift+clic o recuadro) y pulse <b>⚙ Conexión automática</b>. Ejemplos: un bombillo y un interruptor; un bombillo y dos conmutables (2 sitios); un bombillo, dos conmutables y un cruce (3 sitios); varios tomacorrientes.</li>
  <li><b>▶ Simular:</b> accione interruptores y tacos y vea qué se enciende. Si hay un cortocircuito el taco se dispara.</li>
  <li><b>Revisión:</b> la pestaña Revisión lista los incumplimientos detectados (RETIE / NTC 2050). Haga clic en uno para ubicarlo.</li>
- <li><b>Guardar / Imprimir:</b> cada proyecto se guarda solo en este equipo (📂 <b>Mis proyectos</b>), y con <b>Guardar</b> lo exporta a un archivo. <b>Imprimir / PDF</b> genera 3 hojas con rótulo: plano con convenciones, diagrama unifilar con cuadro de cargas y caída de tensión, y materiales. Llene los datos del rótulo en Propiedades (sin nada seleccionado).</li>
+ <li><b>Guardar / Imprimir:</b> cada proyecto se guarda solo en este equipo (📂 <b>Mis proyectos</b>), y con <b>Guardar</b> lo exporta a un archivo. <b>Imprimir / PDF</b> genera cuatro secciones con plano, diagrama unifilar y cuadro de cargas, materiales y revisión detallada. Llene los datos del rótulo en Propiedades (sin nada seleccionado).</li>
  </ol>
  <p><button class="btn pri" onclick="tourStart()">▶ Recorrido rápido (1 minuto)</button></p>
  <p style="background:#fff8e1;border:1px solid #ffe082;border-radius:6px;padding:8px">¿No conoce un término (COM, S1, viajero, retorno, tándem…)? Abra <b>📖 Guías y glosario</b> en la barra superior: tiene guías paso a paso de las instalaciones más comunes con un botón para insertarlas en su plano y probarlas.</p>
@@ -3063,7 +3309,7 @@ function help(){
  <h3>Simulación interactiva</h3><p>En <b>▶ Simular</b>: accione interruptores, mantenga presionado el pulsador para que suene el timbre, haga clic en los <b>tomacorrientes para conectar aparatos</b> (TV, licuadora, plancha…) y en la ducha o la estufa para encenderlas. Abra el <b>🗄 Tablero</b> (tecla T) para ver los tacos reales, el medidor de energía y la corriente de cada circuito. Si conecta demasiados aparatos, los cables se ponen naranja y el taco <b>se dispara por sobrecarga</b>. Un taco disparado se rearma bajándolo a OFF y luego subiéndolo a ON. Arrastrando un taco a otra fila cambia su fase (A o B).</p>
  <h3>🧊 Vista 3D</h3><p>Botón <b>🧊 3D</b> (tecla 3): la casa en 3D. <b>🔄 Girar</b> para verla desde afuera (arrastre y rueda), <b>🚶 Caminar</b> para recorrerla (W A S D o flechas, ratón para mirar, Esc para salir), <b>🌙 Noche</b> para ver qué luces quedaron encendidas en la simulación y <b>▭ Muros bajos</b> para ver por encima de las paredes. Haga clic en un interruptor en 3D para accionarlo.</p>
  <h3>🚿 GFCI y taco diferencial</h3><p>En <b>▶ Simular</b>, el botón negro <b>TEST</b> del tomacorriente GFCI lo dispara (luz roja, el toma queda sin energía) y el rojo <b>RESET</b> lo restablece; también están en Propiedades. Si hay una falla a tierra en un circuito con <b>taco diferencial</b>, el diferencial corta en milésimas de segundo.</p>
- <h3>🛟 Respaldos</h3><p>Sus proyectos viven en este navegador. En <b>📂 Mis proyectos</b> use <b>🛟 Respaldar todo</b> para descargar un solo archivo con todos los proyectos, sus versiones e imágenes, y <b>♻ Restaurar respaldo</b> para recuperarlos (también en otro computador). Con <b>📁 Copias automáticas</b> el programa guarda una copia diaria en la carpeta que usted elija.</p>
+ <h3>🛟 Respaldos</h3><p>Sus proyectos viven en este navegador. En <b>📂 Mis proyectos</b> use <b>Respaldar biblioteca</b> para descargar un solo archivo con todos los proyectos, sus versiones e imágenes, y <b>♻ Restaurar respaldo</b> para recuperarlos (también en otro computador). Con <b>📁 Copias automáticas</b> el programa guarda una copia diaria en la carpeta que usted elija.</p>
  <h3>Trucos</h3><p><b>Clic derecho</b> sobre cualquier cosa abre un menú (rotar, duplicar, asignar circuito, cablear…). Los interruptores y tomacorrientes <b>se pegan al muro</b> y miran hacia el espacio (Alt para ubicarlos libres). Con <b>Ver:</b> (barra superior) o el 👁 de la pestaña Tablero se muestra un solo circuito. Puede <b>arrastrar</b> aparatos desde la paleta y <b>buscarlos</b> por nombre. Pase el ratón sobre un borne para saber qué es.</p>
  <h3>Conexiones típicas</h3>
  <p><b>Sencillo:</b> fase → COM del interruptor; S → F del bombillo (retorno); neutro → N del bombillo.<br>
@@ -3361,10 +3607,18 @@ function v3Open(){
  V3.open=true; $('#v3d').classList.add('show');
  if(!V3.r){try{V3.r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});}catch(e){V3.open=false;$('#v3d').classList.remove('show');return toast('Este equipo no permite gráficos 3D (WebGL).',true)}
   V3.r.setPixelRatio(Math.min(2,window.devicePixelRatio||1)); $('#v3c').appendChild(V3.r.domElement); v3Bind()}
- V3.cam=new THREE.PerspectiveCamera(55,1,.05,400); v3Build(); v3Size(); v3SetMode('orbit');
+ V3.cam=new THREE.PerspectiveCamera(55,1,.05,400); v3Build(); v3Size(); v3SetMode('orbit');v3Fit();
  V3.last=performance.now(); cancelAnimationFrame(V3.raf); V3.raf=requestAnimationFrame(v3Loop);
 }
-function v3Close(){V3.open=false;cancelAnimationFrame(V3.raf);if(document.pointerLockElement)document.exitPointerLock();$('#v3d').classList.remove('show');$('#v3start').style.display='none';$('#v3cross').style.display='none'}
+function v3Fit(){
+ const b=bounds(),o=V3.orbit;
+ o.t.set((b.x+b.w/2)/100,.8,(b.y+b.h/2)/100);
+ o.th=-2.3;o.ph=.95;
+ const radius=Math.hypot(b.w/200,b.h/200,1.6);
+ const angle=Math.atan(Math.tan(V3.cam.fov*Math.PI/360)*Math.min(1,V3.cam.aspect));
+ o.dist=clamp(radius/Math.sin(angle),4,160);
+}
+function v3Close(){V3.resetGesture?.();V3.open=false;cancelAnimationFrame(V3.raf);if(document.pointerLockElement)document.exitPointerLock();$('#v3d').classList.remove('show');$('#v3start').style.display='none';$('#v3cross').style.display='none'}
 function v3Size(){const el=$('#v3c'),w=el.clientWidth||800,h=el.clientHeight||500;V3.r.setSize(w,h,false);V3.cam.aspect=w/h;V3.cam.updateProjectionMatrix()}
 function v3Box(w,h,d,mat,x,y,z,rotY){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);if(rotY)m.rotation.y=rotY;return m}
 function v3WallFace(d){
@@ -3456,6 +3710,8 @@ function v3Sim(){
  $('#v3hint').textContent=(getPanel()&&state.wires.length?`Luces encendidas: ${on} de ${n} · clic en un interruptor para accionarlo`:'Sin tablero o sin cables: conecte la instalación para ver las luces encendidas')+(V3.mode==='walk'?' · W A S D o flechas para moverse, ratón para mirar, Esc para soltar el ratón':' · arrastre para girar, clic derecho para desplazar, rueda para acercar');
 }
 function v3SetMode(m){
+ if(m==='walk'&&!state.rooms.length)return toast('Dibuje un espacio para iniciar el recorrido.',true);
+ V3.resetGesture?.();
  V3.mode=m; if(V3.ceil)V3.ceil.visible=m==='walk'; document.querySelectorAll('[data-v3=orbit],[data-v3=walk]').forEach(b=>b.classList.toggle('on',b.dataset.v3===m));
  if(m==='walk'){
   const r=state.rooms.find(x=>x.type==='sala')||state.rooms[0]; V3.walk.x=(r.x+r.w/2)/100; V3.walk.z=(r.y+r.h/2)/100; V3.walk.yaw=0; V3.walk.pitch=0;
@@ -3499,14 +3755,63 @@ function v3Pick(cx,cy){
 }
 function v3Bind(){
  const el=V3.r.domElement; el.tabIndex=0;
+ const fingers=new Map();
+ let gesture=null;
+ V3.resetGesture=()=>{fingers.clear();gesture=null;V3.drag=null;V3.walk.keys={}};
+ function pair(){
+  const [a,b]=fingers.values();
+  return {x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2,distance:Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY))};
+ }
+ function pan(start,dx,dy){
+  const o=V3.orbit,s=o.dist/Math.max(el.clientHeight,1);
+  const forward=new THREE.Vector3(Math.cos(o.th),0,Math.sin(o.th)),right=new THREE.Vector3(-Math.sin(o.th),0,Math.cos(o.th));
+  o.t.copy(start).addScaledVector(right,dx*s).addScaledVector(forward,dy*s);
+ }
  el.addEventListener('contextmenu',e=>e.preventDefault());
- el.addEventListener('pointerdown',e=>{if(V3.mode==='walk'){if(document.pointerLockElement===el){const R=el.getBoundingClientRect();v3Pick(R.left+R.width/2,R.top+R.height/2)}return}
-  V3.drag={x:e.clientX,y:e.clientY,b:e.button,moved:false,th:V3.orbit.th,ph:V3.orbit.ph,t:V3.orbit.t.clone()};el.setPointerCapture(e.pointerId)});
- el.addEventListener('pointermove',e=>{const D=V3.drag;if(!D)return;const dx=e.clientX-D.x,dy=e.clientY-D.y;if(Math.hypot(dx,dy)>4)D.moved=true;const O=V3.orbit;
-  if(D.b===2||e.shiftKey){const s0=O.dist/600,fwd=new THREE.Vector3(Math.cos(O.th),0,Math.sin(O.th)),right=new THREE.Vector3(-Math.sin(O.th),0,Math.cos(O.th));O.t.copy(D.t).addScaledVector(right,dx*s0).addScaledVector(fwd,dy*s0)}
-  else{O.th=D.th+dx*.006;O.ph=clamp(D.ph-dy*.006,.12,1.5)}});
- el.addEventListener('pointerup',e=>{const D=V3.drag;V3.drag=null;if(D&&!D.moved&&D.b===0)v3Pick(e.clientX,e.clientY)});
- el.addEventListener('wheel',e=>{e.preventDefault();V3.orbit.dist=clamp(V3.orbit.dist*Math.exp(e.deltaY*.0012),2,80)},{passive:false});
+ el.addEventListener('pointerdown',e=>{
+  if(V3.mode==='walk'){
+   if(document.pointerLockElement===el){const R=el.getBoundingClientRect();v3Pick(R.left+R.width/2,R.top+R.height/2)}
+   return;
+  }
+  el.setPointerCapture(e.pointerId);
+  const o=V3.orbit;
+  if(e.pointerType==='touch'){
+   fingers.set(e.pointerId,e);
+   if(fingers.size>=2){
+    V3.drag=null;
+    if(fingers.size===2)gesture={...pair(),dist:o.dist,t:o.t.clone()};
+    return;
+   }
+  }
+  V3.drag={pointer:e.pointerId,x:e.clientX,y:e.clientY,b:e.button,moved:false,th:o.th,ph:o.ph,t:o.t.clone()};
+ });
+ el.addEventListener('pointermove',e=>{
+  const o=V3.orbit;
+  if(fingers.has(e.pointerId)){
+   fingers.set(e.pointerId,e);
+   if(gesture&&fingers.size===2){
+    const next=pair();
+    o.dist=clamp(gesture.dist*gesture.distance/next.distance,2,160);
+    pan(gesture.t,next.x-gesture.x,next.y-gesture.y);
+    return;
+   }
+  }
+  const D=V3.drag;
+  if(!D||D.pointer!==e.pointerId)return;
+  const dx=e.clientX-D.x,dy=e.clientY-D.y;
+  if(Math.hypot(dx,dy)>4)D.moved=true;
+  if(D.b===2||e.shiftKey)pan(D.t,dx,dy);
+  else{o.th=D.th+dx*.006;o.ph=clamp(D.ph-dy*.006,.12,1.5)}
+ });
+ function finish(e){
+  if(fingers.delete(e.pointerId)&&fingers.size<2)gesture=null;
+  const D=V3.drag;
+  if(!D||D.pointer!==e.pointerId)return;
+  V3.drag=null;
+  if(e.type==='pointerup'&&!D.moved&&D.b===0)v3Pick(e.clientX,e.clientY);
+ }
+ for(const type of ['pointerup','pointercancel','lostpointercapture'])el.addEventListener(type,finish);
+ el.addEventListener('wheel',e=>{e.preventDefault();V3.orbit.dist=clamp(V3.orbit.dist*Math.exp(e.deltaY*.0012),2,160)},{passive:false});
  $('#v3start').onclick=()=>{el.requestPointerLock&&el.requestPointerLock();$('#v3start').style.display='none';$('#v3cross').style.display='block'};
  document.addEventListener('pointerlockchange',()=>{if(V3.mode==='walk'&&document.pointerLockElement!==el&&V3.open){$('#v3start').style.display='block';$('#v3cross').style.display='none'}});
  document.addEventListener('mousemove',e=>{if(V3.mode==='walk'&&document.pointerLockElement===el){V3.walk.yaw-=e.movementX*.0025;V3.walk.pitch=clamp(V3.walk.pitch-e.movementY*.0025,-1.3,1.3)}});
@@ -3514,6 +3819,7 @@ function v3Bind(){
  window.addEventListener('keyup',e=>{V3.walk.keys[e.code]=false});
  window.addEventListener('resize',()=>{if(V3.open)v3Size()});
  document.querySelectorAll('[data-v3]').forEach(b=>b.onclick=()=>{const a=b.dataset.v3;
+  if(a==='fit'){v3SetMode('orbit');v3Fit()}
   if(a==='close')v3Close(); if(a==='orbit'||a==='walk')v3SetMode(a);
   if(a==='night'){V3.night=!V3.night;v3Sky();v3Sim()}
   if(a==='low'){V3.low=!V3.low;b.classList.toggle('on',V3.low);if(V3.mode==='walk')v3SetMode('orbit');v3Build()}});
@@ -3939,7 +4245,7 @@ document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{
  if(m==='keys') shortcuts();
 });
 $('#fileMenu').onclick=e=>{const r=e.currentTarget.getBoundingClientRect(),go=m=>()=>document.querySelector(`[data-m="${m}"]`).click();
- openMenu(r.left,r.bottom+4,[{t:'📄 Proyecto nuevo',f:go('new')},{t:'📂 Mis proyectos…',f:openLib},{t:'🏠 Casa de ejemplo',f:go('sample')},{sep:1},{t:'📥 Abrir archivo…',f:go('open')},{t:'💾 Guardar archivo',k:'Ctrl+S',f:go('save')},{t:'💾 Guardar como…',f:go('saveas')},{t:'🛟 Respaldar todos los proyectos',f:()=>backupNow()},{sep:1},{t:'🖼 Exportar imagen PNG',f:go('png')},{t:'🖨 Imprimir / PDF',f:go('print')},{t:'📊 Materiales a Excel (CSV)',f:()=>{sideTab='mat';renderSide();setTimeout(()=>$('#csv')&&$('#csv').click(),0)}}])};
+ openMenu(r.left,r.bottom+4,[{t:'📄 Proyecto nuevo',f:go('new')},{t:'📂 Mis proyectos…',f:openLib},{t:'🏠 Casa de ejemplo',f:go('sample')},{sep:1},{t:'📥 Abrir archivo…',f:go('open')},{t:'💾 Guardar archivo',k:'Ctrl+S',f:go('save')},{t:'💾 Guardar como…',f:go('saveas')},{t:'Respaldar bibliotecas los proyectos',f:()=>backupNow()},{sep:1},{t:'🖼 Exportar imagen PNG',f:go('png')},{t:'🖨 Imprimir / PDF',f:go('print')},{t:'📊 Materiales a Excel (CSV)',f:()=>{sideTab='mat';renderSide();setTimeout(()=>$('#csv')&&$('#csv').click(),0)}}])};
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
 document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const a=b.dataset.a;
  if(a==='undo')undo(); if(a==='redo')redo(); if(a==='rot')rotSel(); if(a==='del')delSel();
