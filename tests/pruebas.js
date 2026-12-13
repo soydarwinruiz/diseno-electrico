@@ -18,6 +18,45 @@ async function abrir(browser,{sample=true}={}){
  return p}
 
 // ---------------------------------------------------------------- tablero y canalización
+prueba('Actualizaciones de Windows: desactivación, consulta manual y descarga del instalador',async b=>{
+ const ctx=await b.newContext(),p=await ctx.newPage();p.errores=[];
+ p.on('pageerror',e=>p.errores.push(e.message));
+ const calls=[];
+ await p.route('https://api.github.com/**',async r=>{
+  calls.push(r.request().url());
+  await r.fulfill({json:{tag_name:'v99.1.2',name:'Actualización disponible',body:'Nueva versión',
+   assets:[{name:'DisenoElectrico-v99.1.2-Windows.zip'},{name:'DisenoElectrico-v99.1.2-Instalador-x64.exe'}]}});
+ });
+ await p.goto(APP+'?exe=1&auto=false&actualizado=2.7.0');
+ await p.waitForFunction(()=>typeof checkUpdate==='function');
+ await p.waitForTimeout(2800);
+ assert.equal(calls.length,0);
+ await p.evaluate(()=>{closeModal();if(tourI>=0)tourEnd();help()});
+ assert.match(await p.innerText('#hUpdStatus'),/Desactivadas/);
+ await p.click('#hUpd');
+ const button=p.locator('#modalBox a.pri');
+ assert.equal(await button.getAttribute('href'),'https://github.com/soydarwinruiz/diseno-electrico/releases/download/v99.1.2/DisenoElectrico-v99.1.2-Instalador-x64.exe');
+ assert.equal(calls.length,1);
+ await p.goto(APP+'?exe=1&auto=true');
+ await p.waitForFunction(()=>typeof checkUpdate==='function');
+ await p.evaluate(()=>checkUpdate(false));
+ assert.ok(await p.isVisible('#updBar'));
+ assert.equal(await p.evaluate(()=>autoUpdates()),true);
+ return p;
+});
+
+prueba('Actualizaciones del HTML portátil: la preferencia de avisos se conserva',async b=>{
+ const p=await abrir(b);
+ await p.evaluate(()=>help());
+ await p.uncheck('#hUpdAuto');
+ assert.equal(await p.evaluate(()=>autoUpdates()),false);
+ await p.evaluate(()=>{closeModal();help()});
+ assert.equal(await p.isChecked('#hUpdAuto'),false);
+ await p.check('#hUpdAuto');
+ assert.equal(await p.evaluate(()=>autoUpdates()),true);
+ return p;
+});
+
 prueba('Acometida: corte, totalizador y medidor de sesión',async b=>{
  const p=await abrir(b);
  await p.click('[data-a=pview]');

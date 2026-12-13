@@ -124,7 +124,7 @@ table.t input,table.t select{width:100%;border:1px solid #d3dae3;border-radius:3
 #v3c{flex:1;position:relative;min-height:0}#v3c canvas{touch-action:none;display:block;width:100%;height:100%;outline:none}
 #v3cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-30%);color:#fff;font:700 22px monospace;text-shadow:0 0 4px #000;pointer-events:none;display:none}
 #v3start{position:absolute;left:50%;top:55%;transform:translate(-50%,-50%);background:rgba(18,53,95,.92);color:#fff;padding:16px 22px;border-radius:12px;text-align:center;line-height:1.5;display:none;cursor:pointer;max-width:420px}
-#updBar{position:fixed;right:16px;bottom:44px;width:360px;background:#fff;border:2px solid #2e7d32;border-radius:12px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.25);z-index:45;font-size:13px;line-height:1.4}
+#updBar{position:fixed;right:16px;bottom:44px;width:min(360px,calc(100vw - 32px));background:#fff;border:2px solid #2e7d32;border-radius:12px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.25);z-index:45;font-size:13px;line-height:1.4}
 #updBar b{color:#2e7d32}
 #retoBar{position:absolute;left:50%;top:10px;transform:translateX(-50%);width:min(760px,92%);background:#fffde7;border:2px solid #f9a825;border-radius:10px;padding:10px 12px;box-shadow:0 8px 24px rgba(0,0,0,.2);z-index:16;font-size:13px;line-height:1.4}
 #meterBox{position:absolute;left:12px;bottom:12px;width:230px;background:#f9a825;border:3px solid #263238;border-radius:16px;padding:10px;box-shadow:0 8px 24px rgba(0,0,0,.3);z-index:15;font-size:12px}
@@ -715,7 +715,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 </script>
 <script>
 "use strict";
-const APP_VERSION='2.6.0';
+const APP_VERSION='2.7.0';
 // =====================================================================
 //  Utilidades
 // =====================================================================
@@ -3473,20 +3473,53 @@ const REL_API='https://api.github.com/repos/soydarwinruiz/diseno-electrico/relea
 const QS=new URLSearchParams(location.search), FROM_EXE=QS.get('exe')==='1';
 function verNewer(a,b){const A=a.replace(/^v/,'').split('.').map(Number),B=b.replace(/^v/,'').split('.').map(Number);for(let i=0;i<3;i++){if((A[i]||0)!==(B[i]||0))return (A[i]||0)>(B[i]||0)}return false}
 const mdLite=t=>esc(t||'').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').split(/\r?\n/).map(l=>/^\s*[-*] /.test(l)?'<li>'+l.replace(/^\s*[-*] /,'')+'</li>':(l.trim()?'<p>'+l+'</p>':'')).join('').replace(/(<li>.*?<\/li>)+/g,m=>'<ul>'+m+'</ul>');
-function showNotes(rel){$('#modalBox').classList.remove('learn');$('#modalBox').style.maxWidth='720px';$('#modalBox').innerHTML=`<h2>🎉 ${esc(rel.name||rel.tag_name)}</h2>${mdLite(rel.body)}<div class="btnrow">${rel.zip&&!FROM_EXE?`<a class="btn pri" href="${rel.zip}" target="_blank" style="text-decoration:none">⬇ Descargar</a>`:''}<a class="btn" href="${REL_PAGE}" target="_blank" style="text-decoration:none">Ver todas las versiones</a><button class="btn" onclick="closeModal()">Cerrar</button></div>`;showModal()}
-async function fetchRel(path){const r=await fetch(REL_API+path,{headers:{Accept:'application/vnd.github+json'}});if(!r.ok)throw new Error(r.status);const j=await r.json();const a=(j.assets||[]).find(x=>/-Windows\.zip$/.test(x.name));j.zip=a&&a.browser_download_url;return j}
+// La preferencia de Windows la comunica el lanzador. Al abrir solo el HTML
+// se conserva la preferencia del navegador y no se descarga nada automáticamente.
+function autoUpdates(){
+ if(FROM_EXE)return QS.get('auto')==='true';
+ try{return localStorage.getItem('disenoElectrico.noUpd')!=='1'}catch{return true}
+}
+function updateOptions(){
+ if(!FROM_EXE)return `<label><input type="checkbox" id="hUpdAuto" style="width:auto" ${autoUpdates()?'checked':''}> Avisarme al abrir este archivo HTML</label>`;
+ const status=QS.has('auto')?(autoUpdates()?'Activadas':'Desactivadas'):'Lanzador anterior';
+ return `<p id="hUpdStatus"><b>Actualizaciones automáticas · ${status}</b><br>Para cambiar la preferencia, abra <b>Configurar actualizaciones de Diseño Eléctrico</b> en el menú Inicio de Windows. Si usa el ZIP, ejecute <code>DisenoElectrico.exe --actualizaciones</code>. Los cambios se aplican al volver a abrir el programa.</p>`;
+}
+function releaseLink(rel){
+ const url=rel.setup||rel.zip;
+ return url?`<a class="btn pri" href="${esc(url)}" target="_blank" rel="noopener">Descargar ${rel.setup?'instalador x64':'ZIP'}</a>`:'';
+}
+function showNotes(rel){
+ $('#modalBox').classList.remove('learn');$('#modalBox').style.maxWidth='720px';
+ $('#modalBox').innerHTML=`<h2>🎉 ${esc(rel.name||rel.tag_name)}</h2>${mdLite(rel.body)}<div class="btnrow">${verNewer(rel.tag_name,APP_VERSION)?releaseLink(rel):''}<a class="btn" href="${REL_PAGE}" target="_blank">Ver todas las versiones</a><button class="btn" onclick="closeModal()">Cerrar</button></div>`;
+ showModal();
+}
+async function fetchRel(path){
+ const r=await fetch(REL_API+path,{headers:{Accept:'application/vnd.github+json'}});
+ if(!r.ok)throw new Error(r.status);
+ const j=await r.json();
+ if(!/^v\d+\.\d+\.\d+$/.test(j.tag_name))throw new Error('Versión inválida');
+ const asset=suffix=>{
+  const name='DisenoElectrico-'+j.tag_name+suffix;
+  return (j.assets||[]).some(a=>a.name===name)?REL_PAGE+'/download/'+j.tag_name+'/'+name:'';
+ };
+ j.setup=asset('-Instalador-x64.exe');j.zip=asset('-Windows.zip');
+ return j;
+}
 async function checkUpdate(manual){
- let off=false;try{off=localStorage.getItem('disenoElectrico.noUpd')==='1'}catch(e){}
- if(!manual&&(off||navigator.onLine===false))return;
- try{const rel=await fetchRel('/latest'),v=rel.tag_name.replace(/^v/,'');
+ if(!manual&&(!autoUpdates()||navigator.onLine===false))return;
+ try{
+  const rel=await fetchRel('/latest'),v=rel.tag_name.slice(1);
   if(!verNewer(v,APP_VERSION)){if(manual)toast(`Ya tiene la última versión (v${APP_VERSION}).`);return}
-  let skip='';try{skip=localStorage.getItem('disenoElectrico.skip')}catch(e){} if(!manual&&skip===v)return;
+  let skip='';try{skip=localStorage.getItem('disenoElectrico.skip')}catch{}
+  if(!manual&&skip===v)return;
+  if(manual){showNotes(rel);return}
   const bar=$('#updBar'); bar.style.display='block';
-  bar.innerHTML=`<div style="display:flex;justify-content:space-between"><b>🎉 Versión nueva v${esc(v)} disponible</b><button class="btn" id="ubX" style="padding:0 7px">✕</button></div><div style="margin:4px 0 8px">${esc((rel.name||'').replace(/^v[0-9.]+ — /,''))}</div>
-   <div style="color:#555;margin-bottom:8px">${FROM_EXE?'El programa la está descargando solo: <b>cierre y vuelva a abrirlo</b> para usarla. Sus proyectos se conservan.':'Descargue el ZIP, reemplace la carpeta del programa y ábralo de nuevo. Sus proyectos se conservan.'}</div>
-   <div class="btnrow" style="margin:0"><button class="btn" id="ubN">Ver novedades</button>${!FROM_EXE&&rel.zip?`<a class="btn pri" href="${rel.zip}" target="_blank" style="text-decoration:none">⬇ Descargar</a>`:''}<button class="btn" id="ubL">Más tarde</button></div>`;
-  $('#ubN').onclick=()=>showNotes(rel); $('#ubX').onclick=$('#ubL').onclick=()=>{bar.style.display='none';try{localStorage.setItem('disenoElectrico.skip',v)}catch(e){}};
- }catch(e){if(manual)toast('No se pudo consultar las actualizaciones (¿sin conexión a internet?).',true)}
+  bar.innerHTML=`<div style="display:flex;justify-content:space-between"><b>Versión v${esc(v)} disponible</b><button class="btn" id="ubX" aria-label="Cerrar">✕</button></div><div style="margin:4px 0 8px">${esc((rel.name||'').replace(/^v[0-9.]+ — /,''))}</div>
+   <div style="margin-bottom:8px">${FROM_EXE?'Al abrir el programa, Windows busca la versión nueva en segundo plano. Si se completa la descarga y se verifica la huella, se aplicará en la siguiente apertura.':'Puede descargar la versión nueva desde GitHub.'}</div>
+   <div class="btnrow" style="margin:0"><button class="btn" id="ubN">Ver novedades</button>${!FROM_EXE?releaseLink(rel):''}<button class="btn" id="ubL">Más tarde</button></div>`;
+  $('#ubN').onclick=()=>{bar.style.display='none';showNotes(rel)};
+  $('#ubX').onclick=$('#ubL').onclick=()=>{bar.style.display='none';try{localStorage.setItem('disenoElectrico.skip',v)}catch{}};
+ }catch(e){if(manual)toast('No se pudieron consultar las actualizaciones. Compruebe su conexión a internet.',true)}
 }
 function shortcuts(){
  $('#modalBox').classList.remove('learn'); $('#modalBox').style.maxWidth='';
@@ -3605,7 +3638,7 @@ function welcome(fromEditor=false){
 }
 function help(){
  $('#modalBox').style.maxWidth='';
- setTimeout(()=>{if($('#hUpd')){$('#hUpd').onclick=()=>checkUpdate(true);$('#hUpdAuto').onchange=e=>{try{localStorage.setItem('disenoElectrico.noUpd',e.target.checked?'0':'1')}catch(x){}}}},0);
+ setTimeout(()=>{if($('#hUpd')){$('#hUpd').onclick=()=>checkUpdate(true);if($('#hUpdAuto'))$('#hUpdAuto').onchange=e=>{try{localStorage.setItem('disenoElectrico.noUpd',e.target.checked?'0':'1')}catch(x){}}}},0);
  $('#modalBox').classList.remove('learn');
  $('#modalBox').innerHTML=`<h2>Guía rápida</h2>
  <ol>
@@ -3632,7 +3665,8 @@ function help(){
  <b>Desde 2 sitios (conmutables):</b> fase → COM del 1.º; V1 y V2 del 1.º → V1 y V2 del 2.º (viajeros); COM del 2.º → bombillo; neutro → bombillo.<br>
  <b>Desde 3 o más sitios:</b> igual, pero los viajeros pasan por cada interruptor de cruce (A1/A2 entran, B1/B2 salen).</p>
  <p style="font-size:12px;color:#555">Herramienta de apoyo para diseño y aprendizaje. No reemplaza el criterio ni la firma de un profesional competente. Verifique siempre contra el RETIE y la NTC 2050 vigentes.</p>
- <p style="font-size:12px;color:#555">Versión ${APP_VERSION} · <a href="https://github.com/soydarwinruiz/diseno-electrico/releases" target="_blank">ver novedades y descargas</a> · <button class="btn" id="hUpd" style="padding:2px 8px">🔄 Buscar actualizaciones</button> <label><input type="checkbox" id="hUpdAuto" style="width:auto" ${(()=>{try{return localStorage.getItem('disenoElectrico.noUpd')==='1'?'':'checked'}catch(e){return 'checked'}})()}> buscar al abrir el programa</label></p>
+ <p style="font-size:12px;color:#555">Versión ${APP_VERSION} · <a href="https://github.com/soydarwinruiz/diseno-electrico/releases" target="_blank">ver novedades y descargas</a> · <button class="btn" id="hUpd" style="padding:2px 8px">🔄 Buscar actualizaciones</button> </p>
+ <div style="font-size:13px">${updateOptions()}</div>
  <div class="btnrow"><button class="btn pri" onclick="closeModal()">Cerrar</button></div>`;
  showModal();
 }
@@ -5065,7 +5099,7 @@ $('#appVer').textContent='v'+APP_VERSION;
 buildPalette();
 setMode('select');
 requestAnimationFrame(()=>{fitView(); if(!had) setTimeout(()=>{let seen=false;try{seen=!!localStorage.getItem('disenoElectrico.tour')}catch(e){}seen?help():welcome()},300)});
-if(QS.get('actualizado')) setTimeout(()=>{toast(`✔ Programa actualizado a la versión ${QS.get('actualizado')}.`);fetchRel('/tags/v'+QS.get('actualizado')).then(showNotes).catch(()=>{})},800);
+if(QS.get('actualizado')) setTimeout(()=>{toast(`✔ Programa actualizado a la versión ${QS.get('actualizado')}.`);if(autoUpdates())fetchRel('/tags/v'+QS.get('actualizado')).then(showNotes).catch(()=>{})},800);
 setTimeout(()=>checkUpdate(false),2500);
 </script>
 </body>

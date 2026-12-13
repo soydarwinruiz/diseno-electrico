@@ -1,7 +1,7 @@
 # Pruebas automáticas + publicación de versiones.
 # 1) «pruebas»: prueba el programa en Chromium (tests/pruebas.js) y el actualizador (go test).
-# 2) «windows»: compila el .exe en una máquina Windows real y comprueba que arranca y prepara el programa.
-# 3) «publicar»: solo si las dos anteriores pasan, crea la Release con el ZIP y la huella SHA-256.
+# 2) «windows»: prueba el lanzador, el instalador y la desinstalación en Windows.
+# 3) «publicar»: publica el instalador probado, el ZIP y la huella del HTML.
 # La versión se lee de APP_VERSION en app/DisenoElectrico.html y las notas de CHANGELOG.md.
 name: Publicar versión
 
@@ -50,7 +50,7 @@ jobs:
           cd launcher && go test -v ./...
       - name: Compilar el .exe
         shell: bash
-        run: cd launcher && go build -trimpath -ldflags "-H windowsgui -s -w" -o ../DisenoElectrico.exe .
+        run: cd launcher && go build -trimpath -ldflags "-H windowsgui -s -w" -o ../dist/DisenoElectrico.exe .
       - name: El .exe arranca y prepara el programa
         shell: pwsh
         run: |
@@ -59,7 +59,8 @@ jobs:
           $env:LOCALAPPDATA = $d
           $env:DE_NO_LAUNCH = '1'
           $env:DE_UPDATE_URL = 'http://127.0.0.1:9/latest'
-          $p = Start-Process -FilePath .\DisenoElectrico.exe -PassThru -Wait
+          $p = Start-Process -FilePath .\dist\DisenoElectrico.exe -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw "Error del lanzador" }
           $dir = Join-Path $d 'DisenoElectrico'
           Get-ChildItem $dir | Format-Table Name, Length
           $v = (Select-String -Path app\DisenoElectrico.html -Pattern "const APP_VERSION='([0-9.]+)'").Matches[0].Groups[1].Value
@@ -67,6 +68,22 @@ jobs:
           if ((Get-Item (Join-Path $dir 'DisenoElectrico.html')).Length -lt 500000) { throw 'El programa no se escribió completo' }
           if (-not (Test-Path (Join-Path $dir 'actualizacion-error.txt'))) { throw 'El actualizador no registró el intento sin conexión' }
           Write-Host "OK: el .exe v$v arranca en Windows"
+      - name: Crear el instalador con Inno Setup
+        shell: pwsh
+        run: |
+          if (!(Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe") -and !(Get-Command ISCC.exe -ErrorAction SilentlyContinue)) {
+            choco install innosetup --yes --no-progress
+          }
+          ./installer/build.ps1
+      - name: Instalar, cambiar las preferencias y desinstalar
+        shell: pwsh
+        timeout-minutes: 5
+        run: ./installer/test-install.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: instalador
+          path: dist/*-Instalador-x64.exe
+          if-no-files-found: error
 
   publicar:
     needs: [pruebas, windows]
@@ -76,6 +93,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: instalador
       - uses: actions/setup-go@v5
         with:
           go-version: '1.22'
@@ -114,4 +134,6 @@ jobs:
           cp dist/DisenoElectrico-Windows.zip "DisenoElectrico-v$V-Windows.zip"
           cp dist/DisenoElectrico.html.sha256 "DisenoElectrico-v$V.sha256"
           printf '\n\n---\nHuella SHA-256 de DisenoElectrico.html: `%s`\n' "$(cut -d' ' -f1 dist/DisenoElectrico.html.sha256)" >> notas.md
-          gh release create "v$V" "DisenoElectrico-v$V-Windows.zip" "DisenoElectrico-v$V.sha256" --target "$GITHUB_SHA" --title "$(cat titulo.txt)" --notes-file notas.md --latest
+          SETUP="DisenoElectrico-v$V-Instalador-x64.exe"
+          printf '\nHuella SHA-256 del instalador: `%s`\n' "$(sha256sum "$SETUP" | cut -d' ' -f1)" >> notas.md
+          gh release create "v$V" "$SETUP" "DisenoElectrico-v$V-Windows.zip" "DisenoElectrico-v$V.sha256" --target "$GITHUB_SHA" --title "$(cat titulo.txt)" --notes-file notas.md --latest

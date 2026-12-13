@@ -2,6 +2,13 @@
 
 Todas las versiones se pueden descargar en la sección **Releases** del repositorio.
 
+## v2.7.0 — Instalador de Windows y actualizaciones opcionales
+- Descargue el archivo terminado en `-Instalador-x64.exe` para instalar Diseño Eléctrico en Windows 10/11 de 64 bits. Incluye un acceso en Inicio, escritorio opcional y desinstalador.
+- El asistente permite activar o desactivar las actualizaciones al abrir el programa. Después puede cambiar la opción en **Inicio → Configurar actualizaciones de Diseño Eléctrico**.
+- El lanzador verifica el HTML de la aplicación con SHA-256 y aplica la actualización en la siguiente apertura. Para renovar el lanzador, ejecute el instalador nuevo.
+- **Ayuda → Buscar actualizaciones** permite consultar las novedades y descargar manualmente el instalador. También está disponible el ZIP portátil.
+- El instalador no tiene firma digital. Su huella SHA-256 figura al final de estas notas.
+
 ## v2.6.0 — Acometida y tablero en vivo
 - Pulse T para seguir la energía desde la red del proveedor hasta los circuitos, con medidor, totalizador y tablero en una misma vista ampliable.
 - Simule un corte total o la pérdida de una fase en suministros de dos líneas. El plano, el multímetro y el diagnóstico responden al cambio. Un polo puede seguir energizado aunque una carga entre líneas deje de funcionar.

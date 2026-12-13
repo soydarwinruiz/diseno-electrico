@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -156,5 +157,56 @@ func TestOptOut(t *testing.T) {
 	t.Setenv("DE_UPDATE_URL", "http://127.0.0.1:1/latest")
 	if v, err := update(dir, "2.0.0"); v != "" || err != nil {
 		t.Fatalf("con no-actualizar.txt no debe consultar: %q %v", v, err)
+	}
+}
+
+func TestPreferenceAndLaunchURL(t *testing.T) {
+	dir := t.TempDir()
+	if !autoEnabled(dir) {
+		t.Fatal("valor inicial inesperado")
+	}
+	for _, want := range []bool{false, false, true, true} {
+		if err := setAuto(dir, want); err != nil {
+			t.Fatal(err)
+		}
+		if autoEnabled(dir) != want {
+			t.Fatal("preferencia incorrecta")
+		}
+		u, err := url.Parse(programURL(filepath.Join(dir, "Diseño eléctrico.html"), "2.7.0", autoEnabled(dir)))
+		if err != nil || u.Query().Get("auto") != fmt.Sprint(want) || u.Query().Get("exe") != "1" || u.Query().Get("actualizado") != "2.7.0" {
+			t.Fatalf("URL incorrecta %v", u)
+		}
+	}
+}
+
+func TestInstallerAssetDoesNotReplaceUpdate(t *testing.T) {
+	dir := t.TempDir()
+	data := fakeHTML("90.1.2")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/latest":
+			fmt.Fprintf(w, `{"tag_name":"v90.1.2","assets":[{"name":"DisenoElectrico-v90.1.2-Instalador-x64.exe","browser_download_url":"http://%s/setup"},{"name":"DisenoElectrico-v90.1.2-Windows.zip","browser_download_url":"http://%s/zip"},{"name":"DisenoElectrico-v90.1.2.sha256","browser_download_url":"http://%s/sum"}]}`, r.Host, r.Host, r.Host)
+		case "/zip":
+			w.Write(zipOf(data))
+		case "/sum":
+			fmt.Fprint(w, shaHex(data))
+		default:
+			t.Error("descarga inesperada", r.URL.Path)
+			w.WriteHeader(404)
+		}
+	}))
+	defer srv.Close()
+	t.Setenv("DE_UPDATE_URL", srv.URL+"/latest")
+	if err := setAuto(dir, false); err != nil {
+		t.Fatal(err)
+	}
+	if v, err := update(dir, "2.7.0"); v != "" || err != nil {
+		t.Fatal(v, err)
+	}
+	if err := setAuto(dir, true); err != nil {
+		t.Fatal(err)
+	}
+	if v, err := update(dir, "2.7.0"); v != "90.1.2" || err != nil {
+		t.Fatal(v, err)
 	}
 }

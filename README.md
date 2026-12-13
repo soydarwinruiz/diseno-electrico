@@ -4,14 +4,15 @@ Programa sencillo para Windows para diseñar la instalación eléctrica de una c
 
 ![Casa de ejemplo en modo simulación](docs/captura-simulacion.png)
 
-## Descargar y usar (Windows 10/11)
+## Descargar y usar en Windows 10/11 de 64 bits
 
-1. Descargue la última versión desde **[Releases](https://github.com/soydarwinruiz/diseno-electrico/releases/latest)** (archivo `DisenoElectrico-vX.Y.Z-Windows.zip`) y descomprímalo. Ver el [historial de versiones](CHANGELOG.md).
-2. Doble clic en **DisenoElectrico.exe** (se abre en su propia ventana usando Microsoft Edge).
-   - Si aparece "Windows protegió su PC": **Más información → Ejecutar de todas formas** (el programa no tiene firma digital).
-   - Alternativa: abrir `DisenoElectrico.html` en el navegador.
+1. En la [última versión](https://github.com/soydarwinruiz/diseno-electrico/releases/latest) descargue el archivo que termina en `-Instalador-x64.exe` y ejecútelo. La instalación es para su usuario y no requiere permisos de administrador.
+2. Elija si desea **recibir actualizaciones automáticas** y si quiere un acceso directo en el escritorio. En la primera instalación la búsqueda está activada por defecto. Las reinstalaciones conservan su elección.
+3. Abra **Diseño Eléctrico** en Inicio. Puede trabajar sin internet. Para quitar el programa, utilice **Configuración → Aplicaciones** en Windows.
 
-No requiere internet ni instalación.
+El instalador no está firmado digitalmente. Puede comprobar el SHA-256 del archivo con `Get-FileHash` en PowerShell y compararlo con la huella del instalador publicada en GitHub.
+
+**Edición portátil.** Si prefiere el ZIP, descargue el archivo que termina en `-Windows.zip`, descomprímalo y abra `DisenoElectrico.exe`. El ejecutable utiliza la misma ruta de datos que la instalación normal. Los proyectos se guardan en el perfil del navegador. Antes de cambiar de navegador, de perfil o de pasar del HTML suelto al ejecutable, use **Mis proyectos → Respaldar biblioteca**.
 
 ## Funciones
 
@@ -143,6 +144,7 @@ El medidor acumula la potencia simulada a lo largo del tiempo y estima el costo 
 | `app/DisenoElectrico.html` | La aplicación completa (HTML + JavaScript, un solo archivo) |
 | `launcher/` | Lanzador en Go que incrusta el HTML y lo abre en una ventana de Edge |
 | `dist/` | ZIP listo para Windows |
+| `installer/` | Asistente para Windows, icono y prueba de instalación. En Windows con Inno Setup 6.3 o posterior, ejecute `./installer/build.ps1` después de `build.sh`. |
 | `build.sh` | Compila el `.exe`, arma el ZIP y la huella SHA-256 (requiere Go y zip) |
 | `tests/` | Pruebas automáticas del programa (Playwright + Chromium) |
 | `launcher/main_test.go` | Pruebas del actualizador (`go test`) |
@@ -153,16 +155,17 @@ Herramienta de apoyo para diseño y aprendizaje. El diseño definitivo debe ser 
 
 ## Versiones
 
-El programa avisa cuando hay una versión nueva; con el `.exe` se actualiza solo en segundo plano (para desactivarlo, cree el archivo `no-actualizar.txt` en `%LOCALAPPDATA%\DisenoElectrico`).
+Abra **Inicio → Configurar actualizaciones de Diseño Eléctrico** para activar o desactivar las actualizaciones. Si usa el ZIP puede ejecutar `.\DisenoElectrico.exe --actualizaciones`. La preferencia es común a ambos ejecutables del mismo usuario.
 
+Cuando está activada, el lanzador consulta GitHub, comprueba la versión y la huella SHA-256 del HTML descargado y lo usa en la próxima apertura. Para actualizar el propio lanzador o los accesos directos, ejecute el instalador nuevo. **Ayuda → Buscar actualizaciones** permite consultar una versión manualmente incluso si la búsqueda automática está desactivada. Abrir solo el HTML permite configurar avisos de forma independiente.
 
 El historial está en [CHANGELOG.md](CHANGELOG.md). Para publicar una versión nueva:
 
-1. Cambie `APP_VERSION` en `app/DisenoElectrico.html` (por ejemplo `2.5.0`).
-2. Agregue la sección `## v2.5.0 — Título` al inicio de `CHANGELOG.md`.
+1. Cambie `APP_VERSION` en `app/DisenoElectrico.html` (por ejemplo `2.7.0`).
+2. Agregue la sección `## v2.7.0 — Título` al inicio de `CHANGELOG.md`.
 3. Ejecute `./build.sh` y suba los cambios a `main`.
 
-La acción de GitHub *Publicar versión* (`.github/workflows/publicar-version.yml`) primero corre las pruebas (Chromium en Linux, el actualizador y el `.exe` en Windows). Solo si todas pasan, compila el ZIP, crea la etiqueta `v2.5.0` y la **Release** con sus notas, el ZIP y la huella SHA-256 que comprueba la actualización automática.
+GitHub Actions prueba la aplicación en Chromium y el actualizador en Linux y Windows. En Windows compila el instalador, comprueba las dos opciones de actualización, reinstala y desinstala. Publica el instalador probado, el ZIP y la huella SHA-256 del HTML cuando todas las pruebas pasan.
 
 Para correr las pruebas en su equipo:
 

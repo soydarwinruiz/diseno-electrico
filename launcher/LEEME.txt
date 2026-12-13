@@ -5,12 +5,12 @@ CÓMO ABRIRLO
 1. Descomprima esta carpeta (por ejemplo en Documentos).
 2. Doble clic en DisenoElectrico.exe
    Se abre en una ventana propia (usa Microsoft Edge, que ya viene con Windows).
-   Si Windows muestra "Windows protegió su PC": clic en "Más información" > "Ejecutar de todas formas"
-   (aparece porque el programa no tiene firma digital comercial).
+   El programa no tiene firma digital comercial.
    Alternativa: doble clic en DisenoElectrico.html (se abre en el navegador).
 3. Para un acceso directo: clic derecho en el .exe > Enviar a > Escritorio.
 
-No necesita internet ni instalación.
+Esta edición portátil funciona sin instalación. También hay un instalador para Windows
+en las versiones publicadas en GitHub.
 
 GUARDAR EL TRABAJO
 - Cada proyecto se guarda solo en el equipo (botón «Mis proyectos»).
@@ -28,7 +28,11 @@ ACTUALIZACIONES
 - Al abrir con DisenoElectrico.exe, el programa busca solo la versión nueva en internet,
   la descarga en segundo plano, comprueba su huella SHA-256 y la usa la próxima vez que se
   abra. Sus proyectos se conservan.
-- Para desactivarlo, cree un archivo llamado no-actualizar.txt en %LOCALAPPDATA%\DisenoElectrico
+- Para cambiar la preferencia desde PowerShell, en la carpeta del programa ejecute
+  .\DisenoElectrico.exe --actualizaciones
+- Si usó el instalador, busque "Configurar actualizaciones de Diseño Eléctrico" en Inicio.
+- Para consultar manualmente, abra Ayuda > Buscar actualizaciones. Las actualizaciones
+  automáticas renuevan la aplicación HTML. Para renovar el lanzador use el instalador.
 
 AVISO
 Herramienta de apoyo para diseño y aprendizaje. El diseño definitivo debe ser revisado y

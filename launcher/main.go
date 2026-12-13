@@ -4,7 +4,7 @@
 // Actualización automática: al abrir, el programa arranca de inmediato con la mejor versión
 // disponible y, en segundo plano, consulta las Releases de GitHub. Si hay una versión más nueva,
 // descarga el ZIP, extrae DisenoElectrico.html y lo deja listo para la próxima vez que se abra.
-// Para desactivarlo, cree el archivo "no-actualizar.txt" en %LOCALAPPDATA%\DisenoElectrico.
+// El instalador y el acceso directo de configuración comparten la preferencia del usuario.
 package main
 
 import (
@@ -116,13 +116,19 @@ func writeProgram(path string, html []byte) error {
 	return os.Rename(f.Name(), path)
 }
 
-func launch(file, base, updatedTo string) error {
+func programURL(file, updatedTo string, automatic bool) string {
 	u := &url.URL{Scheme: "file", Path: "/" + filepath.ToSlash(file)}
 	q := url.Values{"exe": {"1"}}
+	q.Set("auto", strconv.FormatBool(automatic))
 	if updatedTo != "" {
 		q.Set("actualizado", updatedTo)
 	}
 	u.RawQuery = q.Encode()
+	return u.String()
+}
+
+func launch(file, base, updatedTo string, automatic bool) error {
+	u := programURL(file, updatedTo, automatic)
 	browsers := []string{
 		filepath.Join(os.Getenv("ProgramFiles(x86)"), `Microsoft\Edge\Application\msedge.exe`),
 		filepath.Join(os.Getenv("ProgramFiles"), `Microsoft\Edge\Application\msedge.exe`),
@@ -133,12 +139,41 @@ func launch(file, base, updatedTo string) error {
 	}
 	for _, b := range browsers {
 		if st, err := os.Stat(b); err == nil && !st.IsDir() {
-			if exec.Command(b, "--app="+u.String(), "--window-size=1440,900").Start() == nil {
+			if exec.Command(b, "--app="+u, "--window-size=1440,900").Start() == nil {
 				return nil
 			}
 		}
 	}
-	return exec.Command("rundll32", "url.dll,FileProtocolHandler", file).Start()
+	return exec.Command("rundll32", "url.dll,FileProtocolHandler", u).Start()
+}
+
+const optOutFile = "no-actualizar.txt"
+
+func autoEnabled(dir string) bool {
+	_, err := os.Stat(filepath.Join(dir, optOutFile))
+	return os.IsNotExist(err)
+}
+
+func setAuto(dir string, enabled bool) error {
+	path := filepath.Join(dir, optOutFile)
+	if enabled {
+		err := os.Remove(path)
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+	if os.IsExist(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return f.Close()
 }
 
 type release struct {
@@ -201,7 +236,7 @@ func verify(html []byte, tag, sum string) error {
 
 // update descarga la versión nueva si existe y la deja en dir. Devuelve la versión instalada o "".
 func update(dir, active string) (string, error) {
-	if _, err := os.Stat(filepath.Join(dir, "no-actualizar.txt")); err == nil {
+	if !autoEnabled(dir) {
 		return "", nil
 	}
 	api := os.Getenv("DE_UPDATE_URL")
@@ -278,6 +313,9 @@ func update(dir, active string) (string, error) {
 			if err := verify(html, tag, sum); err != nil {
 				return "", err
 			}
+			if !autoEnabled(dir) {
+				return "", nil
+			}
 			if err := writeProgram(filepath.Join(dir, "DisenoElectrico.html"), html); err != nil {
 				return "", err
 			}
@@ -303,6 +341,22 @@ func main() {
 		base = os.TempDir()
 	}
 	dir := filepath.Join(base, "DisenoElectrico")
+	if len(os.Args) == 2 {
+		var err error
+		switch os.Args[1] {
+		case "--actualizaciones":
+			err = configureUpdates(dir)
+		case "--auto=si", "--auto=no":
+			err = setAuto(dir, os.Args[1] == "--auto=si")
+		default:
+			os.Exit(2)
+		}
+		if err != nil {
+			reportLaunchError(base, err)
+			os.Exit(1)
+		}
+		return
+	}
 	file, active, last, err := prepare(dir)
 	if err != nil {
 		reportLaunchError(base, fmt.Errorf("preparar el programa: %w", err))
@@ -313,7 +367,7 @@ func main() {
 		updated = active
 	}
 	if os.Getenv("DE_NO_LAUNCH") == "" {
-		if err := launch(file, base, updated); err != nil {
+		if err := launch(file, base, updated, autoEnabled(dir)); err != nil {
 			reportLaunchError(base, fmt.Errorf("abrir el programa: %w", err))
 			os.Exit(1)
 		}
