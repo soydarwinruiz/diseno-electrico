@@ -15,6 +15,19 @@ No requiere internet ni instalación.
 
 ## Funciones
 
+### Simular la entrada del proveedor en v2.6
+
+Abra la casa de ejemplo y pulse **T** o **Tablero → Simular acometida y tablero**. En un plano nuevo, coloque primero el tablero.
+
+![Entrada de energía, medidor, totalizador y circuitos](docs/acometida-260.png)
+
+1. Seleccione un circuito en la lista para inspeccionarlo sin cambiar su estado. Pruebe una tecla, conecte un aparato o encienda una carga de dos líneas. **Ver en plano** permite seguir ese circuito.
+2. Pulse un taco en el dibujo para accionarlo. Con el totalizador abierto, la entrada sigue con tensión si hay servicio. **Cortar servicio** interrumpe la red simulada antes del medidor.
+3. Con dos líneas, pruebe **Sin fase A** o **Sin fase B**. Los circuitos de la otra fase siguen disponibles. Un taco bipolar puede conservar un polo energizado. El símbolo **—** indica que ya no se dispone del par de líneas.
+4. **Volver al plano** mantiene la simulación para que pueda usar el multímetro. **Interior** permite reorganizar los tacos. **Configurar** abre los ajustes del suministro y de las protecciones.
+
+El medidor acumula la potencia simulada a lo largo del tiempo y estima el costo por hora según la tarifa del proyecto. El corte de red y los kWh se descartan al salir de simulación y multímetro o al cambiar de suministro. Los cambios manuales de interruptores y aparatos se guardan en el proyecto. El dibujo separa el totalizador para explicar su función. No determina la ubicación física de los equipos ni modela retornos por cargas, pérdida del neutro o generación de respaldo.
+
 ### Tablero y suministro de la vivienda en v2.5
 1. En **Tablero**, seleccione el suministro contratado. Los proyectos anteriores se abren con el perfil original de 120/240 V. También puede elegir 120 V bifilar o 120/208 V con dos fases y neutro.
 2. Indique el totalizador y la corriente nominal del barraje. En **Ficha del tablero y cortocircuito** registre referencia, grado IP, corriente de cortocircuito disponible (Icc), capacidad de corte del totalizador y ubicación de la unión neutro–tierra según el diseño. Esta última se representa en la vista interior.

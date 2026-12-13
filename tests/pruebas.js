@@ -18,6 +18,104 @@ async function abrir(browser,{sample=true}={}){
  return p}
 
 // ---------------------------------------------------------------- tablero y canalización
+prueba('Acometida: corte, totalizador y medidor de sesión',async b=>{
+ const p=await abrir(b);
+ await p.click('[data-a=pview]');
+ assert.ok(await p.isVisible('#service'));
+ const watts=()=>p.evaluate(()=>simRes.W);
+ const running=await watts();
+ assert.ok(running>0);
+ const original=await p.evaluate(()=>ser());
+ await p.click('#gridCut');
+ assert.equal(await watts(),0);
+ assert.equal(await p.evaluate(()=>simRes.live.size),0);
+ assert.equal(await p.evaluate(()=>ser()),original);
+ assert.equal(await p.textContent('#gridDial'),'—');
+ await p.click('#gridCut');
+ assert.equal(await watts(),running);
+ await p.click('#gridArt [data-pmain]');
+ assert.equal(await watts(),0);
+ assert.match(await p.innerText('#gridStatus'),/Entrada con tensión/);
+ assert.match(await p.innerText('#gridMeter'),/240 V/);
+ await p.click('#gridSwitch');
+ assert.equal(await watts(),running);
+ const energy=await p.evaluate(()=>{
+  const before=gridSession.kWh;
+  tickGrid(gridSession.at+3600000);
+  return gridSession.kWh-before;
+ });
+ assert.ok(Math.abs(energy-running/1000)<1e-8);
+ await p.click('#gridZero');
+ assert.ok(await p.evaluate(()=>gridSession.kWh<0.00001));
+ await p.click('#gridCut');
+ await p.keyboard.press('Escape');
+ assert.ok(await p.isVisible('#gridWarning'));
+ assert.equal(await p.evaluate(()=>{setMode('meter');return simRes.W}),0);
+ assert.equal(await p.evaluate(()=>{setMode('select');setMode('sim');return simRes.W}),running);
+ assert.ok(await p.isHidden('#gridWarning'));
+ return p;
+});
+prueba('Acometida: caída de una fase, tensión por polo y carga bipolar',async b=>{
+ const p=await abrir(b);
+ const cases=await p.evaluate(()=>{
+  const c=state.circuits.find(c=>c.poles===2);
+  const load=state.devices.find(d=>d.c===c.id&&CAT[d.type].kind==='t220');
+  load.use=true;setMode('sim');
+  const v=t=>{
+   meterP={r:{d:getPanel().id,t:'C'+c.id+t},b:{d:getPanel().id,t:'N'}};
+   return Math.round(meterRead().v);
+  };
+  return ['split','star'].map(profile=>{
+   PNL().supply=profile;syncFases();render();
+   return ['normal','A','B','off','normal'].map(f=>{
+    changeGrid(f);
+    return [v('a'),v('b'),simRes.dev[load.id].act,!!simRes.amps[c.id],diagnose(load).some(x=>x.m.includes('Proveedor'))];
+   });
+  });
+ });
+ for(const list of cases)assert.deepEqual(list,[[120,120,true,true,false],[0,120,false,false,true],[120,0,false,false,true],[0,0,false,false,true],[120,120,true,true,false]]);
+ return p;
+});
+prueba('Acometida: luces, toma, taco y circuito en el plano',async b=>{
+ const p=await abrir(b);
+ await p.click('[data-tab=panel]');await p.click('#openService');
+ const watts=()=>p.evaluate(()=>simRes.W);
+ const before=await watts();
+ await p.locator('#gridPlug [data-key]').first().click();
+ assert.notEqual(await watts(),before);
+ const base=await watts();
+ await p.locator('#gridRows [data-pick]').nth(1).click();
+ await p.selectOption('#gridAppliance','6');
+ assert.equal(await watts(),base+1200);
+ await p.locator('#gridArt [data-pb]').nth(1).click();
+ assert.equal(await watts(),base);
+ await p.click('#gridBreaker');
+ assert.equal(await watts(),base+1200);
+ await p.click('#gridPlan');
+ assert.ok(await p.evaluate(()=>!desk.open&&mode==='sim'&&settings.viewC===state.circuits[1].id));
+ return p;
+});
+prueba('Acometida: tablero DIN bifilar en móvil, zoom y regreso al interior',async b=>{
+ const p=await abrir(b);
+ await p.setViewportSize({width:390,height:844});
+ await p.evaluate(()=>{
+  Object.assign(PNL(),{style:'riel',slots:24,supply:'mono'});
+  state.circuits.forEach(c=>c.slot=null);
+  changed();
+ });
+ await p.keyboard.press('t');
+ assert.equal(await p.locator('#gridFault option').count(),2);
+ assert.equal(await p.locator('#gridArt [data-pmain]').count(),1);
+ assert.ok(await p.evaluate(()=>desk.scrollWidth===desk.clientWidth&&$('#gridSide').scrollWidth===$('#gridSide').clientWidth));
+ await p.click('[data-zoom="1"]');
+ assert.ok(await p.evaluate(()=>$('#gridScroll').scrollWidth>$('#gridScroll').clientWidth));
+ await p.click('#gridInside');
+ assert.ok(await p.evaluate(()=>pv.open&&pv.level==='interior'&&!desk.open));
+ await p.click('#pvFeed');await p.click('#gridEdit');
+ assert.ok(await p.isVisible('#supply'));
+ return p;
+});
+
 prueba('Tablero 2.5: suministro, multímetro, cargas y proyectos anteriores',async b=>{
  const p=await abrir(b);
  const result=await p.evaluate(()=>{

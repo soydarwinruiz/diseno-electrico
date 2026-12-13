@@ -489,6 +489,72 @@ table.t input,table.t select{width:100%;border:1px solid #d3dae3;border-radius:3
  #sideBody .cc2 label{min-width:0;display:grid;gap:3px}
  #sideBody .cc2 .ro{padding:6px}
 }
+/* Banco de trabajo del tablero */
+#service{padding:0;width:100%;height:100dvh;max-width:none;max-height:none;border:none;background:var(--bg);color:var(--tx);font-size:14px;overflow:hidden}
+#service[open]{display:flex;flex-direction:column}
+#service header,#gridTools,#gridZoom,#gridLegend,#gridMain,.gridLine{display:flex;align-items:center;gap:9px}
+#service header{background:#112f4d;color:white;padding:13px 20px}
+#service h2{font-size:19px;margin:0}
+#serviceProfile{margin-right:auto;color:#c7dff4;font-size:13px}
+#service header button{background:#204565;border:1px solid #51728f;padding:8px 14px;color:white;border-radius:7px;cursor:pointer}
+#service header button:hover{background:#37668c}
+#service #gridClose{background:#f1f6fc;color:#173b59;font-weight:600}
+#service :is(button,select){min-height:34px;cursor:pointer}
+#service select{max-width:100%;min-width:0;padding:6px 8px;background:var(--pn);color:var(--tx);border:1px solid var(--ln);border-radius:6px}
+#gridTools{padding:10px 18px;background:var(--pn);border-bottom:1px solid var(--ln);flex-wrap:wrap}
+#gridTools label{font-weight:600}
+#gridStatus{font-size:13px;font-weight:600;color:var(--mu)}
+#gridStatus[data-alert]{color:#a93716;background:#ffeddc;border-radius:6px;padding:5px 9px}
+#gridZoom{margin-left:auto;gap:3px}
+#gridZoom button{padding:4px 10px;min-width:34px}
+#gridBody{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(328px,27vw,410px)}
+#gridDrawing{min-width:0;min-height:0;display:flex;flex-direction:column}
+#gridScroll{flex:1;overflow:auto;overscroll-behavior:contain;background:linear-gradient(105deg,#81502924,transparent 30%,#fff7d122 60%,#87552620),repeating-linear-gradient(0deg,#61311308 0px,transparent 2px,#fff1bb1f 5px,transparent 8px,#673a1909 13px,transparent 16px),repeating-linear-gradient(179deg,#e2b881,#ebc795 42px,#e1b57b 83px,#e7be88 96px)}
+#gridArt svg{display:block;width:100%;user-select:none}
+#gridArt :is([data-pmain],[data-pb]){cursor:pointer!important}
+#gridArt :is([data-pmain],[data-pb]):hover,#gridArt .picked{filter:drop-shadow(0 0 3px #47daff)}
+#gridArt .picked{outline:2px solid #6de4ff;outline-offset:1px}
+@media(prefers-reduced-motion:no-preference){.flowDots{animation:gridFlow 1.4s linear infinite}}
+@keyframes gridFlow{to{stroke-dashoffset:-36}}
+#gridLegend{padding:12px 16px;flex-wrap:wrap;background:var(--pn);border-top:1px solid var(--ln);font-size:12px;gap:8px 16px}
+#gridLegend i{display:inline-block;width:20px;height:6px;border-radius:4px;border:1px solid #0005;vertical-align:middle;margin-right:4px}
+#gridLegend small{margin-left:auto;color:var(--mu);font-size:12px}
+#gridSide{overflow:auto;background:var(--pn);border-left:1px solid var(--ln);padding:14px;font-size:13px;overscroll-behavior:contain}
+#gridSide p{color:var(--mu);line-height:1.5;font-size:12px;margin:8px 0}
+#gridMeter{background:#102d43;color:#d4e5f2;border-radius:10px;padding:14px;font-variant-numeric:tabular-nums}
+#gridMeter strong{color:#79f0cb;font-size:24px;line-height:1.2}
+#gridMeter small{font-size:11px;letter-spacing:1px;text-transform:uppercase}
+#gridMeter button{border:none;background:transparent;color:#d4e5f2;font-size:12px;text-decoration:underline;padding:0}
+#gridMeter .readings{display:grid;grid-template-columns:repeat(3,1fr);margin:10px 0;padding:10px 0;gap:8px;border-block:1px solid #ffffff30;font-size:12px}
+#gridMeter b{display:block;color:#fff;font-size:14px}
+.gridLine{justify-content:space-between;gap:6px}
+#gridMain{justify-content:space-between;margin:12px 0}
+#gridMain small,#gridDetail small,.gridCircuit small{display:block;font-size:12px;color:var(--mu);margin-top:3px}
+#gridDetail{background:var(--soft);padding:12px;border-radius:9px;border:1px solid var(--ln);margin-bottom:14px;overflow-wrap:anywhere}
+#gridDetail select{width:100%;margin:5px 0}
+#gridDetail .gridLine{margin-top:6px}
+#gridDetail .gridLine button{flex:1}
+#gridRows .gridCircuit{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid transparent;border-bottom-color:var(--ln);background:transparent;color:inherit;padding:9px 6px}
+#gridRows .gridCircuit[aria-pressed=true],#gridRows .gridCircuit:hover{background:var(--tint);border-radius:7px;border-color:var(--ac)}
+.gridCircuit span:nth-child(2){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+#gridWarning{position:fixed;bottom:64px;left:50%;transform:translateX(-50%);background:#98360e;color:white;z-index:35;padding:8px 15px;border:1px solid #fff;border-radius:8px;cursor:pointer}
+@media(max-width:950px){
+ #serviceProfile{display:none}#service h2{margin-right:auto;font-size:16px}
+ #gridTools,#service header{padding:8px;gap:6px}
+}
+@media(max-width:760px){
+ #service header{flex-wrap:wrap}#service h2{width:100%;font-size:15px}
+ #service header button{padding:4px 8px;flex:auto;font-size:13px}
+ #gridTools{font-size:12px}#gridStatus{order:4;flex:1}
+ #gridTools label{display:flex;align-items:center;gap:4px}#gridTools .btn{font-size:12px}
+ #gridZoom{order:5}
+ #gridBody{grid-template-columns:100%;grid-template-rows:minmax(0,43%) minmax(0,57%)}
+ #gridLegend{display:none}#gridSide{padding:10px}#gridMeter{padding:10px}
+}
+@media(max-height:540px){
+ #service[open]{overflow:auto}#gridBody{min-height:390px}#gridLegend{display:none}
+}
+@media print{#service[open],#gridWarning{display:none!important}}
 </style>
 </head>
 <body>
@@ -568,7 +634,7 @@ table.t input,table.t select{width:100%;border:1px solid #d3dae3;border-radius:3
    <button class="tb" data-a="dup" title="Duplicar (Ctrl+D)">⧉</button>
    <button class="tb" data-a="del" title="Eliminar (Supr)">🗑</button>
    <button class="tb" data-a="v3d" title="Ver la casa en 3D y recorrerla caminando (tecla 3)" style="font-weight:600">🧊 3D</button>
-   <button class="tb" data-a="pview" title="Ver el tablero real con sus tacos (T)">🗄<span class="lb"> Ver tablero</span></button>
+   <button class="tb" data-a="pview" title="Simular la acometida, el medidor y el tablero (T)">🗄<span class="lb"> Ver tablero</span></button>
    <button class="tb" data-a="auto" title="Cablear automáticamente lo seleccionado (sin selección: todo lo que falta)">⚙<span class="lb"> Auto-conectar</span></button>
   </div>
   <div class="grp"><label title="Atenúa todo lo que no pertenece al circuito elegido">Ver: <select id="viewC"></select></label></div>
@@ -584,7 +650,7 @@ table.t input,table.t select{width:100%;border:1px solid #d3dae3;border-radius:3
    <div id="v3c"></div><div id="v3cross">+</div><div id="v3start"></div></div>
   <div id="retoBar" style="display:none"></div>
   <div id="pview"><div class="pvh" id="pvHead"><b>🗄 Tablero de distribución</b>
-   <button data-pvl="door" title="Tapa cerrada">Tapa</button><button data-pvl="cover" title="Frente con los tacos">Frente</button><button data-pvl="interior" title="Sin cubierta: barras, cables">Interior</button><button id="pvClose" title="Cerrar (T)">✕</button></div>
+   <button id="pvFeed">Acometida</button><button data-pvl="door" title="Tapa cerrada">Tapa</button><button data-pvl="cover" title="Frente con los tacos">Frente</button><button data-pvl="interior" title="Sin cubierta: barras, cables">Interior</button><button id="pvClose" title="Cerrar (T)">✕</button></div>
    <div class="pvbody"><div id="pvSvgWrap"></div><div id="pvInfo"></div></div></div>
  </div>
  <div id="side">
@@ -606,6 +672,31 @@ table.t input,table.t select{width:100%;border:1px solid #d3dae3;border-radius:3
   <span class="zc"><button data-a="zout" title="Alejar">−</button><span id="zoomTxt"></span><button data-a="zin" title="Acercar">+</button><button data-a="fit" title="Ver todo el plano">Ajustar</button>
   <label><input type="checkbox" id="showLabels" checked> etiquetas</label><label><input type="checkbox" id="showGrid" checked> cuadrícula</label><label><input type="checkbox" id="showDims" checked> cotas</label><label title="Muestra la tubería calculada con su diámetro y número de cables"><input type="checkbox" id="showPipe"> tubería</label></span></div>
 </div>
+<dialog id="service" aria-labelledby="serviceTitle">
+ <header><h2 id="serviceTitle">Tablero y acometida</h2><span id="serviceProfile"></span>
+  <button id="gridEdit">Configurar</button><button id="gridInside">Interior</button>
+  <button id="gridClose" autofocus>Volver al plano ✕</button>
+ </header>
+ <div id="gridTools">
+  <label>Proveedor <select id="gridFault"></select></label>
+  <button id="gridCut" class="btn"></button>
+  <span id="gridStatus" role="status"></span>
+  <div id="gridZoom"><button class="btn" data-zoom="-1" aria-label="Reducir">−</button><button class="btn" data-zoom="0" title="Ajustar al ancho">100 %</button><button class="btn" data-zoom="1" aria-label="Ampliar">+</button></div>
+ </div>
+ <div id="gridBody">
+  <div id="gridDrawing"><div id="gridScroll" tabindex="0" aria-label="Esquema de alimentación ampliable"><div id="gridArt"></div></div>
+   <div id="gridLegend"></div>
+  </div>
+  <div id="gridSide">
+   <div id="gridMeter"></div>
+   <div id="gridMain"></div>
+   <div id="gridDetail"></div>
+   <div id="gridRows"></div>
+   <p>Modelo ideal a 60 Hz. Las luces indican tensión y los puntos animados, consumo. El esquema representa funciones y no define el montaje físico.</p>
+  </div>
+ </div>
+</dialog>
+<button id="gridWarning" hidden></button>
 <div id="toast" role="status"></div>
 <div id="updBar" style="display:none"></div>
 <div id="ctx"></div>
@@ -624,7 +715,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 </script>
 <script>
 "use strict";
-const APP_VERSION='2.5.0';
+const APP_VERSION='2.6.0';
 // =====================================================================
 //  Utilidades
 // =====================================================================
@@ -1075,15 +1166,57 @@ function buildNet(withSwitches){
  if(withSwitches) state.devices.forEach(d=>internal(d).forEach(([a,b])=>uf.u(d.id+':'+a,d.id+':'+b)));
  return uf;
 }
-function simulate(){
+// Red ideal del operador. Los cortes y la lectura del medidor pertenecen a la sesión.
+const gridFaults={normal:'Servicio normal',off:'Corte total',A:'Sin fase A',B:'Sin fase B'};
+let gridSession=null;
+function gridCondition(){
+ return gridSession?.project===state && gridSession.profile===PNL().supply ? gridSession.fault : 'normal';
+}
+function gridLines(fault=gridCondition()){
+ return {A:fault!=='off'&&fault!=='A',B:!!supply().ll&&fault!=='off'&&fault!=='B'};
+}
+function hasFeed(c,lines=gridLines()){
+ return c.poles==2 ? lines.A&&lines.B : lines[c.fase];
+}
+function tickGrid(now=performance.now()){
+ const m=gridSession;
+ if(!m)return;
+ m.kWh+=m.watts*Math.max(0,now-m.at)/3600000000;
+ m.at=now;
+}
+function updateGrid(){
+ if(SANDBOX)return;
+ if(!simRes||!getPanel()){gridSession=null;return}
+ const now=performance.now();
+ if(gridSession?.project!==state||gridSession.profile!==PNL().supply){
+  gridSession={project:state,profile:PNL().supply,fault:'normal',kWh:0,watts:0,at:now};
+ }
+ tickGrid(now);
+ gridSession.watts=simRes.W;
+}
+function changeGrid(fault){
+ if(!gridSession||!Object.hasOwn(gridFaults,fault)||(!supply().ll&&['A','B'].includes(fault)))return;
+ gridSession.fault=fault;
+ if(desk.open)$('#gridSide').scrollTop=0;
+ sfx('clack');
+ advanceSimulation();
+ render();
+ renderSide();
+ if(V3.open)v3Sim();
+}
+
+function simulate(lines=gridLines()){
  const msgs=[], trips=new Set(), uf=buildNet(true), panel=getPanel();
  for(let it=0;it<=state.circuits.length;it++){
   const pot=new Map();
   const add=(k,p,src)=>{const r=uf.f(k);if(!pot.has(r))pot.set(r,{p:new Set(),src:new Set()});const o=pot.get(r);o.p.add(p);if(src)o.src.add(src)};
   if(panel){
    if(state.mainOn!==false) state.circuits.forEach(c=>{if(!c.on||trips.has(c.id))return;
-    if(c.poles==2){if(!supply().ll)return;add(panel.id+':C'+c.id+'a','L1',c.id);add(panel.id+':C'+c.id+'b','L2',c.id)}
-    else add(panel.id+':C'+c.id+'a',c.fase==='B'?'L2':'L1',c.id)});
+    if(c.poles==2){
+     if(!supply().ll)return;
+     if(lines.A)add(panel.id+':C'+c.id+'a','L1',c.id);
+     if(lines.B)add(panel.id+':C'+c.id+'b','L2',c.id);
+    }else if(hasFeed(c,lines))add(panel.id+':C'+c.id+'a',c.fase==='B'?'L2':'L1',c.id)});
    add(panel.id+':N','N'); add(panel.id+':T','T');
   }
   let trip=new Set(), kind='';
@@ -1254,6 +1387,8 @@ function render(){
  svg.setAttribute('class','m-'+mode);
  renderOv();
  $('#zoomTxt').textContent=Math.round(v.z*100)+' %';
+ updateGrid();
+ renderService();
  if(pv.open) renderPview();
  if(mode==='meter') renderMeter();
  retoBar();
@@ -1295,6 +1430,7 @@ function diagnose(d){
  if(!isLoad){out.push({ok:null,m:'Seleccione una luz, un tomacorriente o una carga para diagnosticarla.'});return out}
  if(!panel){bad('No hay tablero en el plano.');return out}
  const c=d.c&&circ(d.c); if(!c) bad('El aparato no tiene circuito asignado (Propiedades → Circuito).'); else ok(`Pertenece al circuito ${cName(c.id)} (${c.name}).`);
+ if(gridCondition()!=='normal'&&(!c||!hasFeed(c)))bad('Proveedor · '+gridFaults[gridCondition()]+'. Restablezca la red simulada en Tablero.');
  if(state.mainOn===false) bad(state.mainTrip?'El TOTALIZADOR está disparado: rearme (OFF → ON) en la vista del tablero.':'El TOTALIZADOR está apagado: toda la casa sin energía.');
  if(c){if(c.tripped)bad(`El taco ${cName(c.id)} está disparado (TRIP). Corrija la causa y rearme: OFF → ON.`);else if(!c.on)bad(`El taco ${cName(c.id)} está apagado (OFF). Súbalo en el tablero.`);else ok(`El taco ${cName(c.id)} está encendido.`)}
  if(d.gt) bad('El GFCI de este tomacorriente está disparado (luz roja): pulse RESET (botón rojo) o el botón RESET en el panel lateral.');
@@ -1495,12 +1631,13 @@ function tripProtection(c){
  }
 }
 function endSimulation(){
+ gridSession=null;
  const protect=simulationProtection.get(state);
+ ovAcc={};
  if(!protect)return;
  Object.assign(state,protect.main);
  protect.circuits.forEach((before,c)=>Object.assign(c,before));
  simulationProtection.delete(state);
- ovAcc={};
 }
 function advanceSimulation(){
  if(mode!=='sim'&&mode!=='meter')return;
@@ -1514,7 +1651,7 @@ function setMode(m){
  $('#mobileSim').classList.toggle('on',m==='sim');
  $('#mobileSim').setAttribute('aria-pressed',m==='sim');
  mode=m; wireDraft=null; wallDraft=null; if(m!=='measure') measure=null; if(m!=='calib') calib=null; if(m!=='meter'){meterP={r:null,b:null};const mm=document.getElementById('meterBox');if(mm)mm.style.display='none'} if(m!=='sim'&&m!=='meter') diagTarget=null;
- if(m==='sim'&&getPanel()&&!pv.autoOpened&&!pv.open){pv.autoOpened=true;setTimeout(()=>toast('Consejo: pulse 🗄 Tablero (tecla T) para ver los tacos, el medidor y las corrientes mientras simula.'),50)}
+ if(m==='sim'&&getPanel()&&!pv.autoOpened&&!pv.open&&!desk.open){pv.autoOpened=true;setTimeout(()=>!desk.open&&toast('Consejo: pulse 🗄 Tablero (tecla T) para ver los tacos, el medidor y las corrientes mientras simula.'),50)}
  if(m!=='place') placeType=null;
  if(m==='room'&&!settings.roomType) settings.roomType='alcoba';
  document.querySelectorAll('#palette [data-room]').forEach(b=>b.classList.toggle('on',m==='room'&&settings.roomType===b.dataset.room));
@@ -1769,7 +1906,7 @@ function simClick(H,p){
  if(H.hit==='brk'){toggleBreaker(H.c);return}
  if(H.hit==='dev'||H.hit==='term'){
   const d=dev(H.id), c=CAT[d.type];
-  if(d.type==='tablero'){openPview();return}
+  if(d.type==='tablero'){openService();return}
   if(d.type==='pulsador'){d.st[0]=true;sfx('click');drag={t:'mom',id:d.id};changed();return}
   if(d.type==='int_toma'&&w2local(d,p).y>0){cyclePlug(d);return}
   if(d.type==='dimmer'){const L=[0,30,60,100];d.lvl=L[(L.indexOf(d.lvl||0)+1)%L.length];d.st[0]=d.lvl>0;sfx('click');changed();toast(d.lvl?`Dimmer al ${d.lvl} %`:'Dimmer apagado');return}
@@ -1909,6 +2046,10 @@ function onDbl(e){
 //  Teclado
 // =====================================================================
 window.addEventListener('keydown',e=>{
+ if(desk.open){
+  if(e.key.toLowerCase()==='t'&&!e.ctrlKey&&!e.metaKey&&e.target.tagName!=='SELECT')closeService();
+  return;
+ }
  const dialog=$('#modal');
  if(dialog.classList.contains('show')){
   if(e.key==='Escape'){e.preventDefault();closeModal()}
@@ -1944,7 +2085,7 @@ window.addEventListener('keydown',e=>{
  if(e.key==='Backspace'){if(mode==='wire'&&wireDraft){wireDraft.pts.pop();renderOv()}else delSel();e.preventDefault();return}
  const k=e.key.toLowerCase();
  if(k==='r'){if(mode==='place'){placeRot=(placeRot+90)%360;renderOv()}else rotSel();return}
- if(k==='t'){pv.open?closePview():openPview();return}
+ if(k==='t'){pv.open?closePview():openService();return}
  if(e.key==='3'){V3.open?v3Close():v3Open();return}
  if(k==='d'){setMode(mode==='measure'?'select':'measure');return}
  if(k==='u'){setMode(mode==='meter'?'select':'meter');return}
@@ -2586,7 +2727,7 @@ function sideProp(B,nE){
   $('#bReset').onclick=()=>{state.circuits.forEach(c=>{c.on=true;c.tripped=false});state.devices.forEach(d=>{if(d.gt)d.gt=false});state.mainOn=true;state.mainTrip=false;ovAcc={};sfx('clack');changed()};
   $('#bOff').onclick=()=>{state.devices.forEach(d=>{if(d.st)d.st=d.st.map(()=>false)});changed()};
   $('#bUnplug').onclick=()=>{state.devices.forEach(d=>{d.plug=0;d.use=false});changed()};
-  $('#bPv').onclick=openPview;
+  $('#bPv').onclick=openService;
   return;
  }
  if(items.length===1){
@@ -2774,7 +2915,7 @@ function circuitSettings(c,pos){
 }
 function sidePanel(B){
  const expanded=[...B.querySelectorAll('details[open]')].map(el=>el.id||el.dataset.details);
- const LT=loadTable(), LY=panelLayout(); let h=`<h3>Tablero y circuitos</h3>`+panelSettings()+modelSelects('tbm')+`<div class="btnrow"><button class="btn pri" id="openPv">Ver tablero interactivo</button></div>`;
+ const LT=loadTable(), LY=panelLayout(); let h=`<h3>Tablero y circuitos</h3><button class="btn pri" id="openService" style="width:100%;padding:10px">Simular acometida y tablero</button>`+panelSettings()+modelSelects('tbm')+`<div class="btnrow"><button class="btn pri" id="openPv">Ver tablero interactivo</button></div>`;
  if(!getPanel()) h+=`<div class="note warnbox">Aún no ha colocado el tablero en el plano (paleta izquierda → Tablero y especiales).</div>`;
  h+='<div class="note">'+(LY.style==='din'?'Seleccione la fase de cada circuito según el conexionado. Mover un taco conserva su fase.':'El modelo enchufable usa '+(supply().ll?'filas alternas A y B.':'una sola fase.'))+' Confirme la compatibilidad con el fabricante.</div>';
  h+='<h4>Protecciones · '+state.circuits.length+' circuitos</h4>';
@@ -2824,7 +2965,7 @@ function sidePanel(B){
  B.querySelectorAll('[data-cdel]').forEach(el=>el.onclick=()=>{const c=circ(el.dataset.cdel);if(!confirm(`¿Eliminar el circuito ${cName(c.id)} «${c.name}»? Sus cables del tablero se borrarán.`))return;
   upd(()=>{state.circuits=state.circuits.filter(x=>x!==c);state.devices.forEach(d=>{if(d.c===c.id)d.c=null});cleanWires()})});
  $('#addC').onclick=()=>upd(()=>addCircuit($('#newK').value));
- $('#openPv').onclick=openPview; $('#openUni').onclick=openUnifilar; bindModel('tbm');
+ $('#openService').onclick=openService; $('#openPv').onclick=openPview; $('#openUni').onclick=openUnifilar; bindModel('tbm');
  B.querySelectorAll('[data-vc]').forEach(el=>el.onclick=()=>setViewC(settings.viewC===el.dataset.vc?'':el.dataset.vc));
 }
 let reviewFocus=null,reviewFilter='all';
@@ -3143,7 +3284,7 @@ function printDoc(){
  <p class="reportFoot">Documento de apoyo generado con Diseño Eléctrico Residencial v${APP_VERSION}. El diseño definitivo debe ser revisado y firmado por un profesional competente con matrícula, conforme al RETIE vigente y la NTC 2050.</p></section>`;
  setTimeout(()=>window.print(),80);
 }
-function resetSession(){clearReview();reviewFilter='all';simulationProtection.clear();undoS=[];redoS=[];sel=new Set();fileHandle=null;wireDraft=null;wallDraft=null;ovAcc={};settings.viewC='';pv.hoverC=''}
+function resetSession(){gridSession=null;clearReview();reviewFilter='all';simulationProtection.clear();undoS=[];redoS=[];sel=new Set();fileHandle=null;wireDraft=null;wallDraft=null;ovAcc={};settings.viewC='';pv.hoverC=''}
 function newProject(name){saveLocal();state=newState();state.pid=uid();if(name)state.name=name;resetSession();settings.ptab='plano';buildPalette();setMode('select');changed();fitView()}
 function openProject(id,{saveCurrent=true}={}){const raw=localStorage.getItem(PKEY(id));if(!raw)return toast('No se encontró el proyecto.',true);if(saveCurrent)saveLocal();try{adoptState(JSON.parse(raw))}catch(e){return toast('Ese proyecto está dañado y no se pudo abrir: '+e.message,true)}resetSession();settings.ptab=undefined;buildPalette();setMode('select');changed();fitView();toast('Proyecto abierto: '+state.name)}
 const ago=t=>{const m=Math.round((Date.now()-t)/60000);return m<1?'hace un momento':m<60?`hace ${m} min`:m<1440?`hace ${Math.round(m/60)} h`:new Date(t).toLocaleDateString('es-CO')};
@@ -3716,7 +3857,7 @@ function checkReto(){
  const out=[], ok=m=>out.push({ok:true,m}), bad=m=>out.push({ok:false,m});
  const sws=state.devices.filter(d=>CAT[d.type].sw), lights=state.devices.filter(d=>isLight(d)), saveSt=sws.map(d=>[...d.st]), saveC=state.circuits.map(c=>[c.on,c.tripped]), saveM=[state.mainOn,state.mainTrip];
  state.circuits.forEach(c=>{c.on=true;c.tripped=false}); state.mainOn=true; state.mainTrip=false;
- const run=()=>simulate(), restore=()=>{sws.forEach((d,i)=>d.st=saveSt[i]);state.circuits.forEach((c,i)=>{c.on=saveC[i][0];c.tripped=saveC[i][1]});state.mainOn=saveM[0];state.mainTrip=saveM[1]};
+ const run=()=>simulate(gridLines('normal')), restore=()=>{sws.forEach((d,i)=>d.st=saveSt[i]);state.circuits.forEach((c,i)=>{c.on=saveC[i][0];c.tripped=saveC[i][1]});state.mainOn=saveM[0];state.mainTrip=saveM[1]};
  const combos=[]; const n=sws.length; for(let m=0;m<(1<<n);m++)combos.push(sws.map((_,i)=>!!(m>>i&1)));
  const at=cmb=>{sws.forEach((d,i)=>d.st[0]=cmb[i]);const r=run();return r};
  let shorted=false; combos.forEach(cmb=>{const r=at(cmb);if(r.msgs.length)shorted=true;state.circuits.forEach(c=>{c.on=true;c.tripped=false})});
@@ -4079,6 +4220,251 @@ function buildSample(){
 //  Tablero realista interactivo, sonidos y sobrecarga
 // =====================================================================
 const APPL=[null,{n:'Cargador de celular',w:10,i:'📱'},{n:'Televisor',w:120,i:'📺'},{n:'Computador portátil',w:65,i:'💻'},{n:'Nevera',w:250,i:'🧊'},{n:'Licuadora',w:600,i:'🥤'},{n:'Horno microondas',w:1200,i:'🍲'},{n:'Plancha de ropa',w:1200,i:'👕'},{n:'Secador de pelo',w:1600,i:'💨'},{n:'Calentador eléctrico',w:2000,i:'♨️'}];
+// Vista de acometida. Los dos gabinetes reutilizan la distribución del proyecto.
+function serviceWire(d,key,on,amps){
+ const color=COLORS[key];
+ const pulse=on&&amps>.001?'<path class="flowDots" stroke="#fff" stroke-width="2" stroke-dasharray="3 15" d="'+d+'"/>':'';
+ return `<g fill="none" stroke-linejoin="round" stroke-linecap="round">
+ <path stroke="#321d13" opacity=".25" stroke-width="11" transform="translate(1 2)" d="${d}"/>
+ <path stroke="${color.o}" stroke-width="9" d="${d}"/><path stroke="${color.c}" stroke-width="6.8" d="${d}"/>
+ <path stroke="white" opacity=".24" stroke-width="1.6" transform="translate(-1 -1)" d="${d}"/>${pulse}</g>`;
+}
+function serviceLug(x,y){
+ return `<g transform="translate(${x} ${y})"><rect x="-10" y="-13" width="20" height="26" fill="url(#pvSn)" stroke="#505861" rx="3"/>
+ <circle r="7" fill="url(#pvBox)" stroke="#494f53" stroke-width="1.5"/><path d="M-4 -3L4 3M-3 4L3 -4" stroke="#31363d" stroke-width="2"/></g>`;
+}
+function serviceLamp(x,y,lit){
+ return `<circle cx="${x}" cy="${y}" r="5" stroke="#202d33" stroke-width="2" fill="${lit?'#64ffb4':'#626871'}"/>`;
+}
+function serviceHead(g){
+ const lines=gridLines(),closed=state.mainOn!==false;
+ const neutralY=g.din?g.H-41:g.top+g.rows*g.RH+39;
+ const neutralX=g.din?32:45;
+ let s=serviceWire('M62 -20V10Q62 20 '+neutralX+' 32V'+neutralY+'H48','blanco',closed,neutralCurrent(simRes));
+ for(const [phase,x,dx] of [['A',180,-1],['B',260,1]]){
+  if(phase==='B'&&!supply().ll)continue;
+  const lit=lines[phase]&&closed;
+  s+=serviceWire('M'+x+' -20V62',state.colors['fase'+phase],lit,simRes[phase]);
+  if(g.din)s+=`<path d="M${x} 75V105H${x+85*dx}V133" stroke="url(#pvCuH)" stroke-width="10" fill="none"/>`;
+  else s+=`<rect x="${x-5}" y="62" width="10" height="45" fill="url(#pvCu)"/>`;
+  s+=serviceLug(x,62)+serviceLamp(x+dx*22,61,lit)+T8(x+dx*40,65,phase,13,g.din?'#374151':'#fff');
+ }
+ return s+T8(61,52,'N',11,g.din?'#374151':'#fff');
+}
+function serviceDiagram(){
+ const g=pvGeom(),H=Math.max(590,g.H+174),lines=gridLines(),closed=state.mainOn!==false;
+ const live=lines.A||lines.B, main=state.mainTrip?'TRIP':closed?'ON':'OFF';
+ const caption=(x,y,text,w)=>`<rect x="${x-w/2}" y="${y-21}" width="${w}" height="32" rx="5" fill="#202d39"/>`+T8(x,y,text,14,'#fff');
+ let s=`<svg viewBox="0 0 1020 ${H}" role="img" aria-label="Red del proveedor, medidor, totalizador y distribución por circuito">
+ <defs>
+  <radialGradient id="glassFace" cx=".34" cy=".24"><stop stop-color="#fff"/><stop offset=".8" stop-color="#e8eaeb"/><stop offset="1" stop-color="#b3bac0"/></radialGradient>
+  <linearGradient id="steelRing" x2=".8" y2="1"><stop stop-color="#eceff1"/><stop offset=".27" stop-color="#79818a"/><stop offset=".52" stop-color="#e6edf4"/><stop offset="1" stop-color="#465361"/></linearGradient>
+ </defs>
+ <rect x="96" y="-5" width="60" height="82" fill="url(#pvDoor)" stroke="#6a737d"/>
+ <rect x="91" y="56" width="70" height="19" rx="4" fill="url(#steelRing)"/>
+ <rect x="308" y="158" width="187" height="223" rx="6" opacity=".3"/>
+ <rect x="303" y="152" width="187" height="223" rx="4" fill="url(#pvBox)" stroke="#747f89" stroke-width="2"/>
+ <rect x="312" y="161" width="169" height="205" rx="3" fill="#606971" stroke="#48535c" stroke-width="3"/>
+ <rect x="343" y="139" width="128" height="19" rx="3" fill="url(#pvDoor)"/>
+ <rect x="343" y="367" width="128" height="19" rx="3" fill="url(#pvDoor)"/>
+ <g transform="translate(550 132)">${g.din?pvSVGdin(true):pvSVGplug(true)}</g>`;
+ // El neutro pasa por el gabinete sin atravesar el interruptor.
+ for(const [i,key,x,exit,phase] of [[0,state.colors.faseA,359,730,'A'],[1,state.colors.faseB,408,810,'B'],[2,'blanco',459,612,'N']]){
+  if(phase==='B'&&!supply().ll)continue;
+  const a=104+i*22,b=412-i*14,c=266+i*14,d=98+i*14,e=500-i*14,f=535-i*14,h=84-i*14;
+  const N=phase==='N',on=N?live:lines[phase],amps=N?neutralCurrent(simRes):simRes[phase];
+  s+=serviceWire(`M${a} 72V150`,key,on,amps);
+  s+=serviceWire(`M${a} 304V${b-24}Q${a} ${b} ${a+24} ${b}H${c-24}Q${c} ${b} ${c} ${b-24}V${d+18}Q${c} ${d} ${c+18} ${d}H${x-18}Q${x} ${d} ${x} ${d+18}V${N?312:232}`,key,on,amps);
+  s+=serviceWire(`M${x} ${N?310:295}V${e-16}Q${x} ${e} ${x+16} ${e}H${f-16}Q${f} ${e} ${f} ${e-16}V${h+14}Q${f} ${h} ${f+14} ${h}H${exit-14}Q${exit} ${h} ${exit} ${h+14}V112`,key,on&&closed,amps);
+  if(!N)s+=serviceLug(x,211)+serviceLug(x,316)+serviceLamp(x-18,210,on)+serviceLamp(x-18,317,on&&closed);
+ }
+ s+='<g transform="translate(78 210) scale(.8)">'+mainSVG({cx:381})+'</g>';
+ s+=caption(384,186,'Entrada',84)+caption(384,353,'Salida',84);
+ s+=`<circle cx="130" cy="232" r="109" fill="#422916" opacity=".35"/>
+ <circle cx="126" cy="226" r="109" fill="url(#steelRing)" stroke="#5d656f" stroke-width="2"/>
+ <circle cx="126" cy="226" r="96" fill="url(#glassFace)" stroke="#525d67" stroke-width="4"/>
+ <rect x="49" y="186" width="154" height="72" rx="6" fill="${live?'#c6d5af':'#9da398'}" stroke="#4b5451" stroke-width="4"/>
+ <text id="gridDial" x="126" y="221" text-anchor="middle" font-size="24" font-weight="700" font-family="monospace" fill="#1e3025"></text>
+ <path d="M52 154 Q126 104 200 154 L176 168 Q126 145 76 168Z" fill="white" opacity=".32"/>`;
+ s+=T8(126,172,'MEDIDOR',14,'#354451')+T8(126,244,live?'kWh · SESIÓN':'SIN RED',12,'#253730');
+ s+=serviceLamp(81,277,lines.A)+T8(97,281,'A',12,'#283746');
+ if(supply().ll)s+=serviceLamp(145,277,lines.B)+T8(161,281,'B',12,'#283746');
+ s+=T8(126,307,supply().label+' · 60 Hz',11,'#374151');
+ s+=caption(126,37,'01   Red del proveedor',194)+caption(397,37,'02   Totalizador · '+main,193)+caption(768,37,'03   Tablero de distribución',248);
+ s+=caption(126,469,f0(simRes.W)+' W',132);
+ const board=getPanel(),net=buildNet(false);
+ const grounded=state.devices.some(d=>d.type==='varilla'&&net.f(d.id+':T')===net.f(board.id+':T'));
+ s+=caption(768,132+g.H+23,grounded?'SPT · Varilla conectada en el plano':'SPT · Verificar conexión en el plano',315);
+ return s+'</svg>';
+}
+const desk=$('#service');
+let gridPick='',gridScale=1;
+function openService(){
+ showCompactPanel('');
+ if(!getPanel()){
+  placeType='tablero';setMode('place');
+  toast('Coloque el tablero en el plano y pulse T para simular la acometida.');
+  return;
+ }
+ if(pv.open)closePview();
+ gridPick=settings.viewC||'';
+ pv.autoOpened=true;
+ gridScale=1;
+ desk.showModal();
+ desk.append($('#toast'));
+ setMode('sim');
+ $('#gridSide').scrollTop=0;
+ $('#gridScroll').scrollTo(0,0);
+}
+function closeService(){
+ desk.close();
+ $('#gridWarning').hidden=gridCondition()==='normal';
+ document.body.append($('#toast'));
+ $('#gridArt').replaceChildren();
+ pv.anim=null;
+}
+desk.oncancel=e=>{e.preventDefault();closeService()};
+$('#gridClose').onclick=closeService;
+$('#gridEdit').onclick=()=>{
+ closeService();sideTab='panel';renderSide();showCompactPanel('side');$('#sideBody').scrollTop=0;
+};
+$('#gridInside').onclick=()=>{closeService();pv.level='interior';openPview()};
+$('#gridWarning').onclick=openService;
+$('#gridFault').onchange=e=>changeGrid(e.target.value);
+$('#gridCut').onclick=()=>changeGrid(gridCondition()==='normal'?'off':'normal');
+$('#gridZoom').onclick=e=>{
+ const dir=e.target.dataset.zoom;
+ if(dir===undefined)return;
+ const area=$('#gridScroll'),old=gridScale;
+ gridScale=dir==='0'?1:clamp(old+Number(dir)*.5,1,4);
+ zoomService();
+ const shift=(v,w)=>gridScale===1?0:(v+w/2)*gridScale/old-w/2;
+ area.scrollTo(shift(area.scrollLeft,area.clientWidth),shift(area.scrollTop,area.clientHeight));
+};
+function zoomService(){
+ $('#gridArt').style.width=gridScale*100+'%';
+ $('#gridZoom [data-zoom="0"]').textContent=gridScale*100+' %';
+}
+function gridCount(){
+ if(!desk.open||!gridSession)return;
+ tickGrid();
+ const v=gridSession.kWh.toFixed(5).replace('.',',');
+ $('#gridDial').textContent=gridCondition()==='off'?'—':v;
+ $('#gridEnergy').textContent=v+' kWh';
+}
+setInterval(gridCount,1000);
+function gridMeterHTML(lines){
+ const r=simRes,reading=(name,value)=>'<span>'+name+'<b>'+value+'</b></span>';
+ const volts=on=>on?'120 V':'0 V';
+ return `<div class="gridLine"><small>Entrada del proveedor</small><small>60 Hz</small></div>
+ <div class="readings">${reading('A – N',volts(lines.A))}
+ ${supply().ll?reading('B – N',volts(lines.B))+reading('A – B',lines.A&&lines.B?supply().ll+' V':lines.A||lines.B?'—':'0 V'):''}
+ ${reading('Fase A',f1(r.A)+' A')}${supply().ll?reading('Fase B',f1(r.B)+' A'):''}${reading('Neutro',f1(neutralCurrent(r))+' A')}</div>
+ <div class="gridLine"><strong>${f0(r.W)} W</strong><span>$ ${f0(r.W/1000*state.tarifa)} COP/h</span></div>
+ <div class="gridLine"><span id="gridEnergy"></span><button id="gridZero">Poner a cero</button></div>`;
+}
+function gridBranch(c,lines){
+ if(c.tripped)return 'Disparado';
+ if(!c.on)return 'OFF';
+ if(!branchVoltage(c))return 'Incompatible';
+ if(state.mainOn===false)return 'Sin entrada';
+ if(!hasFeed(c,lines))return c.poles==2&&(lines.A||lines.B)?'Parcial':'Sin red';
+ return branchVoltage(c)+' V';
+}
+function gridDetailHTML(c,lines,g){
+ if(!c)return '<b>Sin circuitos</b><p>Use Configurar para añadir circuitos al tablero.</p>';
+ const devices=state.devices.filter(d=>d.c===c.id);
+ const loads=devices.filter(d=>isOutlet(d)||CAT[d.type].kind==='t220'||['int_sencillo','int_doble','int_triple','int_conmutable','int_cruce'].includes(d.type));
+ const I=simRes.amps[c.id]||0, pos=g.L.pos[c.id];
+ const label=c.tripped?'Rearmar a OFF':c.on?'Abrir taco':'Cerrar taco';
+ const status=gridBranch(c,lines);
+ const note=status==='Parcial'?'Falta una fase. Un polo sigue energizado.':status==='Incompatible'?'El suministro carece de segunda línea.':g.L.overflow.has(c.id)?'El taco queda fuera de la capacidad del gabinete.':'';
+ const wires=['a',...(c.poles==2?['b']:[])].every(pole=>wiresAt(getPanel().id,'C'+c.id+pole).length);
+ return `<b>${cName(c.id)} · ${esc(c.name)}</b>
+ <small>Pos. ${pos.slot+1} · ${BKT[bkOf(c)].s} · ${c.breaker} A · ${c.gauge} AWG</small>
+ ${ratingInfo(c)?'<small>'+esc(ratingInfo(c))+'</small>':''}
+ <div class="gridLine"><b>${phaseLabel(c)} · ${status}</b><b>${f1(I)} A</b><b>${f1(I/c.breaker*100)} %</b></div>
+ <div class="bar"><i style="width:${Math.min(100,I/c.breaker*100)}%;background:${I>c.breaker?'#f65':'#0b9f86'}"></i></div>
+ ${note?'<p>'+note+'</p>':''}${!wires?'<p>Falta cable en una salida del taco.</p>':''}
+ <div class="gridLine"><button class="btn pri" id="gridBreaker">${label}</button><button class="btn" id="gridPlan">Ver en plano</button></div>
+ ${loads.length?'<small>Probar el circuito</small><select id="gridLoad" aria-label="Punto de consumo">'+loads.map((d,i)=>'<option value="'+d.id+'">'+(i+1)+' · '+esc(d.label||CAT[d.type].n)+' · '+esc(roomOf(d)?.name||'Sin espacio')+'</option>').join('')+'</select><div id="gridPlug"></div>':'<p>'+devices.length+' elementos asignados. Use el plano para accionar los interruptores.</p>'}`;
+}
+let gridDevice='';
+function loadControl(){
+ const select=$('#gridLoad');
+ if(!select)return;
+ if([...select.options].some(o=>o.value===gridDevice))select.value=gridDevice;
+ const d=dev(select.value),reading=simRes.dev[d.id];
+ select.onchange=()=>{gridDevice=select.value;loadControl()};
+ if(CAT[d.type].sw&&!isOutlet(d)){
+  $('#gridPlug').innerHTML='<div class="gridLine">'+d.st.map((v,i)=>'<button class="btn" data-key="'+i+'">Tecla '+(i+1)+' · '+(v?'I':'O')+'</button>').join('')+'</div>';
+  $('#gridPlug').querySelectorAll('button').forEach(b=>b.onclick=()=>{const i=b.dataset.key;d.st[i]=!d.st[i];sfx('click');changed()});
+  return;
+ }
+ $('#gridPlug').innerHTML=(isOutlet(d)?
+ '<select id="gridAppliance" aria-label="Aparato conectado">'+APPL.map((a,i)=>'<option value="'+i+'" '+(i===(d.plug|0)?'selected':'')+'>'+(a?esc(a.n)+' · '+a.w+' W':'Desconectado')+'</option>').join('')+'</select>':
+ '<button class="btn" id="gridUse">'+(d.use?'Apagar':'Encender')+' · '+f0(d.va)+' W</button>')+
+ '<small>'+(reading?.on?'Consumo actual · '+f0(reading.w||0)+' W':'Sin alimentación útil')+'</small>';
+ if(isOutlet(d))$('#gridAppliance').onchange=e=>{d.plug=Number(e.target.value);sfx('plug');changed()};
+ else $('#gridUse').onclick=()=>{d.use=!d.use;sfx('click');changed()};
+}
+function renderService(){
+ const fault=gridCondition(),warning=$('#gridWarning');
+ warning.hidden=!gridSession||fault==='normal'||desk.open;
+ warning.textContent='Red simulada · '+gridFaults[fault]+' · Abrir tablero';
+ if(!desk.open)return;
+ if(!gridSession){closeService();return}
+ const selected=document.activeElement.id,scroll=$('#gridSide').scrollTop;
+ const lines=gridLines(),g=pvGeom(),closed=state.mainOn!==false;
+ const c=circ(gridPick)||state.circuits[0];
+ gridPick=c?.id||'';
+ $('#serviceProfile').textContent=supply().label+' · '+PSTYLES[PNL().style].n;
+ $('#gridFault').innerHTML=Object.entries(gridFaults).filter(([k])=>supply().ll||!['A','B'].includes(k)).map(([k,name])=>'<option value="'+k+'" '+(k===fault?'selected':'')+'>'+name+'</option>').join('');
+ $('#gridCut').textContent=fault==='normal'?'Cortar servicio':'Restablecer red';
+ $('#gridStatus').textContent=!closed?(state.mainTrip?'Totalizador disparado':'Totalizador abierto')+(fault!=='off'?' · Entrada con tensión':' · Sin red'):
+ fault==='off'?'Sin tensión en el tablero':fault==='normal'?'Tablero energizado':'Solo fase '+(lines.A?'A':'B')+' disponible';
+ $('#gridStatus').toggleAttribute('data-alert',!closed||fault!=='normal');
+ $('#gridArt').innerHTML=serviceDiagram();
+ $('#gridArt').querySelectorAll('[data-pb]').forEach(el=>{
+  el.classList.toggle('picked',el.dataset.pb===gridPick);
+  const title=el.querySelector('title');title.textContent=title.textContent.split('Arrastrar')[0];
+ });
+ pv.anim=null;
+ zoomService();
+ const legend=(key,label)=>'<span><i style="background:'+COLORS[key].c+'"></i>'+label+'</span>';
+ $('#gridLegend').innerHTML=legend(state.colors.faseA,'Fase A')+(supply().ll?legend(state.colors.faseB,'Fase B'):'')+legend('blanco','Neutro')+legend('verde','Tierra')+'<small>Pulse un taco para accionarlo · Puntos en movimiento = consumo</small>';
+ $('#gridMeter').innerHTML=gridMeterHTML(lines);
+ gridCount();
+ $('#gridZero').onclick=()=>{tickGrid();gridSession.kWh=0;gridCount()};
+ $('#gridMain').innerHTML=`<div><b>Totalizador · ${mainPoles()} · ${state.mainA} A</b><small>Salida a barras · ${closed&&lines.A?'A 120 V':'A 0 V'}${supply().ll?(closed&&lines.B?' / B 120 V':' / B 0 V'):''}</small></div>
+ <button id="gridSwitch" class="btn">${state.mainTrip?'Rearmar a OFF':closed?'Abrir':'Cerrar'}</button>`;
+ $('#gridSwitch').onclick=toggleMain;
+ $('#gridDetail').innerHTML=gridDetailHTML(c,lines,g);
+ if(c){
+  $('#gridBreaker').onclick=()=>toggleBreaker(c.id);
+  $('#gridPlan').onclick=()=>{closeService();setViewC(c.id);sideTab='prop';renderSide()};
+  loadControl();
+ }
+ $('#gridRows').innerHTML='<b>Circuitos · '+state.circuits.length+'</b>'+state.circuits.map((b,i)=>{
+  const label=gridBranch(b,lines);
+  return `<button class="gridCircuit" data-pick="${b.id}" aria-pressed="${b===c}"><span class="chip" style="background:${CCOL[i%CCOL.length]}">C${i+1}</span><span>${esc(b.name)}<small>${phaseLabel(b)} · ${b.breaker} A · ${f1(simRes.amps[b.id]||0)} A</small></span><span class="pvs ${b.tripped?'trip':label.endsWith(' V')?'on':'off'}">${label}</span></button>`;
+ }).join('');
+ if(selected)document.getElementById(selected)?.focus({preventScroll:true});
+ $('#gridSide').scrollTop=scroll;
+}
+function pickBranch(id,toggle){
+ gridPick=id;
+ if(toggle)toggleBreaker(id);else renderService();
+ const pane=$('#gridSide'),detail=$('#gridDetail');
+ const y=detail.offsetTop-pane.offsetTop;
+ if(y<pane.scrollTop||y+detail.offsetHeight>pane.scrollTop+pane.clientHeight)pane.scrollTop=y-8;
+ $('#gridBreaker')?.focus({preventScroll:true});
+}
+$('#gridRows').onclick=e=>{const row=e.target.closest('[data-pick]');if(row)pickBranch(row.dataset.pick,false)};
+$('#gridArt').onclick=e=>{
+ if(e.target.closest('[data-pmain]'))toggleMain();
+ const b=e.target.closest('[data-pb]');if(b)pickBranch(b.dataset.pb,true);
+};
 let pv={open:false,level:'door',hoverC:'',drag:null,anim:null,autoOpened:false,doorAnim:null};
 let ovAcc={}, prevOn={}, freshOn=new Set();
 let muted=false; try{muted=localStorage.getItem('disenoElectrico.mute')==='1'}catch(e){}
@@ -4132,6 +4518,7 @@ function syncFases(){
   if(c.fase!==f){c.fase=f; if(c.poles!=2) state.wires.forEach(w=>{if(!w.fixedColor&&w.c===c.id&&w.role==='fase')w.color=colorFor('fase',c,'a')})}});
 }
 function openPview(){
+ showCompactPanel('');
  if(!getPanel()) return toast('Primero coloque el tablero en el plano (paleta → Tablero y especiales).',true);
  pv.open=true; $('#pview').classList.add('show'); renderPview();
 }
@@ -4184,7 +4571,7 @@ function breakerSVG(c,g,i){
  const tx=p.col===0?b.x+4:wx+hw+6, tw=b.w/2-hw/2-10, th=half?b.h-4:15, ty=b.y+(half?2:5);
  s+=`<g transform="rotate(${p.col===0?-1.5:1.2} ${tx+tw/2} ${ty+th/2})"><rect x="${tx}" y="${ty}" width="${tw}" height="${th}" rx="1" fill="#f1e7c9" stroke="#d6c79c" stroke-width=".5"/>`+
   T8(tx+tw/2,ty+th/2+(half?2.6:3),`C${i+1} ${esc(c.name.slice(0,half?5:7))}`,half?7:8,'#2b2b2b','middle','700','Segoe Print,Comic Sans MS,cursive')+`</g>`;
- const led=st==='on'?(hot?'#ff3d00':I>0.05?(r>.8?'#ffb300':'#4caf50'):'#2e5d2f'):st==='trip'?'#ff6d00':'#333';
+ const led=st==='on'&&(!sim||state.mainOn!==false&&hasFeed(c))?(hot?'#ff3d00':r>.8?'#ffb300':sim?'#64ffb4':'#2e5d2f'):st==='trip'?'#ff6d00':'#333';
  const lx=p.col===0?wx+hw+10:wx-10;
  if(st!=='trip') s+=`<circle cx="${lx}" cy="${b.y+(half?b.h/2:11)}" r="${half?2.6:3.2}" fill="${led}" ${hot?'class="blink"':''} stroke="#000" stroke-width=".5"/>`;
  if(sim&&st==='on'&&!half) s+=T8(p.col===0?wx+hw+16:wx-16,b.y+b.h-6,f1(I)+'A',8,hot?'#ff8a65':r>.8?'#ffcc80':'#9eff9e',p.col===0?'start':'end','700','Consolas,monospace');
@@ -4193,20 +4580,22 @@ function breakerSVG(c,g,i){
  if(over) s+=T8(b.x+b.w/2,b.y-2,'SIN ESPACIO',7,'#e53935','middle','800');
  return s+'</g>';
 }
-function interiorSVG(g){
+function interiorSVG(g,service=false){
  const {W,H,top,RH,rows,cx,BW,gap}=g, yb=top+rows*RH, nb=yb+34; let s='';
  // gabinete interno
  s+=`<rect x="10" y="10" width="${W-20}" height="${H-20}" rx="6" fill="#59616a"/>`;
  // acometida
+ if(service)s+=serviceHead(g);else{
  s+=pline([[110,-14],[110,10],[cx-40,10],[cx-40,24]],state.colors.faseA,7)+(supply().ll?pline([[W-110,-14],[W-110,10],[cx+40,10],[cx+40,24]],state.colors.faseB,7):'');
  s+=pline([[62,-14],[30,24],[30,nb+5],[44,nb+5]],'blanco',6)+pline([[W-62,-14],[W-30,24],[W-30,nb+5],[W-44,nb+5]],'desnudo',5);
  s+=T8(110,-18,'Fase A',8,'#333')+T8(W-110,-18,supply().ll?'Fase B':'',8,'#333')+T8(62,-18,'Neutro',8,'#333')+T8(W-62,-18,'Tierra',8,'#333');
+ }
  // barras
  s+=`<rect x="${cx-12}" y="100" width="9" height="${yb-96}" fill="url(#pvCu)" stroke="#7a4519" stroke-width=".6"/>`;
  if(supply().ll)s+=`<rect x="${cx+3}" y="100" width="9" height="${yb-96}" fill="url(#pvCu)" stroke="#7a4519" stroke-width=".6"/>`;
  s+=`<rect x="${cx-40}" y="100" width="31" height="8" fill="url(#pvCuH)"/>`;
  if(supply().ll)s+=`<rect x="${cx+9}" y="100" width="31" height="8" fill="url(#pvCuH)"/>`;
- for(let r=0;r<rows;r++){const y=top+r*RH+RH/2-4, A=!supply().ll||r%2===0;s+=`<rect x="${cx-gap-14}" y="${y}" width="${2*gap+28}" height="8" rx="1" fill="url(#pvCuH)" stroke="#7a4519" stroke-width=".5"/><circle cx="${A?cx-7.5:cx+7.5}" cy="${y+4}" r="2" fill="#5d3415"/>`+T8(A?cx-gap-22:cx+gap+22,y+7,A?'A':'B',7,'#ffcc80')}
+ for(let r=0;r<rows;r++){const y=top+r*RH+RH/2-4, A=!supply().ll||r%2===0;s+=`<rect x="${cx-12}" y="${y-2}" width="24" height="12" fill="#414952"/><rect x="${cx-gap-14}" y="${y}" width="${2*gap+28}" height="8" rx="1" fill="url(#pvCuH)" stroke="#7a4519" stroke-width=".5"/><circle cx="${A?cx-7.5:cx+7.5}" cy="${y+4}" r="2" fill="#5d3415"/>`+T8(A?cx-gap-22:cx+gap+22,y+7,A?'A':'B',7,'#ffcc80')}
  // barras de neutro y tierra
  const nx1=44,nx2=cx-26,tx1=cx+26,tx2=W-44;
  s+=`<rect x="${nx1}" y="${nb}" width="${nx2-nx1}" height="11" rx="2" fill="url(#pvSn)" stroke="#5f6770"/>`+T8((nx1+nx2)/2,nb-5,'BARRA DE NEUTRO',7,'#eceff1');
@@ -4216,12 +4605,30 @@ function interiorSVG(g){
  if(PNL().bond==='here')s+=pline([[nx2,nb+5],[tx1,nb+5]],'verde',3)+T8(cx,nb+22,'Unión N–PE declarada',6.5,'#c8e6c9');
  // circuitos ramales
  const kc=[0,0];
+ const outgoing=service?new Set(state.wires.flatMap(w=>[w.a,w.b]).filter(t=>t.d===getPanel().id).map(t=>t.t)):null;
  state.circuits.forEach(c=>{const p=g.L.pos[c.id]; if(!p) return; const b=brkBox(g,p);
-  for(let k=0;k<p.n;k++){const y=b.y+b.h/(p.n*2)*(2*k+1), gx=p.col===0?18+kc[0]*2.6:W-18-kc[1]*2.6; kc[p.col]++;
+  for(let k=0;k<p.n;k++){
+   if(service&&!outgoing.has('C'+c.id+(k?'b':'a')))continue;
+   const y=b.y+b.h/(p.n*2)*(2*k+1), spacing=Math.min(3,17/rows);
+   const gx=p.col===0?18+kc[0]*spacing:W-18-kc[1]*spacing; kc[p.col]++;
    const col=panelWireColor('C'+c.id+(k?'b':'a'),c.poles==2?(k?state.colors.faseB:state.colors.faseA):(c.fase==='B'?state.colors.faseB:state.colors.faseA));
    s+=pline([[p.col===0?b.x+4:b.x+b.w-4,y],[gx,y],[gx,-14]],col,2.4)}
-  if(c.dif) s+=`<path d="M${p.col===0?b.x+8:b.x+b.w-8} ${b.y+b.h-4} q ${p.col===0?-30:30} 30 ${p.col===0?-10:10} 60 T ${p.col===0?nx1+20:nx2-10} ${nb}" fill="none" stroke="#f5f5f5" stroke-width="2" stroke-dasharray="1 0"/>`;
+  if(!service&&c.dif) s+=`<path d="M${p.col===0?b.x+8:b.x+b.w-8} ${b.y+b.h-4} q ${p.col===0?-30:30} 30 ${p.col===0?-10:10} 60 T ${p.col===0?nx1+20:nx2-10} ${nb}" fill="none" stroke="#f5f5f5" stroke-width="2" stroke-dasharray="1 0"/>`;
  });
+ if(service){
+  for(const side of [0,1])if(kc[side]){
+   const x=side?W-46:10;
+   s+=`<rect x="${x}" y="-23" width="36" height="24" fill="url(#pvDoor)" stroke="#717781"/><rect x="${x-4}" y="-6" width="44" height="13" rx="2" fill="url(#steelRing)"/>`;
+  }
+  for(const [terminal,start,end] of [['N',nx1,nx2],['T',tx1,tx2]]){
+   const ws=wiresAt(getPanel().id,terminal);
+   ws.forEach((w,i)=>{
+    const x=start+8+(end-start-16)*(i+.5)/ws.length;
+    s+=pline([[x,nb+6],[x,H-4]],w.color,2);
+   });
+  }
+  return s;
+ }
  let ni=0,ti=0; state.circuits.forEach(c=>{if(c.poles!=2){const x=nx1+8+ni*11;if(x<nx2-4)s+=pline([[x,nb+5],[x,H-4]],'blanco',2);ni++} const x=tx1+8+ti*11;if(x<tx2-4)s+=pline([[x,nb+5],[x,H-4]],'verde',2);ti++});
  return s;
 }
@@ -4241,12 +4648,12 @@ function doorSVG(g,smoked){
  return s;
 }
 function pvSVG(){return pvGeom().din?pvSVGdin():pvSVGplug()}
-function pvSVGplug(){
- const g=pvGeom(),{W,H,top,RH,rows,cx,BW,gap}=g, lvl=pv.level, white=['blanco','polimero'].includes(PNL().style), cap=g.L.cap;
- let s=`<svg id="pvsvg" viewBox="-14 -26 ${W+28} ${H+34}" preserveAspectRatio="xMidYMid meet">`;
+function pvSVGplug(service=false){
+ const g=pvGeom(),{W,H,top,RH,rows,cx,BW,gap}=g, lvl=service?'interior':pv.level, white=['blanco','polimero'].includes(PNL().style), cap=g.L.cap;
+ let s=service?'':`<svg id="pvsvg" viewBox="-14 -26 ${W+28} ${H+34}" preserveAspectRatio="xMidYMid meet">`;
  s+=`<rect x="5" y="7" width="${W}" height="${H}" rx="10" fill="rgba(0,0,0,.25)"/><rect x="0" y="0" width="${W}" height="${H}" rx="10" fill="${white?'url(#pvBoxW)':'url(#pvBox)'}" stroke="${white?'#a3a39c':'#5d656e'}" stroke-width="1.5"/>`;
- [62,110,W-110,W-62].forEach(x=>s+=`<circle cx="${x}" cy="0" r="8" fill="${white?'#c9c9c2':'#78828c'}" stroke="${white?'#9e9e96':'#555e67'}"/>`);
- if(lvl==='interior') s+=interiorSVG(g);
+ if(!service)[62,110,W-110,W-62].forEach(x=>s+=`<circle cx="${x}" cy="0" r="8" fill="${white?'#c9c9c2':'#78828c'}" stroke="${white?'#9e9e96':'#555e67'}"/>`);
+ if(lvl==='interior') s+=interiorSVG(g,service);
  else {
   s+=`<rect x="12" y="12" width="${W-24}" height="${H-24}" rx="6" fill="${white?'url(#pvCoverW)':'url(#pvCover)'}" stroke="${white?'#bdbdb5':'#8a939c'}"/>`;
   [[22,22],[W-22,22],[22,H-22],[W-22,H-22]].forEach(([x,y])=>s+=screw(x,y).replace(/r="1.3"/,'r="4"'));
@@ -4257,8 +4664,9 @@ function pvSVGplug(){
   for(let r=0;r<rows;r++)for(let col=0;col<2;col++)if(!g.L.occ.has(r+','+col)&&r<cap){const b=brkBox(g,{row:r,col,n:1});s+=`<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="3" fill="${white?'url(#pvCoverW)':'url(#pvCover)'}" stroke="#9aa3ac"/><rect x="${b.x+b.w/2-10}" y="${b.y+b.h/2-2}" width="20" height="4" rx="2" fill="#b0b9c2"/>`}
   s+=warnSticker(70,H-48,.9)+T8(cx+40,H-58,supply().label+' ~ 60 Hz',9,'#455a64','middle','700')+T8(cx+40,H-44,`${cap*2} espacios · ${PSTYLES[PNL().style].n}`,8,'#607d8b')+T8(cx+40,H-32,'Identifique cada circuito (RETIE)',7,'#90a4ae','middle','500');
  }
- s+=mainSVG(g);
+ if(!service)s+=mainSVG(g);
  state.circuits.forEach((c,i)=>s+=breakerSVG(c,g,i));
+ if(service)return s;
  s+=`<rect id="pvTarget" x="0" y="0" width="0" height="0" rx="4" fill="rgba(66,165,245,.25)" stroke="#1e88e5" stroke-width="2" stroke-dasharray="5 3" style="pointer-events:none;display:none"/>`;
  if(lvl==='door'||pv.doorAnim) s+=doorSVG(g,false);
  return s+'</svg>';
@@ -4277,18 +4685,20 @@ function dinModSVG(x,y,w,h,st,o){
  if(o.dif) s+=`<circle cx="${x+w-9}" cy="${y+h-25}" r="4.5" fill="#fdd835" stroke="#8d6e00"/>`+T8(x+w-9,y+h-23,'T',5.5,'#5d4037','middle','800')+T8(x+6,y+h-21,o.sensitivity?o.sensitivity+'mA':'—',5.5,'#1e5bc6','start','700');
  return s;
 }
-function pvSVGdin(){
- const g=pvGeom(),{W,H,top,RAILH,rails,per,MW,left,cx}=g, lvl=pv.level, sim=simRes;
- let s=`<svg id="pvsvg" viewBox="-14 -26 ${W+28} ${H+34}" preserveAspectRatio="xMidYMid meet">`;
+function pvSVGdin(service=false){
+ const g=pvGeom(),{W,H,top,RAILH,rails,per,MW,left,cx}=g, lvl=service?'interior':pv.level, sim=simRes;
+ let s=service?'':`<svg id="pvsvg" viewBox="-14 -26 ${W+28} ${H+34}" preserveAspectRatio="xMidYMid meet">`;
  s+=`<rect x="5" y="7" width="${W}" height="${H}" rx="14" fill="rgba(0,0,0,.22)"/><rect x="0" y="0" width="${W}" height="${H}" rx="14" fill="url(#pvBoxW)" stroke="#a3a39c" stroke-width="1.5"/>`;
  s+=`<rect x="12" y="12" width="${W-24}" height="${H-24}" rx="8" fill="${lvl==='interior'?'#dcdcd5':'#f7f7f3'}" stroke="#c9c9c2"/>`;
+ if(service)s+=serviceHead(g);else{
  // totalizador DIN (2 módulos)
  const mst=state.mainTrip?'trip':state.mainOn!==false?'on':'off';
  let ma=''; if(pv.anim&&pv.anim.cid==='main'){const yy={on:-17,off:1,trip:-8};ma=`<animateTransform id="pvAnim" attributeName="transform" type="translate" from="0 ${yy[pv.anim.prev]-yy[mst]}" to="0 0" dur=".16s" begin="indefinite" fill="freeze"/>`}
  s+=`<g data-pmain="1" style="cursor:pointer"><title>Totalizador ${state.mainA} A – clic para ${mst==='on'?'apagar':'encender'} toda la casa</title>${dinModSVG(cx-(supply().ll?30:15),18,supply().ll?60:30,96,mst,{rating:String(state.mainA),anim:ma})}${T8(cx,14,'TOTALIZADOR '+mainPoles(),8,'#455a64','middle','800')}</g>`;
  if(sim&&mst==='on') s+=T8(cx+40,40,f1(Math.max(sim.A,sim.B))+' A',9,'#2e7d32','start','800','Consolas,monospace');
+ }
  for(let r=0;r<rails;r++){const y=top+r*RAILH;
-  if(lvl==='interior'){s+=`<rect x="${left-8}" y="${y+10}" width="${per*MW+16}" height="10" rx="2" fill="url(#pvCuH)"/>`+T8(left+per*MW/2,y+8,'Alimentación según fase asignada',7,'#5d4037')}
+  if(lvl==='interior'){s+=`<rect x="${left-8}" y="${y+10}" width="${per*MW+16}" height="10" rx="2" fill="url(#pvCuH)"/>`+T8(left+per*MW/2,y+2,'Distribución por fase',9,'#5d4037')}
   else s+=`<rect x="${left-6}" y="${y+14}" width="${per*MW+12}" height="108" rx="4" fill="#2b2f33"/>`;
   s+=`<rect x="${left-10}" y="${y+62}" width="${per*MW+20}" height="16" fill="url(#gMetal)" stroke="#78828c"/>`+[...Array(per+1)].map((_,k)=>`<rect x="${left+k*MW-4}" y="${y+67}" width="8" height="6" rx="2" fill="#5f6770"/>`).join('');
   for(let k=0;k<per;k++){const m=r*per+k;if(!g.L.occ.has(m)&&lvl!=='interior'){const b=dinBox(g,{x:k,rail:r,n:1});s+=`<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="2" fill="${m<g.L.cap?'#f0f0ec':'rgba(229,57,53,.25)'}" stroke="#c9c9c2"/><rect x="${b.x+b.w/2-3}" y="${b.y+b.h/2-12}" width="6" height="24" rx="3" fill="#dcdcd5"/>`}
@@ -4325,6 +4735,7 @@ function pvSVGdin(){
   }
  }
  else s+=warnSticker(64,H-46,.75)+T8(cx+40,H-50,`Riel DIN · ${g.L.cap} módulos · ${supply().label}`,8.5,'#455a64','middle','700')+T8(cx+40,H-37,'Identifique cada circuito (RETIE)',7,'#90a4ae','middle','500');
+ if(service)return s;
  s+=`<rect id="pvTarget" x="0" y="0" width="0" height="0" rx="4" fill="rgba(66,165,245,.25)" stroke="#1e88e5" stroke-width="2" stroke-dasharray="5 3" style="pointer-events:none;display:none"/>`;
  if(lvl==='door'||pv.doorAnim) s+=doorSVG(g,true);
  return s+'</svg>';
@@ -4339,16 +4750,16 @@ function bindModel(id){
  sN.onchange=e=>upd(()=>PNL().slots=+e.target.value);
 }
 function pvInfoHTML(){
- const sim=mode==='sim'?simRes:null;
- let h='<b>'+esc(panelDetails())+'</b>'+modelSelects('pvm')+`<div class="lcd"><div class="lcdt">MEDIDOR DE ENERGÍA</div>`;
+ const sim=simRes;
+ let h=(gridCondition()==='normal'?'':'<p class="note warnbox">Proveedor · '+gridFaults[gridCondition()]+'</p>')+'<b>'+esc(panelDetails())+'</b>'+modelSelects('pvm')+`<div class="lcd"><div class="lcdt">MEDIDOR DE ENERGÍA</div>`;
  if(sim){const kW=sim.W/1000;h+=`<div class="lcdv">${kW.toFixed(2)} <small>kW</small></div><div class="lcdg"><span>Fase A</span><b>${sim.A.toFixed(1)} A</b><span>Fase B</span><b>${sim.B.toFixed(1)} A</b><span>Neutro</span><b>${neutralCurrent(sim).toFixed(1)} A</b><span>Costo / hora</span><b>$ ${f0(kW*(state.tarifa||0))}</b></div>`}
  else h+=`<div class="lcdoff">Pulse <b>▶ Simular</b> para ver el consumo y las corrientes en vivo.</div>`;
  h+=`</div><div class="pvmain"><span>Totalizador</span><select id="pvMainA">${mainOptions()}</select><span>A</span><span class="pvs ${state.mainTrip?'trip':state.mainOn!==false?'on':'off'}" style="margin-left:auto">${state.mainTrip?'DISPARADO':state.mainOn!==false?'ON':'OFF'}</span></div>`;
  state.circuits.forEach((c,i)=>{
-  const on=c.on&&!c.tripped&&state.mainOn!==false&&branchVoltage(c)>0, I=sim&&on?(sim.amps[c.id]||0):0, r=I/c.breaker, col=r>1?'#e53935':r>.8?'#fb8c00':'#43a047', hot=(ovAcc[c.id]||0)>0;
+  const on=c.on&&!c.tripped&&state.mainOn!==false&&hasFeed(c), I=sim&&on?(sim.amps[c.id]||0):0, r=I/c.breaker, col=r>1?'#e53935':r>.8?'#fb8c00':'#43a047', hot=(ovAcc[c.id]||0)>0;
   h+=`<div class="pvrow ${pv.hoverC===c.id||settings.viewC===c.id?'hl':''} ${hot?'hotrow':''}" data-pr="${c.id}" title="Clic: ver solo este circuito en el plano"><span class="chip" style="background:${CCOL[i%CCOL.length]}">C${i+1}</span>
    <div class="pvn"><b>${esc(c.name)}</b><small>${BKT[bkOf(c)].s} · ${c.poles==2?phaseLabel(c):'Fase '+c.fase} · ${c.breaker} A · ${c.gauge} AWG</small>${sim?`<div class="bar"><i style="width:${Math.min(100,r*100)}%;background:${col}"></i></div>`:''}</div>
-   <span class="pvs ${c.tripped?'trip':c.on?'on':'off'} ${hot?'blink':''}">${!branchVoltage(c)?'N/D':c.tripped?'TRIP':c.on?(sim&&on?f1(I)+' A':'ON'):'OFF'}</span></div>`;
+   <span class="pvs ${c.tripped?'trip':c.on?'on':'off'} ${hot?'blink':''}">${!branchVoltage(c)?'N/D':c.tripped?'TRIP':c.on?(sim?(on?f1(I)+' A':gridBranch(c,gridLines())):'ON'):'OFF'}</span></div>`;
  });
  if(sim) h+=`<div class="row" style="grid-template-columns:1fr 90px;margin-top:8px"><label>Tarifa ($/kWh)</label><input id="pvTar" type="number" value="${state.tarifa}"></div>`;
  h+=`<div class="pvtip"><b>Cómo usar:</b><br>• Clic en un taco: subir / bajar.<br>• ${PNL().style==='riel'?'La fase se selecciona en Tablero y se conserva al mover el taco.':supply().ll?'La fase de los enchufables depende de la fila del modelo.':'Suministro de una sola línea.'}<br>• En ▶ Simular: clic en un tomacorriente para conectar aparatos; si se pasa de la capacidad, el taco se calienta y se dispara.<br>• Un taco disparado se rearma bajándolo a OFF y subiéndolo a ON.</div>`;
@@ -4412,6 +4823,7 @@ $('#pvSvgWrap').addEventListener('pointerup',e=>{
 $('#pvSvgWrap').addEventListener('pointerleave',()=>{if(!pv.drag)pvHover('')});
 document.querySelectorAll('[data-pvl]').forEach(b=>b.onclick=()=>{const was=pv.level;pv.level=b.dataset.pvl;if(was==='door'&&pv.level!=='door')pv.doorAnim='open';else if(pv.level==='door'&&was!=='door')pv.doorAnim='close';sfx('clack');renderPview()});
 $('#pvClose').onclick=closePview;
+$('#pvFeed').onclick=openService;
 (()=>{const head=$('#pvHead'),win=$('#pview');let st=null;
  head.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;const r=win.getBoundingClientRect(),pr=$('#wrap').getBoundingClientRect();st={x:e.clientX,y:e.clientY,l:r.left-pr.left,t:r.top-pr.top};head.setPointerCapture(e.pointerId)});
  head.addEventListener('pointermove',e=>{if(!st)return;win.style.right='auto';win.style.left=Math.max(0,st.l+e.clientX-st.x)+'px';win.style.top=Math.max(0,st.t+e.clientY-st.y)+'px'});
@@ -4456,7 +4868,7 @@ $('#fileMenu').onclick=e=>{const r=e.currentTarget.getBoundingClientRect(),go=m=
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
 document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const a=b.dataset.a;
  if(a==='undo')undo(); if(a==='redo')redo(); if(a==='rot')rotSel(); if(a==='del')delSel();
- if(a==='dup')duplicate(); if(a==='v3d')v3Open(); if(a==='pview')(pv.open?closePview():openPview());
+ if(a==='dup')duplicate(); if(a==='v3d')v3Open(); if(a==='pview')(pv.open?closePview():openService());
  if(a==='auto'){const ids=[...sel].filter(k=>k[0]==='d').map(k=>k.slice(2));if(ids.length)autoConnect(ids);else if(confirm('No hay nada seleccionado.\n\n¿Cablear automáticamente TODOS los aparatos que aún no tienen cables, espacio por espacio?'))autoWireAll()}
  if(a==='fit')fitView();
  if(a==='zin'||a==='zout'){const R=svg.getBoundingClientRect(),v=state.view,f=a==='zin'?1.25:.8,mx=R.width/2,my=R.height/2;zoomAt(mx,my,v.z*f)}});

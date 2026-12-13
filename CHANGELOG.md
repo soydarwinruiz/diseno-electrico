@@ -2,6 +2,12 @@
 
 Todas las versiones se pueden descargar en la sección **Releases** del repositorio.
 
+## v2.6.0 — Acometida y tablero en vivo
+- Pulse T para seguir la energía desde la red del proveedor hasta los circuitos, con medidor, totalizador y tablero en una misma vista ampliable.
+- Simule un corte total o la pérdida de una fase en suministros de dos líneas. El plano, el multímetro y el diagnóstico responden al cambio. Un polo puede seguir energizado aunque una carga entre líneas deje de funcionar.
+- Pruebe luces y aparatos desde el circuito seleccionado. El medidor muestra las corrientes, la potencia, el costo estimado por hora y los kWh acumulados durante la sesión.
+- La vista es un esquema de simulación ideal. No representa instrucciones de montaje ni certifica el cumplimiento del RETIE o la NTC 2050.
+
 ## v2.5.0 — Tableros, protecciones y suministro residencial
 - Elija 120 V bifilar, 120/240 V trifilar o dos fases y neutro de 120/208 V. Los proyectos anteriores conservan 120/240 V. El multímetro, el cuadro de cargas y el unifilar usan el perfil seleccionado.
 - Se añadieron tableros metálicos de sobreponer, termoplásticos de empotrar y protecciones RCBO en riel DIN. En DIN, la fase se elige por circuito y se conserva al mover el taco.
