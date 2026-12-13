@@ -17,6 +17,103 @@ async function abrir(browser,{sample=true}={}){
  await p.evaluate(s=>{closeModal();if(tourI>=0)tourEnd();settings.autoSw=false;if(s){buildSample();state.pid=uid();changed()}},sample);
  return p}
 
+// ---------------------------------------------------------------- tablero y canalización
+prueba('Tablero 2.5: suministro, multímetro, cargas y proyectos anteriores',async b=>{
+ const p=await abrir(b);
+ const result=await p.evaluate(()=>{
+  const old=JSON.parse(ser());delete old.panel.supply;adoptState(old);
+  const initial=supply().label;
+  const pair=state.circuits.find(c=>c.poles===2);
+  const panel=getPanel();
+  const run=key=>{
+   PNL().supply=key;syncFases();
+   const loads=loadTable(),line=loads.rows.find(r=>r.c===pair);
+   simRes=simulate();
+   meterP={r:{d:panel.id,t:'C'+pair.id+'a'},b:{d:panel.id,t:'C'+pair.id+'b'}};
+   const v=Math.round(meterRead().v);
+   return {v,current:line.I,va:line.va,tot:loads.tot,neutral:Math.round(neutralCurrent({nA:10,nB:10})),
+    label:unifilarSVG().includes('Acometida '+supply().label),blocked:check().some(i=>i.m.includes('requiere dos líneas'))};
+  };
+  return {initial,split:run('split'),star:run('star'),mono:run('mono')};
+ });
+ assert.equal(result.initial,'120/240 V');
+ assert.deepEqual([result.split.v,result.star.v,result.mono.v],[240,208,0]);
+ assert.equal(result.split.current,result.split.va/240);
+ assert.equal(result.star.current,result.star.va/208);
+ assert.equal(result.star.neutral,10);assert.equal(result.split.neutral,0);
+ assert.equal(result.star.tot,null);assert.equal(result.mono.current,null);assert.ok(result.mono.blocked);
+ assert.ok(result.split.label&&result.star.label&&result.mono.label);
+ return p;
+});
+prueba('Tablero 2.5: posición DIN, RCBO, fase y ficha guardada',async b=>{
+ const p=await abrir(b);
+ await p.click('[data-tab=panel]');
+ await p.selectOption('#tbmS','riel');
+ await p.selectOption('#tbmN','24');
+ await p.selectOption('#supply','star');
+ await p.locator('[data-f=bk]').first().selectOption('rcbo');
+ await p.locator('[data-f=dinPhase]').first().selectOption('B');
+ await p.locator('[data-details] summary').first().click();
+ await p.locator('[data-f=curve]').first().selectOption('C');
+ await p.locator('[data-f=sensitivity]').first().selectOption('30');
+ await p.locator('[data-f=interruptKA]').first().selectOption('6');
+ const result=await p.evaluate(()=>{
+  const c=state.circuits[0];
+  c.slot=20; Object.assign(PNL(),{busA:40,faultKA:8,mainKA:5,reference:'TD-01'});
+  changed();
+  const issues=check().map(i=>i.m);
+  const bill=Object.keys(materials().brk);
+  const width=panelLayout().pos[c.id].n;
+  const colors=state.wires.filter(w=>w.c===c.id&&w.role==='fase').map(w=>w.color);
+  return {width,issues,bill,colors};
+ });
+ assert.equal(result.width,2);
+ assert.ok(result.colors.length&&result.colors.every(c=>c==='rojo'));
+ assert.ok(result.issues.some(m=>m.includes('supera el barraje')));
+ assert.ok(result.issues.some(m=>m.includes('corte del totalizador')));
+ assert.ok(result.issues.some(m=>m.includes('poder de corte')));
+ assert.ok(result.bill.some(m=>m.includes('RCBO')&&m.includes('6 kA')&&m.includes('30 mA')));
+ await p.reload();
+ await p.waitForFunction(()=>typeof state==='object'&&state.panel.reference==='TD-01',null,{timeout:10000});
+ assert.deepEqual(await p.evaluate(()=>{const c=state.circuits[0];return [supply().ll,c.slot,c.fase,c.bk,c.sensitivity,c.interruptKA,c.curve]}),[208,20,'B','rcbo',30,6,'C']);
+ return p;
+});
+prueba('Tablero 2.5: canalización sin capacidad queda fuera del costo y se identifica en el plano',async b=>{
+ const p=await abrir(b);
+ const result=await p.evaluate(()=>{
+  const cable=state.wires[0];
+  state.wires=Array.from({length:14},(_,i)=>({...cable,id:'tramo'+i,gauge:'4',pts:[[20,30],[470,30]]}));
+  const cost=budgetRows().filter(r=>r.g==='Tubería').map(r=>r.k);
+  return {atLimit:pipeFor(state.wires.slice(0,13)),overflow:pipeFor(state.wires),unknown:pipeFor([{gauge:'otro'}]),
+   visible:conduitSVG().includes('⚠'),review:check().some(i=>i.l==='error'&&i.m.includes('canalización insuficiente')),
+   warning:pipeWarning(),cost,items:Object.keys(materials().tub)};
+ });
+ assert.equal(result.atLimit,'2"');assert.equal(result.overflow,null);assert.equal(result.unknown,null);
+ assert.ok(result.review&&result.visible);
+ assert.match(result.warning,/Presupuesto parcial/);
+ assert.ok([...result.cost,...result.items].every(s=>!s.includes('null')&&!s.includes('PVC 2"')));
+ return p;
+});
+
+prueba('Tablero 2.5: esquema interior, identificación manual y tierra del unifilar',async b=>{
+ const p=await abrir(b);
+ const result=await p.evaluate(()=>{
+  const c=state.circuits.find(c=>c.poles===1&&state.wires.filter(w=>w.c===c.id&&w.role==='fase').length>1);
+  const wires=state.wires.filter(w=>w.c===c.id&&w.role==='fase');
+  wires[0].color='cafe';wires[0].fixedColor=true;
+  PNL().style='riel';c.dinPhase='B';syncFases();
+  pv.level='interior';
+  const original=pvSVGdin();
+  PNL().bond='here';
+  const declared=pvSVGdin();
+  state.devices=state.devices.filter(d=>d.type!=='varilla');cleanWires();
+  return {fixed:wires[0].color,automatic:wires[1].color,diagram:unifilarSVG().includes('SPT por verificar'),
+   bars:original.includes('BORNERA DE NEUTRO')&&original.includes('BORNERA DE TIERRA'),changed:original!==declared};
+ });
+ assert.deepEqual(result,{fixed:'cafe',automatic:'rojo',diagram:true,bars:true,changed:true});
+ return p;
+});
+
 // ---------------------------------------------------------------- simulación
 prueba('Casa de ejemplo: abre sin errores y la revisión no tiene errores graves',async b=>{
  const p=await abrir(b);const r=await p.evaluate(()=>({dev:state.devices.length,wires:state.wires.length,err:check().filter(i=>i.l==='error').map(i=>i.m)}));

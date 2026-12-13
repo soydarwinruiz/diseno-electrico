@@ -2,6 +2,13 @@
 
 Todas las versiones se pueden descargar en la sección **Releases** del repositorio.
 
+## v2.5.0 — Tableros, protecciones y suministro residencial
+- Elija 120 V bifilar, 120/240 V trifilar o dos fases y neutro de 120/208 V. Los proyectos anteriores conservan 120/240 V. El multímetro, el cuadro de cargas y el unifilar usan el perfil seleccionado.
+- Se añadieron tableros metálicos de sobreponer, termoplásticos de empotrar y protecciones RCBO en riel DIN. En DIN, la fase se elige por circuito y se conserva al mover el taco.
+- La ficha registra barraje, grado IP, referencia, cortocircuito disponible y ubicación declarada de la unión neutro–tierra. Cada protección permite registrar datos de placa. La revisión señala incompatibilidades o datos pendientes.
+- El plano marca las canalizaciones estimadas que exceden el catálogo. El presupuesto, las listas de materiales y sus exportaciones advierten cuando faltan tramos por dimensionar.
+- Las estimaciones y la simulación sirven de apoyo. Verifique la instalación con un profesional competente, las fichas, las condiciones del operador y la normativa colombiana aplicable. Esta versión no certifica cumplimiento.
+
 ## v2.4.1 — Recordatorios de respaldo
 - El recordatorio de respaldo espera a que termine el aviso en pantalla y se cierre el diálogo activo. Si se hace una copia mientras espera, el recordatorio se cancela.
 - Se añadió una prueba para evitar que el recordatorio tape la confirmación al restaurar una versión.

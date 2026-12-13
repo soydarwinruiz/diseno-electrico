@@ -15,6 +15,16 @@ No requiere internet ni instalación.
 
 ## Funciones
 
+### Tablero y suministro de la vivienda en v2.5
+1. En **Tablero**, seleccione el suministro contratado. Los proyectos anteriores se abren con el perfil original de 120/240 V. También puede elegir 120 V bifilar o 120/208 V con dos fases y neutro.
+2. Indique el totalizador y la corriente nominal del barraje. En **Ficha del tablero y cortocircuito** registre referencia, grado IP, corriente de cortocircuito disponible (Icc), capacidad de corte del totalizador y ubicación de la unión neutro–tierra según el diseño. Esta última se representa en la vista interior.
+3. Seleccione el modelo y su capacidad. En cada circuito puede registrar curva, poder de corte y, cuando corresponda, sensibilidad diferencial. Para un tablero DIN, elija la fase de los circuitos de una línea. Mover el dispositivo conserva esa fase.
+4. En **Revisión**, compruebe los datos pendientes y las incompatibilidades. Active **Tubería** para localizar los tramos que exceden el catálogo. Se muestran en rojo y se excluyen de la cantidad presupuestada hasta resolverlos.
+
+![Tablero DIN y ficha del suministro](docs/tablero-din-250.png)
+
+**Alcance de los cálculos.** Se modela un tablero residencial. Los voltajes son nominales y la simulación usa cargas ideales de potencia constante. Las curvas y sensibilidades son datos de placa. Los disparos simulados no reproducen el comportamiento de un equipo específico. En 120/208 V se requiere un cálculo de demanda por línea y comprobar las cargas rotuladas a 240 V. En 120 V, los circuitos de dos líneas quedan sin alimentar. Las canalizaciones se estiman a partir del trazado y no sustituyen el diseño físico. Los colores son configurables y deben comprobarse para el suministro. La revisión no acredita conformidad con el RETIE ni la NTC 2050.
+
 ### Revisión en el plano y diseño automático en v2.4
 - Abra **Revisión** y filtre los errores, advertencias o notas. Seleccione una observación con ubicación para centrar el plano. Los avisos de caída de tensión resaltan el trayecto estimado y la salida más lejana.
 - Pulse **Editar** para consultar las propiedades del elemento o el circuito. Use **Volver a revisión** para recuperar el encuadre anterior.
@@ -41,8 +51,8 @@ No requiere internet ni instalación.
 ![Plano fácil](docs/plano-facil.png)
 
 ### Modelos de tablero y de tacos
-- Tablero **metálico gris de empotrar**, **blanco de sobreponer** o **modular riel DIN**, en varias capacidades; avisa si no caben los tacos.
-- Tacos **sencillos**, **dobles tándem (2 en 1 espacio)**, **bipolares**, **diferenciales** y **bipolares diferenciales**.
+- Tableros metálicos empotrados y sobrepuestos, termoplástico de empotrar, blanco de sobreponer y modular de riel DIN. Se avisa si falta espacio.
+- Tacos **sencillos**, **dobles tándem (2 en 1 espacio)**, **bipolares**, **diferenciales** y **bipolares diferenciales**, además de **RCBO 1P+N y 2P** para riel DIN.
 - En el plano, todas las salidas del tablero bajan por una **bornera inferior** rotulada (C1, C2… N, T).
 
 ![Modelos de tablero](docs/tablero-modelos.png)
@@ -96,7 +106,7 @@ No requiere internet ni instalación.
 ### Tablero realista e interactivo
 - Vista del tablero con **tapa** (señal de riesgo eléctrico RETIE), **frente** con los tacos rotulados y **interior** con barras de cobre, barra de neutro, barra de tierra, puente equipotencial y acometida.
 - Clic en un taco para subirlo/bajarlo; un taco disparado muestra **TRIP** y se rearma OFF → ON.
-- Arrastre un taco a otra fila: la **fase A/B** cambia según la posición, como en un tablero real.
+- En el modelo enchufable con dos líneas, la fase A/B depende de la fila. En riel DIN se asigna en Tablero.
 - **Medidor de energía** en vivo: kW, corriente en fase A, fase B y neutro, costo por hora.
 - En simulación: clic en tomacorrientes para **conectar aparatos** (TV, licuadora, plancha…), ducha y estufa encendibles. Si se excede la capacidad, los cables se ponen naranja y el taco **se dispara por sobrecarga**.
 - Sonidos de interruptores, tacos y timbre (se pueden silenciar).
@@ -135,11 +145,11 @@ El programa avisa cuando hay una versión nueva; con el `.exe` se actualiza solo
 
 El historial está en [CHANGELOG.md](CHANGELOG.md). Para publicar una versión nueva:
 
-1. Cambie `APP_VERSION` en `app/DisenoElectrico.html` (por ejemplo `2.4.0`).
-2. Agregue la sección `## v2.4.0 — Título` al inicio de `CHANGELOG.md`.
+1. Cambie `APP_VERSION` en `app/DisenoElectrico.html` (por ejemplo `2.5.0`).
+2. Agregue la sección `## v2.5.0 — Título` al inicio de `CHANGELOG.md`.
 3. Ejecute `./build.sh` y suba los cambios a `main`.
 
-La acción de GitHub *Publicar versión* (`.github/workflows/publicar-version.yml`) primero corre las pruebas (Chromium en Linux, el actualizador y el `.exe` en Windows). Solo si todas pasan, compila el ZIP, crea la etiqueta `v2.4.0` y la **Release** con sus notas, el ZIP y la huella SHA-256 que comprueba la actualización automática.
+La acción de GitHub *Publicar versión* (`.github/workflows/publicar-version.yml`) primero corre las pruebas (Chromium en Linux, el actualizador y el `.exe` en Windows). Solo si todas pasan, compila el ZIP, crea la etiqueta `v2.5.0` y la **Release** con sus notas, el ZIP y la huella SHA-256 que comprueba la actualización automática.
 
 Para correr las pruebas en su equipo:
 
