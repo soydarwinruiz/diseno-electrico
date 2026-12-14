@@ -2,6 +2,12 @@
 
 Todas las versiones se pueden descargar en la sección **Releases** del repositorio.
 
+## v2.9.0 — Cables curvos, puntas libres y espacios abiertos
+- Elija el sentido de la curva al cablear o cambie el trazado en Propiedades. Las mediciones y derivaciones siguen la curva.
+- Marque un punto y pulse **Dejar punta** o Enter. La punta se guarda con el proyecto y aparece en Revisión. Pulse el círculo con Cable para continuar.
+- En Plano, seleccione el espacio y desmarque una pared para abrir ese lado. El cambio se refleja en las paredes compartidas, la vista 3D y las tomas automáticas. Puede restaurar la pared desde el mismo espacio.
+- En Windows, use **Ayuda → Actualizaciones → Guardar y actualizar** para aplicar la versión desde el programa con el lanzador 2.8.
+
 ## v2.8.0 — Actualizaciones dentro del programa
 - En Windows, **Guardar y actualizar** abre la nueva versión en la misma ventana. Recupera el proyecto y el encuadre del plano. Si falta espacio o hay un trazo sin terminar, la ventana sigue abierta.
 - Elija **Más tarde** para continuar trabajando. La versión verificada se usará al volver a abrir el programa.

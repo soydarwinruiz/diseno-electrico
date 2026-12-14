@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>
-const APP_VERSION='2.8.0';
+const APP_VERSION='2.9.0';
 const versionProbe=parent!==window&&location.search.startsWith('?deProbe=');
 if(versionProbe){
  parent.postMessage({probe:location.search.slice(9),version:APP_VERSION},'*');
@@ -652,6 +652,8 @@ body:has(#modal.show) #updBar{display:none!important}
    <button class="tb sim" data-mode="meter" title="Medir voltaje entre dos bornes, como en la obra (U)">🔧<span class="lb"> Multímetro</span></button>
   </div>
   <div class="grp" id="wireOpts">
+   <select id="cableShape" aria-label="Trazado del cable"><option value="0">Recto</option><option value="1">Curva ↷</option><option value="-1">Curva ↶</option></select>
+   <button class="tb" id="leaveTip" title="Dejar el cable en el último punto marcado (Enter)">Dejar punta</button>
    <span id="swatches"></span>
    <select id="gaugeSel" title="Calibre AWG por defecto"></select>
    <label title="Neutro blanco y tierra verde automáticamente según el borne"><input type="checkbox" id="autoColor" checked> color auto</label>
@@ -864,6 +866,7 @@ const DRAW={
  ducha:(d,on)=>`<circle r="15.5" cx=".8" cy="1.2" fill="rgba(0,0,0,.15)"/><circle r="15" fill="url(#gMetal)" stroke="#6b737c" stroke-width=".7"/><circle r="11" fill="${on?'#ffe0b2':'#d6dde4'}" stroke="#9aa3ac" stroke-width=".5"/>`+
   [...Array(19)].map((_,i)=>{if(i===0)return `<circle r=".9" fill="#56606a"/>`;const k=i<7?4:8,a=(i<7?i:i-7)*Math.PI/(i<7?3:6);return `<circle cx="${(k*Math.cos(a)).toFixed(2)}" cy="${(k*Math.sin(a)).toFixed(2)}" r=".9" fill="#56606a"/>`}).join('')+
   tiny(0,-16.8,'240 V','#c62828',3.6)+(on?`<g stroke="#4fc3f7" stroke-width=".8" opacity=".9"><path d="M-6 13 l-2 6M0 14 v6M6 13 l2 6"/></g>`:''),
+ punta:()=>`<circle r="8" fill="#fff" stroke="#b45309" stroke-width="2" stroke-dasharray="4 2"/>`,
  derivacion:()=>`<circle r="6.5" fill="#ef6c00" stroke="#a84a00" stroke-width="1"/><circle r="3.2" fill="#ffb74d"/><path d="M-3 -3 L3 3 M3 -3 L-3 3" stroke="#a84a00" stroke-width=".8"/>`,
  dimmer:(d)=>{const lv=d.lvl||0,a=-135+lv*2.7;return plate(28,40)+`<circle r="9" fill="url(#gRocker)" stroke="#9aa3ac" stroke-width=".8"/><circle r="6.5" fill="#f4f6f8" stroke="#cfd6dd" stroke-width=".5"/><line x1="0" y1="0" x2="${(7*Math.cos(a*Math.PI/180)).toFixed(2)}" y2="${(7*Math.sin(a*Math.PI/180)).toFixed(2)}" stroke="${lv?'#f9a825':'#78909c'}" stroke-width="1.6" stroke-linecap="round"/>`+tiny(0,16.5,lv?lv+' %':'OFF',lv?'#e65100':'#8a929b',3.6)},
  sensor_mov:(d)=>`<rect x="-13" y="-16" width="26" height="30" rx="5" fill="url(#gPlate)" stroke="#a9b1ba" stroke-width=".7"/><path d="M-10 -4 A10 10 0 0 1 10 -4 Z" fill="${d.st[0]?'#fff3e0':'#eceff1'}" stroke="#90a4ae" stroke-width=".6"/><path d="M-6 -4 L-5 -11 M0 -4 V-13 M6 -4 L5 -11" stroke="#b0bec5" stroke-width=".5"/><circle cx="0" cy="7" r="2" fill="${d.st[0]?'#e53935':'#90a4ae'}"/>`+(d.st[0]?tiny(0,-17,'¡movimiento!','#e65100',3.6):''),
@@ -962,6 +965,7 @@ const CAT={
  timbre12:{n:'Timbre / citófono 12 V',g:'Tablero y especiales',kind:'bt',h:'2,00 m',box:'Caja rectangular 2x4"',bb:[30,34],terms:[T('A',-8,19,'b'),T('B',8,19,'b')],note:'Timbre o citófono de baja tensión (12 V). Se alimenta desde un transformador 120/12 V a través del pulsador. Es más seguro porque el pulsador de la calle no maneja 120 V.'},
  timbre:{n:'Timbre',g:'Tablero y especiales',kind:'luz',va:15,h:'2,00 m',box:'Caja rectangular 2x4"',bb:[30,34],terms:[T('F',-8,19,'f'),T('N',8,19,'n')]},
  tablero:{n:'Tablero de distribución',g:'Tablero y especiales',h:'Máx. 2,00 m a la manija más alta',note:'Ubíquelo en un sitio accesible y seco (no en baños ni closets). Cada circuito tiene su taco; en "Tablero" (pestaña derecha) configure tacos, calibres y fases.'},
+ punta:{n:'Punta libre',hidden:true,bb:[16,16],terms:[{...T('J',0,0,'j'),lb:''}],note:'Con Cable, pulse la punta para prolongar el conductor.'},
  derivacion:{n:'Derivación (empalme en el cable)',g:'Tablero y especiales',hidden:true,bb:[14,14],terms:[{...T('J',0,0,'j'),lb:''}],note:'Punto donde un cable se desprende de otro (empalme con conector de resorte dentro de una caja). Se crea haciendo clic sobre un cable con la herramienta Cable. Si lo borra y tiene solo dos cables, estos se vuelven a unir.'},
  empalme:{n:'Empalme / conector',g:'Tablero y especiales',bb:[16,22],terms:[T('J',0,10,'j')],note:'Punto de unión de varios conductores (dentro de una caja). Conecte aquí los cables que deben quedar unidos.'},
  varilla:{n:'Varilla de puesta a tierra',g:'Tablero y especiales',bb:[30,44],terms:[T('T',0,-21,'t')],note:'Sistema de puesta a tierra (SPT) obligatorio según RETIE. Se une a la barra de tierra del tablero con cable desnudo.'},
@@ -986,7 +990,7 @@ const SWITCHES=['int_sencillo','int_doble','int_triple','int_conmutable','int_cr
 const isLight=d=>CAT[d.type].kind==='luz';
 const isComm=d=>!!CAT[d.type].comm;
 const isOutlet=d=>CAT[d.type].kind==='toma';
-const isElec=d=>{const C=CAT[d.type];return !C.arch&&!C.comm&&C.kind!=='bt'&&!['tablero','empalme','varilla','derivacion'].includes(d.type)};
+const isElec=d=>{const C=CAT[d.type];return !C.arch&&!C.comm&&C.kind!=='bt'&&!['tablero','empalme','varilla','derivacion','punta'].includes(d.type)};
 
 // =====================================================================
 //  Estado
@@ -1018,7 +1022,7 @@ function projectForStorage(){
 const ser=()=>JSON.stringify({...projectForStorage(),view:undefined});
 
 function pushUndo(){if(SANDBOX)return;undoS.push(ser()); if(undoS.length>150) undoS.shift(); redoS=[]}
-function restore(s){const v=state.view;endSimulation(); state=JSON.parse(s); state.view=v; fixState(); sel.clear(); changed()}
+function restore(s){wireDraft=null;const v=state.view;endSimulation(); state=JSON.parse(s); state.view=v; fixState(); sel.clear(); changed()}
 function undo(){if(!undoS.length) return toast('Nada para deshacer'); redoS.push(ser()); restore(undoS.pop())}
 function redo(){if(!redoS.length) return; undoS.push(ser()); restore(redoS.pop())}
 function fixState(){
@@ -1079,7 +1083,7 @@ function sanitizeProject(o){
  s.walls=arr('walls').filter(w=>num(w,'x1','y1','x2','y2')).map(w=>({...w,id:typeof w.id==='string'&&w.id?w.id:uid()}));
  s.circuits=arr('circuits').filter(c=>typeof c.id==='string'&&c.id);
  s.wires=arr('wires').filter(w=>w.a&&w.b&&typeof w.a.d==='string'&&typeof w.b.d==='string'&&typeof w.a.t==='string'&&typeof w.b.t==='string');
- s.wires.forEach(w=>{if(!Array.isArray(w.pts))w.pts=[];w.pts=w.pts.filter(p=>Array.isArray(p)&&p.length>=2)});
+ s.wires.forEach(w=>{if(w.bend!==1&&w.bend!==-1)delete w.bend;if(!Array.isArray(w.pts))w.pts=[];w.pts=w.pts.filter(p=>Array.isArray(p)&&p.length>=2)});
  if(s.panel&&(typeof s.panel!=='object'||Array.isArray(s.panel))) delete s.panel;
  if(s.colors&&(typeof s.colors!=='object'||Array.isArray(s.colors))) delete s.colors;
  if(s.info&&(typeof s.info!=='object'||Array.isArray(s.info))) delete s.info;
@@ -1151,12 +1155,31 @@ function local2w(d,x,y){const s=scaleOf(d),a=(d.r||0)*Math.PI/180;x*=s;y*=s;retu
 function w2local(d,p){const s=scaleOf(d),a=-(d.r||0)*Math.PI/180,dx=p.x-d.x,dy=p.y-d.y;return{x:(dx*Math.cos(a)-dy*Math.sin(a))/s,y:(dx*Math.sin(a)+dy*Math.cos(a))/s}}
 function tpos(d,k){const t=termsOf(d).find(t=>t.k===k);return t?local2w(d,t.x,t.y):{x:d.x,y:d.y}}
 function bbOf(d){const c=CAT[d.type]; if(d.type==='tablero'){const g=panelGeom(state.circuits);return[g.W+14,g.H+14]} if(c.furn) return [c.furn[0]+6,c.furn[1]+6]; if(d.type==='nota'){const fs=d.fs||14,L=String(d.text||'Nota').split('\n');return [Math.max(...L.map(l=>l.length))*fs*.56+20,L.length*fs*1.25+14]} if(c.arch) return [(d.w||c.dw||100)+6,d.type==='puerta'?(d.w||90)*2+6:d.type==='puerta_doble'?(d.w||140)+6:22]; return c.bb||[40,40]}
-function wirePts(w){const a=dev(w.a.d),b=dev(w.b.d);return [tpos(a,w.a.t),...w.pts.map(p=>({x:p[0],y:p[1]})),tpos(b,w.b.t)]}
+// Cada tramo se muestrea una sola vez para dibujo, medición y derivaciones.
+function cablePoint(a,b,bend,t){
+ const dx=b.x-a.x,dy=b.y-a.y;
+ const offset=bend*4*t*(1-t)*Math.min(.18,60/(Math.hypot(dx,dy)||1));
+ return {x:a.x+dx*t-dy*offset,y:a.y+dy*t+dx*offset};
+}
+function cablePath(points,bend){
+ if(!bend)return points;
+ const path=[points[0]];
+ for(let i=1;i<points.length;i++){
+  for(let step=1;step<=16;step++)path.push(cablePoint(points[i-1],points[i],bend,step/16));
+ }
+ return path;
+}
+function wirePts(w){return cablePath(wireNodes(w),w.bend)}
+function wireNodes(w){const a=dev(w.a.d),b=dev(w.b.d);return [tpos(a,w.a.t),...w.pts.map(p=>({x:p[0],y:p[1]})),tpos(b,w.b.t)]}
 function wireLen(w){const p=wirePts(w);let L=0;for(let i=1;i<p.length;i++)L+=dist(p[i-1],p[i]);return L}
 let RW=[];
 function roomWalls(){
  const H={},V={},add=(M,c,a,b)=>{c=Math.round(c*10)/10;(M[c]=M[c]||[]).push([Math.min(a,b),Math.max(a,b)])};
- state.rooms.forEach(r=>{if(r.autoWalls===false)return;add(H,r.y,r.x,r.x+r.w);add(H,r.y+r.h,r.x,r.x+r.w);add(V,r.x,r.y,r.y+r.h);add(V,r.x+r.w,r.y,r.y+r.h)});
+ const openings=roomOpenings();
+ for(const r of state.rooms){
+  if(r.autoWalls===false)continue;
+  for(const e of roomEdges(r,openings))add(e.ax==='h'?H:V,e.c,e.a,e.b);
+ }
  const out=[];
  const proc=(M,ax)=>Object.entries(M).forEach(([c,ivs])=>{c=+c;const pts=[...new Set(ivs.flat())].sort((a,b)=>a-b);let cur=null;
   for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1],m=(a+b)/2,n=ivs.filter(v=>v[0]<=m&&v[1]>=m).length,th=n>=2?12:n===1?15:0;
@@ -1346,7 +1369,7 @@ const TERM_INFO={
 };
 const termInfo=(d,k)=>d.type==='tablero'?(/^C/.test(k)?`Salida del taco ${cName(k.slice(1,-1))}: de aquí sale la fase del circuito.`:TERM_INFO[k]):(TERM_INFO[k]||'');
 const TDESC={b:'baja tensión 12 V (morado)',f:'fase / retorno (tornillo de latón)',n:'neutro (tornillo plateado)',t:'tierra (tornillo verde)',c:'común (tornillo negro)',j:'empalme'};
-function termLabel(d,t){const n=wiresAt(d.id,t.k).length;const nm=d.type==='tablero'&&/^C/.test(t.k)?'Taco '+cName(t.k.slice(1,-1))+(t.k.endsWith('b')?' polo 2':''):'Borne '+t.k;return `${nm} – ${TDESC[t.t]} · ${n} cable${n===1?'':'s'}`+(termInfo(d,t.k)?`\n${termInfo(d,t.k)}`:'')}
+function termLabel(d,t){if(d.type==='punta')return 'Punta libre · pulse con Cable para continuar';const n=wiresAt(d.id,t.k).length;const nm=d.type==='tablero'&&/^C/.test(t.k)?'Taco '+cName(t.k.slice(1,-1))+(t.k.endsWith('b')?' polo 2':''):'Borne '+t.k;return `${nm} – ${TDESC[t.t]} · ${n} cable${n===1?'':'s'}`+(termInfo(d,t.k)?`\n${termInfo(d,t.k)}`:'')}
 function devLabel(d){const C=CAT[d.type];if(C.arch)return C.n;const c=d.c&&circ(d.c);return C.n+(d.label?' «'+d.label+'»':'')+(c?' · '+cName(c.id)+' '+c.name:(isElec(d)?' · sin circuito':''))}
 function tagSVG(d){
  if(!d.c||!isElec(d)) return '';
@@ -1500,6 +1523,9 @@ function selBoxSVG(d){
 }
 function handle(x,y,attrs,shape='rect'){const z=state.view.z,r=5/z;return shape==='rect'?`<rect ${attrs} x="${x-r}" y="${y-r}" width="${2*r}" height="${2*r}" fill="#fff" stroke="#1e88e5" stroke-width="${1.4/z}" style="cursor:pointer"/>`:`<circle ${attrs} cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="#1e88e5" stroke-width="${1.4/z}" style="cursor:pointer"/>`}
 function renderOv(){
+ $('#leaveTip').hidden=mode!=='wire';
+ $('#leaveTip').disabled=!wireDraft?.pts.length;
+ $('#cableShape').hidden=mode!=='wire';
  let s=''; const z=state.view.z;
  sel.forEach(k=>{
   const [t,id]=k.split(':');
@@ -1510,8 +1536,8 @@ function renderOv(){
   if(t==='l'){const w=state.walls.find(w=>w.id===id); if(w){s+=`<line x1="${w.x1}" y1="${w.y1}" x2="${w.x2}" y2="${w.y2}" stroke="#1e88e5" stroke-width="${w.th+4}" opacity=".35" style="pointer-events:none"/>`+
    handle(w.x1,w.y1,`data-hit="wh" data-id="${w.id}" data-i="0"`)+handle(w.x2,w.y2,`data-hit="wh" data-id="${w.id}" data-i="1"`)+
    `<text x="${(w.x1+w.x2)/2}" y="${(w.y1+w.y2)/2-w.th}" font-size="${11/z}" text-anchor="middle" fill="#1565c0" font-weight="700">${f1(Math.hypot(w.x2-w.x1,w.y2-w.y1)/100)} m</text>`}}
-  if(t==='w'&&sel.size===1&&mode==='select'){const w=wireById(id); if(w){const P=wirePts(w);
-   for(let i=1;i<P.length;i++){const m={x:(P[i-1].x+P[i].x)/2,y:(P[i-1].y+P[i].y)/2}; s+=`<circle data-hit="vadd" data-id="${w.id}" data-i="${i-1}" cx="${m.x}" cy="${m.y}" r="${3.5/z}" fill="#bbdefb" stroke="#1e88e5" stroke-width="${1/z}" style="cursor:copy"/>`}
+  if(t==='w'&&sel.size===1&&mode==='select'){const w=wireById(id); if(w){const P=wireNodes(w);
+   for(let i=1;i<P.length;i++){const m=cablePoint(P[i-1],P[i],w.bend||0,.5); s+=`<circle data-hit="vadd" data-id="${w.id}" data-i="${i-1}" cx="${m.x}" cy="${m.y}" r="${3.5/z}" fill="#bbdefb" stroke="#1e88e5" stroke-width="${1/z}" style="cursor:copy"/>`}
    w.pts.forEach((p,i)=>s+=handle(p[0],p[1],`data-hit="vtx" data-id="${w.id}" data-i="${i}"`,'circle'))}}
  });
  let pv='';
@@ -1526,8 +1552,9 @@ function renderOv(){
    `<rect x="${mx-38/z}" y="${my-24/z}" width="${76/z}" height="${18/z}" rx="${4/z}" fill="#d81b60"/><text x="${mx}" y="${my-11/z}" font-size="${12/z}" fill="#fff" text-anchor="middle" font-weight="700">${f1(L/100)} m</text>`+
    (Math.abs(a.x-b.x)>1&&Math.abs(a.y-b.y)>1?`<text x="${mx}" y="${my+14/z}" font-size="${10/z}" fill="#d81b60" text-anchor="middle">↔ ${f1(Math.abs(b.x-a.x)/100)} m · ↕ ${f1(Math.abs(b.y-a.y)/100)} m</text>`:'')}
  if(mode==='wall'){const q=snapWall(mouseW,false);pv+=`<circle cx="${q.x}" cy="${q.y}" r="${4/z}" fill="#1e88e5"/>`}
- if(mode==='wire'&&wireDraft){const a=dev(wireDraft.a.d); const P=[tpos(a,wireDraft.a.t),...wireDraft.pts.map(p=>({x:p[0],y:p[1]}))]; const last=P[P.length-1]; const m=snapP(mouseW); const q=Math.abs(m.x-last.x)>Math.abs(m.y-last.y)?{x:m.x,y:last.y}:{x:last.x,y:m.y}; P.push(q);
-  const col=COLORS[draftColor()]||COLORS.negro; pv+=`<polyline points="${P.map(p=>p.x+','+p.y).join(' ')}" fill="none" stroke="${col.o}" stroke-width="3.6" opacity=".6" stroke-linejoin="round"/><polyline points="${P.map(p=>p.x+','+p.y).join(' ')}" fill="none" stroke="${col.c}" stroke-width="2.4" stroke-dasharray="6 3" stroke-linejoin="round"/>`}
+ if(mode==='wire'&&wireDraft){const a=dev(wireDraft.a.d); const P=[tpos(a,wireDraft.a.t),...wireDraft.pts.map(p=>({x:p[0],y:p[1]}))]; const last=P[P.length-1]; const m=snapP(mouseW); const q=+$('#cableShape').value?m:Math.abs(m.x-last.x)>Math.abs(m.y-last.y)?{x:m.x,y:last.y}:{x:last.x,y:m.y}; P.push(q);
+  const preview=cablePath(P,+$('#cableShape').value);
+  const col=COLORS[draftColor()]||COLORS.negro; pv+=`<polyline points="${preview.map(p=>p.x+','+p.y).join(' ')}" fill="none" stroke="${col.o}" stroke-width="3.6" opacity=".6" stroke-linejoin="round"/><polyline points="${preview.map(p=>p.x+','+p.y).join(' ')}" fill="none" stroke="${col.c}" stroke-width="2.4" stroke-dasharray="6 3" stroke-linejoin="round"/>`}
  if(mode==='place'&&placeType){const ws=wallSnap(placeType,mouseW);const d={id:'ghost',type:placeType,x:ws?ws.x:snapP(mouseW).x,y:ws?ws.y:snapP(mouseW).y,r:ws?ws.r:placeRot,st:Array(CAT[placeType].sw||0).fill(false),w:CAT[placeType].dw||120};
   if(ws) pv+=`<line x1="${ws.wall.x1}" y1="${ws.wall.y1}" x2="${ws.wall.x2}" y2="${ws.wall.y2}" stroke="#42a5f5" stroke-width="${ws.wall.th+4}" opacity=".3"/>`;
   pv+=`<g opacity=".6">${deviceSVG(d,{})}</g>`}
@@ -1640,7 +1667,7 @@ const HINTS={
  pan:'Arrastre para desplazar la vista. Rueda para acercar/alejar.',
  wall:'Clic para iniciar el muro y clic en cada esquina · Clic dos veces en el mismo punto, clic derecho o Esc para terminar · Shift: ángulo libre',
  room:'Arrastre para dibujar el espacio (se alinea con los espacios vecinos). Los muros y medidas aparecen solos. Elija el tipo en la paleta izquierda (pestaña Plano).',
- wire:'Clic en un borne o SOBRE UN CABLE (crea una derivación) para iniciar · clics intermedios para doblar el cable · clic en otro borne para terminar · Retroceso: quita el último punto · Esc: cancelar',
+ wire:'Pulse un borne o una punta libre · Marque puntos y pulse Enter para dejar una punta, o elija un borne para conectar · Clic sobre cable: derivar · Esc: cancelar',
  meter:'MULTÍMETRO: clic en un borne para la punta roja y en otro para la punta negra; la lectura aparece abajo a la izquierda. También puede accionar interruptores.',
  calib:'CALIBRAR IMAGEN: haga clic en un extremo de una medida conocida del plano (por ejemplo una cota) y luego en el otro extremo; después escriba la medida real.',
  bgmove:'MOVER IMAGEN: arrastre para alinear el plano de fondo con sus espacios. Esc para terminar.',
@@ -2008,12 +2035,41 @@ function splitWire(w,p){
  const j={id:uid(),type:'derivacion',x:q.x,y:q.y,r:0,st:[],c:w.c||null};
  const base={color:w.color,gauge:w.gauge,role:w.role,c:w.c,pole:w.pole,fixedColor:w.fixedColor,customRoute:w.customRoute};
  state.devices.push(j); state.wires=state.wires.filter(x=>x!==w);
- state.wires.push({id:uid(),...base,a:w.a,b:{d:j.id,t:'J'},pts:w.pts.slice(0,pr.i-1)},{id:uid(),...base,a:{d:j.id,t:'J'},b:w.b,pts:w.pts.slice(pr.i-1)});
+ const route=w.bend?wirePts(w).slice(1,-1).map(p=>[p.x,p.y]):w.pts;
+ state.wires.push({id:uid(),...base,a:w.a,b:{d:j.id,t:'J'},pts:route.slice(0,pr.i-1)},{id:uid(),...base,a:{d:j.id,t:'J'},b:w.b,pts:route.slice(pr.i-1)});
  return j;
 }
 function startBranch(w,p){pushUndo();sel.clear();const j=splitWire(w,p);if(mode!=='wire')setMode('wire');wireDraft={a:{d:j.id,t:'J'},pts:[],color:w.color,gauge:w.gauge,fromBranch:true};changed();
  toast(`Derivación creada en el cable ${COLORS[w.color].n.toLowerCase()}. Ahora haga clic en el borne de destino (o en otro cable).`)}
+function leaveTip(){
+ if(!wireDraft?.pts.length)return;
+ const [x,y]=wireDraft.pts.at(-1);
+ const tip={id:uid(),type:'punta',x,y,r:0,st:[]};
+ const before=ser();
+ state.devices.push(tip);
+ wireDraft.pts.pop();
+ wireClick({hit:'term',id:tip.id,t:'J',before});
+ toast('Punta guardada. Pulse el círculo con Cable para continuar.');
+}
+function resumeTip(tip){
+ const wire=wiresAt(tip.id,'J')[0];
+ if(!wire)return;
+ if(mode!=='wire')setMode('wire');
+ $('#cableShape').value=String(wire.bend||0);
+ wireDraft={a:{d:tip.id,t:'J'},pts:[],color:wire.color,gauge:wire.gauge,resume:wire.id};
+ renderOv();
+}
 function wireClick(H,ps,p){
+ if(['term','dev'].includes(H.hit)&&dev(H.id)?.type==='punta'){
+  if(!wireDraft)return resumeTip(dev(H.id));
+  if(!H.before)return toast('Para unir dos cables, pulse sobre el tramo donde desea el empalme.');
+ }
+ if(wireDraft?.resume){
+  const original=wireById(wireDraft.resume);
+  if(!original){wireDraft=null;renderOv();return}
+  if(H.hit==='wire'&&original.id===H.id)return;
+  if(H.hit==='term'&&original.a.d===H.id&&original.a.t===H.t)return;
+ }
  let preSplit=null;
  if(H.hit==='wire'){const w=wireById(H.id); if(!w) return;
   if(!wireDraft) return startBranch(w,p||ps);
@@ -2023,16 +2079,40 @@ function wireClick(H,ps,p){
   const end={d:H.id,t:H.t};
   if(!wireDraft){const ws=tType(dev(H.id),H.t)==='j'?wiresAt(H.id,H.t):[];wireDraft={a:end,pts:[],color:ws[0]&&ws[0].color,gauge:ws[0]&&ws[0].gauge};renderOv();return}
   if(end.d===wireDraft.a.d&&end.t===wireDraft.a.t) return;
-  if(!wireDraft.fromBranch) pushUndo(); if(preSplit) undoS[undoS.length-1]=preSplit;
+  if(!wireDraft.fromBranch){
+   pushUndo();
+   if(preSplit||H.before)undoS[undoS.length-1]=preSplit||H.before;
+  }
   const da=dev(wireDraft.a.d), db=dev(end.d);
   const color=draftColor(tType(db,end.t));
   const cid=(da.c&&circ(da.c)?da.c:null)||(db.c&&circ(db.c)?db.c:null);
   const w={id:uid(),a:wireDraft.a,b:end,pts:wireDraft.pts,color,gauge:wireDraft.gauge||(cid?circ(cid).gauge:settings.gauge),c:cid};
-  if(!w.pts.length) w.pts=wireRoute(w.a,end,0);
-  state.wires.push(w); wireDraft=null; sel=new Set(['w:'+w.id]); changed(); return;
+  const bend=+$('#cableShape').value;
+  const previous=wireDraft.resume&&wireById(wireDraft.resume);
+  if(previous){
+   // El trazo guardado permanece intacto hasta confirmar la extensión.
+   if((previous.bend||0)!==bend){
+    const first=wirePts(previous).slice(1);
+    const extension=cablePath(wireNodes(w),bend).slice(1,-1);
+    previous.pts=first.concat(extension).map(p=>[p.x,p.y]);
+   }else previous.pts.push([da.x,da.y],...w.pts);
+   previous.b=end;
+   previous.customRoute=true;
+   previous.c=previous.c||cid;
+   state.devices=state.devices.filter(d=>d!==da);
+  }else{
+   if(!w.pts.length&&!bend&&!H.before)w.pts=wireRoute(w.a,end,0);
+   else w.customRoute=true;
+   state.wires.push(w);
+  }
+  const result=previous||w;
+  result.bend=previous&&(previous.bend||0)!==bend?0:bend;
+  wireDraft=null;
+  sel=new Set(['w:'+result.id]);
+  changed(); return;
  }
  if(wireDraft){const a=dev(wireDraft.a.d);const P=wireDraft.pts;const last=P.length?{x:P[P.length-1][0],y:P[P.length-1][1]}:tpos(a,wireDraft.a.t);
-  const q=Math.abs(ps.x-last.x)>Math.abs(ps.y-last.y)?[ps.x,last.y]:[last.x,ps.y]; P.push(q); renderOv(); return}
+  const q=+$('#cableShape').value?[ps.x,ps.y]:Math.abs(ps.x-last.x)>Math.abs(ps.y-last.y)?[ps.x,last.y]:[last.x,ps.y]; if(q[0]!==last.x||q[1]!==last.y)P.push(q); renderOv(); return}
  toast('Haga clic sobre un borne (tornillo dorado, plateado o verde) para iniciar el cable.');
 }
 const wrapEl=$('#wrap');
@@ -2110,6 +2190,7 @@ window.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&reviewFocus){returnToReview();return}
  if(e.key==='Escape'&&editor.dataset.panel){showCompactPanel('');return}
  if(e.key==='Escape'){if(wireDraft||wallDraft){wireDraft=null;wallDraft=null;renderOv()}else{setMode('select');sel.clear();render();renderSide()}return}
+ if(e.key==='Enter'&&wireDraft){e.preventDefault();leaveTip();return}
  if(e.key==='Delete'){delSel();return}
  if(e.key==='Backspace'){if(mode==='wire'&&wireDraft){wireDraft.pts.pop();renderOv()}else delSel();e.preventDefault();return}
  const k=e.key.toLowerCase();
@@ -2126,7 +2207,13 @@ window.addEventListener('keyup',e=>{if(e.key===' ')spaceDown=false;if(e.key==='A
 // =====================================================================
 //  Acciones de edición
 // =====================================================================
-function changed(undoable){if(SANDBOX)return;clearReview(); if(V3.open){if(v3Sig()!==V3.sig)v3Build();else v3Sim()}syncFases();advanceSimulation();saveLocal();render();renderSide()}
+function changed(undoable){if(SANDBOX)return;
+ if(state.devices.some(d=>d.type==='punta')){
+  const ends=new Set(state.wires.map(w=>w.b.d));
+  state.devices=state.devices.filter(d=>d.type!=='punta'||ends.has(d.id));
+ }
+ if(wireDraft&&!dev(wireDraft.a.d))wireDraft=null;
+ clearReview(); if(V3.open){if(v3Sig()!==V3.sig)v3Build();else v3Sim()}syncFases();advanceSimulation();saveLocal();render();renderSide()}
 function delSel(){
  if(!sel.size) return; pushUndo();
  sel.forEach(k=>{if(k[0]!=='d')return;const d=dev(k.slice(2));if(!d||d.type!=='derivacion')return;const ws=wiresAt(d.id,'J');if(ws.length!==2)return;const [w1,w2]=ws;
@@ -2198,7 +2285,7 @@ function ctxMenu(e,H,p){
   }
   const w=key[0]==='w'&&wireById(key.slice(2));
   if(w) items.push({t:'⑂ Derivar un cable desde aquí',f:()=>startBranch(w,p)});
-  if(w) items.push({t:'↳ Ruta por los muros',f:()=>upd(()=>rerouteWire(w))},{t:'↺ Rehacer todas las rutas por los muros',f:rerouteAll},{t:'／ Línea recta',f:()=>upd(()=>{w.pts=[];w.customRoute=true})});
+  if(w) items.push({t:'↳ Ruta por los muros',f:()=>upd(()=>rerouteWire(w))},{t:'↺ Rehacer todas las rutas por los muros',f:rerouteAll},{t:'／ Línea recta',f:()=>upd(()=>{w.pts=[];w.bend=0;w.customRoute=true})});
   const r=key[0]==='r'&&state.rooms.find(x=>x.id===key.slice(2));
   if(r) items.push({t:'🧱 Muros automáticos',f:()=>{sideTab='prop';renderSide();upd(()=>r.autoWalls=true)}},{t:'🔌 Tomas automáticas',f:()=>{pushUndo();const n=undoS.length;autoOutlets(r);undoS.length=n;changed()}},{t:'💡 Luz con interruptor',f:()=>{pushUndo();const n=undoS.length;lightWithSwitch(r);undoS.length=n;changed()}},{t:'⚙ Cablear este espacio',f:()=>autoWireAll(r)});
   items.push({sep:1},{t:'🗑 Eliminar',k:'Supr',f:delSel});
@@ -2210,7 +2297,27 @@ function ctxMenu(e,H,p){
 }
 function setViewC(id){clearReview();settings.viewC=id||'';$('#viewC').dataset.sig='';render();renderSide()}
 // ---------- diseño automático por espacio ----------
-function roomEdges(r){return [{ax:'h',c:r.y,a:r.x,b:r.x+r.w,n:[0,1]},{ax:'v',c:r.x+r.w,a:r.y,b:r.y+r.h,n:[-1,0]},{ax:'h',c:r.y+r.h,a:r.x,b:r.x+r.w,n:[0,-1]},{ax:'v',c:r.x,a:r.y,b:r.y+r.h,n:[1,0]}]}
+function roomBoundary(r){return [{ax:'h',c:r.y,a:r.x,b:r.x+r.w,n:[0,1]},{ax:'v',c:r.x+r.w,a:r.y,b:r.y+r.h,n:[-1,0]},{ax:'h',c:r.y+r.h,a:r.x,b:r.x+r.w,n:[0,-1]},{ax:'v',c:r.x,a:r.y,b:r.y+r.h,n:[1,0]}]}
+const sideNames=['Superior','Derecha','Inferior','Izquierda'];
+function roomOpenings(){
+ return state.rooms.flatMap(r=>r.autoWalls===false||!r.openSides?[]:
+  roomBoundary(r).filter((e,i)=>r.openSides&(1<<i)));
+}
+function roomEdges(r,openings=roomOpenings()){
+ // Una abertura también recorta el tramo coincidente del recinto vecino.
+ let edges=roomBoundary(r);
+ for(const gap of openings){
+  edges=edges.flatMap(e=>{
+   if(e.ax!==gap.ax||Math.abs(e.c-gap.c)>.05||gap.b<=e.a||gap.a>=e.b)return [e];
+   const parts=[];
+   if(gap.a>e.a)parts.push({...e,b:gap.a});
+   if(gap.b<e.b)parts.push({...e,a:gap.b});
+   return parts;
+  });
+ }
+ return edges;
+}
+
 const edgePt=(e,t,inset)=>e.ax==='h'?{x:t,y:e.c+e.n[1]*inset}:{x:e.c+e.n[0]*inset,y:t};
 function doorsOn(e){return state.devices.filter(d=>CAT[d.type].open&&d.type!=='ventana'&&Math.abs((e.ax==='h'?d.y:d.x)-e.c)<12&&(e.ax==='h'?d.x:d.y)>=e.a-5&&(e.ax==='h'?d.x:d.y)<=e.b+5).map(d=>({d,at:e.ax==='h'?d.x:d.y,w:d.w||CAT[d.type].dw||90}))}
 function roomDoors(r){return roomEdges(r).flatMap(e=>doorsOn(e).map(o=>({...o,e})))}
@@ -2228,7 +2335,7 @@ function autoOutlets(r,quiet){
   if(!have().length){const e=roomEdges(r).map(e=>({e,iv:free(e)})).filter(x=>x.iv.length).sort((a,b)=>(b.e.b-b.e.a)-(a.e.b-a.e.a))[0];
    if(e){const [x,y]=e.iv.sort((a,b)=>(b[1]-b[0])-(a[1]-a[0]))[0];made.push(newDev(type,edgePt(e.e,(x+y)/2,25)))}}
  } else if(r.type==='pasillo'){
-  if(!have().length&&Math.max(r.w,r.h)>=300){const e=roomEdges(r).sort((a,b)=>(b.b-b.a)-(a.b-a.a))[0],iv=free(e)[0];if(iv)made.push(newDev(type,edgePt(e,(iv[0]+iv[1])/2,25)))}
+  if(!have().length&&Math.max(r.w,r.h)>=300){const e=roomEdges(r).sort((a,b)=>(b.b-b.a)-(a.b-a.a))[0],iv=e&&free(e)[0];if(iv)made.push(newDev(type,edgePt(e,(iv[0]+iv[1])/2,25)))}
  } else {
   const step=r.type==='cocina'?120:360;
   roomEdges(r).forEach(e=>free(e).forEach(([x,y])=>{const L=y-x,n=Math.max(L>=150||r.type==='cocina'?1:0,Math.ceil(L/step));for(let k=0;k<n;k++){const t=x+(k+.5)*L/n,p=edgePt(e,t,25);if(!tooClose(p))made.push(newDev(type,p))}}));
@@ -2238,6 +2345,7 @@ function autoOutlets(r,quiet){
  return made;
 }
 function lightWithSwitch(r,existing,quiet){
+ if(!roomEdges(r).length){if(!quiet)toast('Restaure una pared para colocar el interruptor.');return []}
  const made=[]; let lights=existing?[existing]:devsIn(r).filter(d=>isLight(d)&&d.type!=='timbre');
  if(devsIn(r).some(d=>SWITCHES.includes(d.type)&&d.type!=='int_toma'&&d!==existing)){if(!quiet)toast(`${r.name} ya tiene interruptor.`);return []}
  if(!lights.length){const l={id:uid(),type:r.type==='bano'?'led':'bombillo',x:sn(r.x+r.w/2),y:sn(r.y+r.h/2),r:0,st:[],va:CAT[r.type==='bano'?'led':'bombillo'].va};state.devices.push(l);l.c=defaultCircuit(l);lights=[l];made.push(l)}
@@ -2245,7 +2353,7 @@ function lightWithSwitch(r,existing,quiet){
  if(doors.length>2){let best=[doors[0],doors[1]],bd=-1;doors.forEach((a,i)=>doors.slice(i+1).forEach(b=>{const q=dist(a.d,b.d);if(q>bd){bd=q;best=[a,b]}}));doors=best}
  const pos=[];
  doors.forEach(o=>{const e=o.e;let t=null;for(const sg of [1,-1]){const q=o.at+sg*(o.w/2+22);if(q>e.a+20&&q<e.b-20){t=q;break}}if(t==null)t=clamp(o.at+o.w/2+22,e.a+20,e.b-20);pos.push(edgePt(e,t,25))});
- if(!pos.length){const e=roomEdges(r)[0];pos.push(edgePt(e,e.a+45,25))}
+ if(!pos.length){const e=roomEdges(r)[0];pos.push(edgePt(e,e.a+Math.min(45,(e.b-e.a)/2),25))}
  const types=pos.length===1?['int_sencillo']:pos.map((_,i)=>i===0||i===pos.length-1?'int_conmutable':'int_cruce');
  const sws=pos.map((p,i)=>newDev(types[i],p)); made.push(...sws);
  if(getPanel()){const n=undoS.length;autoConnect([...lights,...sws].map(d=>d.id),true);undoS.length=n}
@@ -2388,7 +2496,7 @@ function route(A,B,off){
  const M=Math.round((A.y+(B.y-A.y)/2+off)/2.5)*2.5;
  return [[A.x,M],[B.x,M]];
 }
-function rerouteWire(w){w.pts=wireRoute(w.a,w.b,OFF[w.role]||0);delete w.customRoute}
+function rerouteWire(w){w.bend=0;w.pts=wireRoute(w.a,w.b,OFF[w.role]||0);delete w.customRoute}
 function rerouteAll(){pushUndo();state.wires.forEach(rerouteWire);changed();toast('Todos los cables se volvieron a trazar por los muros.')}
 function defaultCircuits(){
  ['iluminacion','tomas','cocina','cocina','lavanderia','bano'].forEach(k=>addCircuit(k));
@@ -2575,6 +2683,15 @@ function autoConnect(ids,silent){
 // =====================================================================
 function check(){
  const out=[], E=(m,ref)=>out.push({l:'error',m,ref}), W=(m,ref,drop)=>out.push({l:'warn',m,ref,drop}), I=(m,ref)=>out.push({l:'info',m,ref});
+ const pending=state.wires.filter(w=>dev(w.b.d)?.type==='punta');
+ if(pending.length){
+  const live=simulate().live;
+  for(const w of pending){
+   const ref='d:'+w.b.d,info=COLORS[w.color].n+' '+w.gauge+' AWG';
+   if(live.has(w.id))E('Punta libre con tensión en la simulación · '+cName(live.get(w.id))+' · '+info+'. Revise la conexión.',ref);
+   else W('Punta libre · '+info+'. Continúe el cable o elimínelo antes de finalizar.',ref);
+  }
+ }
  const panel=getPanel(),board=PNL(),supplyInfo=supply(),boardRef=panel?'d:'+panel.id:undefined;
  if(panel){
   if(+board.busA>0&&state.mainA>+board.busA)E(`El totalizador de ${state.mainA} A supera el barraje de ${board.busA} A.`,boardRef);
@@ -2838,20 +2955,30 @@ function keepPurchase(oldKey,c){
 }
 function materials(){
  const devs={}, boxes={}, brk={}, cab={};
- state.devices.forEach(d=>{const C=CAT[d.type];if(C.arch)return;const nm=d.type==='tablero'?panelDesc():C.n;devs[nm]=(devs[nm]||0)+1;if(C.box)boxes[C.box]=(boxes[C.box]||0)+1});
+ state.devices.forEach(d=>{const C=CAT[d.type];if(C.arch||d.type==='punta')return;const nm=d.type==='tablero'?panelDesc():C.n;devs[nm]=(devs[nm]||0)+1;if(C.box)boxes[C.box]=(boxes[C.box]||0)+1});
  state.circuits.forEach(c=>{const k=protectionLabel(c);brk[k]=(brk[k]||0)+1}); brk[`Totalizador ${mainPoles()} ${state.mainA} A`]=1;
  const hOf=d=>{const h=CAT[d.type].h||'';if(/Techo/.test(h))return 2.4;const m=h.match(/([\d,]+)\s*m/);return m?parseFloat(m[1].replace(',','.')):1.2};
  state.wires.forEach(w=>{const da=dev(w.a.d),db=dev(w.b.d);
-  const drop=d=>d.type==='tablero'?1.0:d.type==='varilla'?0.5:Math.max(.3,2.4-hOf(d)+.3);
+  const drop=d=>d.type==='punta'?0:d.type==='tablero'?1.0:d.type==='varilla'?0.5:Math.max(.3,2.4-hOf(d)+.3);
   const L=wireLen(w)/100+drop(da)+drop(db); const k=`${w.gauge} AWG ${COLORS[w.color].n}`; cab[k]=(cab[k]||0)+L});
  Object.keys(cab).forEach(k=>cab[k]=Math.ceil(cab[k]*1.1));
  const tub={}; if(state.wires.length){const runs=conduits();runs.forEach(r=>{if(r.pipe)tub[r.pipe]=(tub[r.pipe]||0)+r.len});
   const drops=state.devices.filter(d=>isElec(d)||isComm(d)).reduce((s,d)=>s+(/Techo/.test(CAT[d.type].h||'')?0.3:2.0),0); tub['½"']=(tub['½"']||0)+drops;
-  const ends=[]; runs.forEach(r=>[r.a,r.b].forEach(t=>ends.push({ax:r.ax,p:conduitPoint(r,t)})));
+  // Los puntos de muestreo de una curva no son accesorios de tubería.
+  const ends=[];
+  runs.filter(r=>r.ws.some(w=>!w.bend)).forEach(r=>[r.a,r.b].forEach(t=>ends.push({ax:r.ax,p:conduitPoint(r,t)})));
+  const arcs=new Set();
+  for(const w of state.wires.filter(w=>w.bend)){
+   const nodes=wireNodes(w);
+   for(let i=1;i<nodes.length;i++){
+    const mid=cablePoint(nodes[i-1],nodes[i],w.bend,.5);
+    arcs.add([mid.x,mid.y].map(v=>Math.round(v/10)).join(','));
+   }
+  }
   const cl=[]; ends.forEach(e=>{const k=cl.find(c=>dist(c.p,e.p)<20);if(k)k.ax.add(e.ax);else cl.push({p:e.p,ax:new Set([e.ax])})});
   const corners={size:cl.filter(c=>c.ax.size>1).length};
   Object.keys(tub).forEach(k=>{const m=Math.ceil(tub[k]*1.1);tub[`Tubo PVC ${k} – ${m} m (${Math.ceil(m/3)} tubos de 3 m)`]=Math.ceil(m/3);delete tub[k]});
-  tub['Curvas PVC (aprox.)']=corners.size+state.devices.filter(d=>isElec(d)).length; tub['Adaptadores terminales (aprox.)']=state.devices.filter(d=>isElec(d)||isComm(d)).length*2}
+  tub['Curvas PVC (aprox.)']=corners.size+arcs.size+state.devices.filter(d=>isElec(d)).length; tub['Adaptadores terminales (aprox.)']=state.devices.filter(d=>isElec(d)||isComm(d)).length*2}
  return {dev:devs,boxes,brk,cab,tub};
 }
 
@@ -2959,6 +3086,11 @@ function sideProp(B,nE){
  }));
 }
 function propDevice(B,d){
+ if(d.type==='punta'){
+  B.innerHTML='<h3>Punta libre</h3><p>Conductor pendiente de conexión.</p><button class="btn" id="resumeTip">Continuar cable</button>';
+  $('#resumeTip').onclick=()=>resumeTip(d);
+  return;
+ }
  const C=CAT[d.type]; let h=`<h3>${thumb(d.type,46)} ${esc(C.n)}</h3>`;
  if(C.arch){
   if(d.type==='nota') h+=`<label style="color:var(--mu)">Texto</label><textarea id="dTxt" rows="4" style="width:100%;border:1px solid #c9d1db;border-radius:4px;padding:5px;font:inherit">${esc(d.text||'')}</textarea>`+row('Tamaño',`<div class="rchips">${[10,14,20,28].map(f=>`<button data-fs="${f}" class="${f==(d.fs||14)?'on':''}">${f}</button>`).join('')}</div>`);
@@ -2997,6 +3129,7 @@ function propWire(B,w){
  h+=row('Color',Object.entries(COLORS).map(([k,c])=>`<span class="sw ${k===w.color?'on':''}" data-wc="${k}" title="${c.n}" style="background:${c.stripe?`repeating-linear-gradient(45deg,${c.c} 0 4px,${c.stripe} 4px 8px)`:c.c}"></span>`).join(' '));
  h+=row('Calibre',`<select id="wG">${GAUGES.map(g=>`<option ${g===w.gauge?'selected':''} value="${g}">${g} AWG (${AMP[g]} A)</option>`).join('')}</select>`);
  h+=row('Circuito',`<select id="wC">${circuitOptions(w.c)}</select>`);
+ h+=row('Trazado','<select id="wShape">'+$('#cableShape').innerHTML+'</select>');
  h+=row('Longitud en planta',f1(wireLen(w)/100)+' m');
  h+=row('Desde',describeEnd(w.a))+row('Hasta',describeEnd(w.b));
  if(w.role) h+=row('Función',{fase:'Fase',neutro:'Neutro',tierra:'Tierra de protección',retorno:'Retorno (del interruptor a la luz)',viajero:'Viajero (entre conmutables)',spt:'Conductor de puesta a tierra'}[w.role]);
@@ -3004,10 +3137,12 @@ function propWire(B,w){
  h+=`<div class="note">Arrastre los puntos blancos para mover los dobleces; arrastre los puntos azules (centro de cada tramo) para crear un doblez nuevo; doble clic en un doblez lo borra.</div>`;
  B.innerHTML=h;
  B.querySelectorAll('[data-wc]').forEach(el=>el.onclick=()=>upd(()=>{w.color=el.dataset.wc;w.fixedColor=true}));
+ $('#wShape').value=String(w.bend||0);
+ $('#wShape').onchange=e=>upd(()=>{w.bend=+e.target.value;w.customRoute=true});
  $('#wG').onchange=e=>upd(()=>w.gauge=e.target.value);
  $('#wC').onchange=e=>upd(()=>w.c=e.target.value||null);
  $('#wR').onclick=()=>upd(()=>rerouteWire(w));
- $('#wS').onclick=()=>upd(()=>{w.pts=[];w.customRoute=true});
+ $('#wS').onclick=()=>upd(()=>{w.pts=[];w.bend=0;w.customRoute=true});
  $('#wD').onclick=delSel;
 }
 function propRoom(B,r){
@@ -3017,7 +3152,14 @@ function propRoom(B,r){
   row('Ancho (m)',`<input id="rW" type="number" step=".05" value="${r.w/100}">`)+row('Largo (m)',`<input id="rH" type="number" step=".05" value="${r.h/100}">`)+
   row('Área',f1(r.w*r.h/1e4)+' m²')+row('Perímetro',f1(2*(r.w+r.h)/100)+' m')+
   row('Contiene',`${ds.filter(isLight).length} luces · ${ds.filter(isOutlet).length} tomas · ${ds.filter(d=>SWITCHES.includes(d.type)&&d.type!=='int_toma').length} interruptores`);
- h+=`<div class="btnrow"><label style="display:flex;align-items:center;gap:6px;width:100%"><input type="checkbox" id="rAW" ${r.autoWalls!==false?'checked':''}> Muros automáticos alrededor de este espacio</label><button class="btn" id="rTomas">🔌 Tomas automáticas</button><button class="btn" id="rLuz">💡 Luz con interruptor</button><button class="btn" id="rAuto">⚙ Cablear este espacio</button><button class="btn danger" id="rD">Eliminar</button></div>`;
+ h+=`<div class="btnrow"><label style="display:flex;align-items:center;gap:6px;width:100%"><input type="checkbox" id="rAW" ${r.autoWalls!==false?'checked':''}> Muros automáticos alrededor de este espacio</label></div>`;
+ if(r.autoWalls!==false){
+  h+=`<fieldset style="border:0;margin:8px 0;padding:0"><legend>Paredes del espacio</legend>
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0">
+   ${sideNames.map((name,i)=>`<label><input type="checkbox" data-room-side="${i}" ${r.openSides&(1<<i)?'':'checked'}> ${name}</label>`).join('')}
+   </div><div class="note">Desmarque un lado para abrirlo. Si es compartido, se abre también en el espacio vecino. Vuelva a marcarlo aquí para restaurarlo.</div></fieldset>`;
+ }
+ h+=`<div class="btnrow"><button class="btn" id="rTomas">🔌 Tomas automáticas</button><button class="btn" id="rLuz">💡 Luz con interruptor</button><button class="btn" id="rAuto">⚙ Cablear este espacio</button><button class="btn danger" id="rD">Eliminar</button></div>`;
  h+=`<div class="note">${{bano:'Baño: tomas con GFCI, circuito de 20 A propio, luz con interruptor fuera de la zona de la ducha.',cocina:'Cocina: mínimo 2 circuitos de 20 A para pequeños artefactos; tomas del mesón con GFCI.',lavadero:'Lavadero: circuito de 20 A exclusivo y toma con GFCI.',exterior:'Exterior: tomas con GFCI y tapa a prueba de intemperie.',garaje:'Garaje: tomas con GFCI.'}[r.type]||'Espacio habitable: ningún punto de pared a más de 1,80 m de un tomacorriente y al menos una salida de iluminación controlada por interruptor.'}</div>`;
  B.innerHTML=h;
  $('#rN').onchange=e=>upd(()=>r.name=e.target.value);
@@ -3027,6 +3169,13 @@ function propRoom(B,r){
  $('#rD').onclick=delSel; $('#rAuto').onclick=()=>autoWireAll(r);
  $('#rTomas').onclick=()=>{pushUndo();const n=undoS.length;autoOutlets(r);undoS.length=n;changed()};
  $('#rLuz').onclick=()=>{pushUndo();const n=undoS.length;lightWithSwitch(r);undoS.length=n;changed()};
+ B.querySelectorAll('[data-room-side]').forEach(input=>{
+  input.onchange=()=>upd(()=>{
+   const bit=1<<Number(input.dataset.roomSide);
+   r.openSides=input.checked?r.openSides&~bit:r.openSides|bit;
+   if(!r.openSides)delete r.openSides;
+  });
+ });
  $('#rAW').onchange=e=>upd(()=>r.autoWalls=e.target.checked);
  const _rw=()=>upd(()=>{const P=[[r.x,r.y],[r.x+r.w,r.y],[r.x+r.w,r.y+r.h],[r.x,r.y+r.h]];for(let i=0;i<4;i++){const a=P[i],b=P[(i+1)%4];if(!state.walls.some(w=>(w.x1===a[0]&&w.y1===a[1]&&w.x2===b[0]&&w.y2===b[1])||(w.x1===b[0]&&w.y1===b[1]&&w.x2===a[0]&&w.y2===a[1])))state.walls.push({id:uid(),x1:a[0],y1:a[1],x2:b[0],y2:b[1],th:12})}});
 }
@@ -3967,6 +4116,8 @@ function help(){
  <p><button class="btn pri" onclick="tourStart()">▶ Recorrido rápido (1 minuto)</button></p>
  <p style="background:#fff8e1;border:1px solid #ffe082;border-radius:6px;padding:8px">¿No conoce un término (COM, S1, viajero, retorno, tándem…)? Abra <b>📖 Guías y glosario</b> en la barra superior: tiene guías paso a paso de las instalaciones más comunes con un botón para insertarlas en su plano y probarlas.</p>
  <h3>Atajos</h3><p>V seleccionar · M muro · H espacio · C cable · S simular · R rotar · Supr eliminar · Ctrl+Z / Ctrl+Y deshacer / rehacer · Ctrl+C / Ctrl+V copiar y pegar (donde esté el ratón) · Ctrl+D duplicar · Flechas mover fino (Shift: 50 cm) · Ctrl+S guardar · Rueda zoom · Espacio+arrastrar desplazar · Esc terminar.</p>
+ <h3>Curvas y puntas libres</h3><p>En <b>Cable</b>, elija Recto o una de las dos curvas. Pulse un borne y marque puntos de paso. Para interrumpir el recorrido, use <b>Dejar punta</b> o Enter después de marcar el último punto. La punta aparece en Revisión y se guarda con el plano. Pulse su círculo con Cable para continuar hasta otro borne o cable. Esc cancela la prolongación. En Propiedades puede cambiar el trazado de un cable existente.</p>
+ <h3>Espacios abiertos</h3><p>En Plano, seleccione el interior de un espacio. En Paredes del espacio, desmarque el lado que desea abrir. Los aparatos, puertas y ventanas se conservan para que pueda reubicarlos.</p>
  <h3>Derivaciones (empalmes)</h3><p>Con <b>〰 Cable</b>, haga clic <b>sobre un cable existente</b>: se crea un empalme ⊗ y desde ahí sale un cable nuevo del mismo color y calibre (por ejemplo, del neutro principal se desprende el neutro de otra luz). También puede terminar un cable sobre otro cable, o usar clic derecho → «Derivar un cable desde aquí». Si borra una derivación que solo une dos tramos, el cable se vuelve a unir.</p>
  <h3>Simulación interactiva</h3><p>En <b>▶ Simular</b>: accione interruptores, mantenga presionado el pulsador para que suene el timbre, haga clic en los <b>tomacorrientes para conectar aparatos</b> (TV, licuadora, plancha…) y en la ducha o la estufa para encenderlas. Abra el <b>🗄 Tablero</b> (tecla T) para ver los tacos reales, el medidor de energía y la corriente de cada circuito. Si conecta demasiados aparatos, los cables se ponen naranja y el taco <b>se dispara por sobrecarga</b>. Un taco disparado se rearma bajándolo a OFF y luego subiéndolo a ON. En riel DIN asigne la fase en Tablero. En modelos enchufables con dos líneas, la fase depende de la fila.</p>
  <h3>🧊 Vista 3D</h3><p>Botón <b>🧊 3D</b> (tecla 3): la casa en 3D. <b>🔄 Girar</b> para verla desde afuera (arrastre y rueda), <b>🚶 Caminar</b> para recorrerla (W A S D o flechas, ratón para mirar, Esc para salir), <b>🌙 Noche</b> para ver qué luces quedaron encendidas en la simulación y <b>▭ Muros bajos</b> para ver por encima de las paredes. Haga clic en un interruptor en 3D para accionarlo.</p>
@@ -4337,7 +4488,7 @@ function v3Build(){
   if(d.type==='sofa'){const bk=local2w(d,0,-fh/2+10);S.add(v3Box(fw/100,.45,.2,v3m(0x78909c),bk.x/100,.8,bk.y/100,-(d.r||0)*Math.PI/180))}});
  // aparatos eléctricos
  const white=v3m(0xf7f7f5,{roughness:.5}), dark=v3m(0x263238), brass=v3m(0xc9a227,{metalness:.6,roughness:.4});
- state.devices.forEach(d=>{const C=CAT[d.type]; if(C.arch) return;
+ state.devices.forEach(d=>{const C=CAT[d.type]; if(C.arch||d.type==='punta') return;
   if(CEIL.includes(d.type)){const x=d.x/100,z=d.y/100,gr=new THREE.Group();gr.position.set(x,(V3.low?1.0:2.4)-.02,z);S.add(gr);
    let glow;
    if(d.type==='bombillo'){gr.add(v3Box(.12,.03,.12,white,0,0,0));const sock=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,.08,12),v3m(0xb0bec5));sock.position.y=-.05;gr.add(sock);glow=new THREE.Mesh(new THREE.SphereGeometry(.065,20,14),v3m(0xf5f5f0,{emissive:0xffd27a,emissiveIntensity:0,roughness:.2}));glow.position.y=-.14;gr.add(glow)}
@@ -5412,6 +5563,8 @@ new ResizeObserver(([entry])=>{
  if(V3.open)v3Size();
 }).observe($('#wrap'));
 $('#projName').onchange=e=>{state.name=e.target.value;changed()};
+$('#leaveTip').onclick=leaveTip;
+$('#cableShape').onchange=()=>renderOv();
 $('#gaugeSel').onchange=e=>settings.gauge=e.target.value;
 $('#autoColor').onchange=e=>settings.autoColor=e.target.checked;
 $('#showLabels').onchange=e=>{settings.showLabels=e.target.checked;render()};

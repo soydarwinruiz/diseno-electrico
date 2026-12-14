@@ -16,6 +16,13 @@ El instalador no está firmado digitalmente. Puede comprobar el SHA-256 del arch
 
 ## Funciones
 
+### Cableado y espacios abiertos en v2.9.0
+
+- En **Cable**, elija **Recto** o uno de los dos sentidos de curva. Marque los puntos de paso y termine en un borne. Para cambiar un cable existente, selecciónelo y elija **Propiedades → Trazado**.
+- Para seguir después, marque un punto y pulse **Dejar punta** o **Enter**. El círculo discontinuo queda guardado con el proyecto. Con **Cable**, pulse el círculo para continuar. **Esc** descarta el tramo en curso. **Revisión** señala las puntas pendientes y las que tienen tensión en la simulación.
+- En **Plano**, seleccione el interior del espacio. En **Paredes del espacio**, desmarque un lado para abrirlo y vuelva a marcarlo para cerrarlo. Si hay otro espacio al lado, se abre el tramo compartido. Revise las puertas, ventanas y aparatos que quedan en el plano.
+- Si ya usa el lanzador 2.8, abra **Ayuda → Actualizaciones**, busque la nueva versión y pulse **Guardar y actualizar**.
+
 ### Revisión de circuitos y mediciones en v2.7.1
 
 - En **Propiedades → Circuito**, una toma o carga bipolar con conexiones automáticas compatibles se reconecta al nuevo circuito. **Ctrl+Z** deshace el traslado. Si hay conexiones manuales, controles asociados o cables personalizados que impiden el traslado, el programa conserva la asignación y muestra un aviso. En **Revisión** puede localizar diferencias entre el circuito declarado y la alimentación dibujada.

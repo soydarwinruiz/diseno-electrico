@@ -814,6 +814,84 @@ prueba('Vista 3D: se construye y dibuja',async b=>{
  return p;
 });
 
+prueba('2.9 · guardar, prolongar y derivar un cable curvo',async b=>{
+ const p=await abrir(b,{sample:false});
+ await p.evaluate(()=>{
+  state=newState();
+  newDev('toma_doble',{x:100,y:100});
+  newDev('toma_doble',{x:450,y:200});
+  setMode('wire');
+ });
+ await p.selectOption('#cableShape','1');
+ await p.evaluate(()=>{
+  wireClick({hit:'term',id:state.devices[0].id,t:'F'});
+  wireClick({},{x:250,y:150});
+ });
+ await p.click('#leaveTip');
+ const saved=await p.evaluate(()=>{
+  adoptState(JSON.parse(ser()));
+  const w=state.wires[0],tip=dev(w.b.d);
+  return [tip.type,tip.x,tip.y,check().some(i=>i.ref==='d:'+tip.id&&i.m.includes('Punta libre')),
+   wireLen(w)>dist(...wireNodes(w))];
+ });
+ assert.deepEqual(saved,['punta',250,150,true,true]);
+ const result=await p.evaluate(()=>{
+  const original=state.wires[0];
+  wireClick({hit:'term',id:original.b.d,t:'J'});
+  wireClick({hit:'term',id:state.devices[1].id,t:'F'});
+  const connected=state.wires.length===1&&state.devices.length===2&&original.b.d===state.devices[1].id;
+  undo();
+  const restored=dev(state.wires[0].b.d).type;
+  redo();
+  const w=state.wires[0],length=wireLen(w);
+  splitWire(w,wirePts(w)[8]);
+  return [connected,restored,state.wires.length,Math.abs(state.wires.reduce((sum,x)=>sum+wireLen(x),0)-length)<1];
+ });
+ assert.deepEqual(result,[true,'punta',2,true]);
+ return p;
+});
+
+prueba('2.9 · revisar una punta con tensión y borrar el tramo pendiente',async b=>{
+ const p=await abrir(b);
+ const levels=await p.evaluate(()=>{
+  const c=state.circuits[0];
+  setMode('wire');
+  wireClick({hit:'term',id:getPanel().id,t:'C'+c.id+'a'});
+  wireClick({},{x:1500,y:1500});
+  leaveTip();
+  const tip=state.wires.at(-1).b.d;
+  const issue=()=>check().find(i=>i.ref==='d:'+tip);
+  const live=issue().l;
+  c.on=false;
+  const off=issue().l;
+  delSel();
+  return [live,off,!!dev(tip)];
+ });
+ assert.deepEqual(levels,['error','warn',false]);
+ return p;
+});
+
+prueba('2.9 · abrir y restaurar solo el tramo compartido de una pared',async b=>{
+ const p=await abrir(b,{sample:false});
+ await p.evaluate(()=>{
+  state=newState();
+  state.rooms=[{id:'a',name:'A',type:'alcoba',x:0,y:0,w:300,h:300},
+   {id:'b',name:'B',type:'alcoba',x:300,y:0,w:300,h:500}];
+  sel=new Set(['r:a']);sideTab='prop';changed();
+ });
+ const wall=()=>p.evaluate(()=>roomWalls().filter(w=>w.ax==='v'&&w.c===300).map(w=>[w.a,w.b]));
+ assert.deepEqual(await wall(),[[0,300],[300,500]]);
+ await p.uncheck('[data-room-side="1"]');
+ assert.deepEqual(await wall(),[[300,500]]);
+ await p.evaluate(()=>{adoptState(JSON.parse(ser()));renderSide()});
+ assert.deepEqual(await wall(),[[300,500]]);
+ await p.check('[data-room-side="1"]');
+ assert.deepEqual(await wall(),[[0,300],[300,500]]);
+ await p.evaluate(()=>undo());
+ assert.deepEqual(await wall(),[[300,500]]);
+ return p;
+});
+
 // ---------------------------------------------------------------- ejecutar
 (async()=>{
  const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
