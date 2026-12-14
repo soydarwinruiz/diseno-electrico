@@ -210,3 +210,34 @@ func TestInstallerAssetDoesNotReplaceUpdate(t *testing.T) {
 		t.Fatal(v, err)
 	}
 }
+
+func TestDamagedCacheFallsBackToEmbedded(t *testing.T) {
+	html := fakeHTML("99.0.0")
+	fakeServer(t, "99.0.0", html, shaHex(html), "")
+	for _, tc := range []struct {
+		name, file string
+		contents   []byte
+	}{
+		{"truncada", "DisenoElectrico.html", html[:len(html)-8]},
+		{"alterada", "DisenoElectrico.html", bytes.Replace(html, []byte("<script>"), []byte(" <script>"), 1)},
+		{"sin huella", "programa.sha256", nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			if _, err := update(dir, versionOf(page)); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, tc.file), tc.contents, 0644); err != nil {
+				t.Fatal(err)
+			}
+			file, active, _, err := prepare(dir)
+			if err != nil || active != versionOf(page) {
+				t.Fatalf("versión activa %q, %v", active, err)
+			}
+			got, err := os.ReadFile(file)
+			if err != nil || !bytes.Equal(got, page) {
+				t.Fatal("falló la recuperación")
+			}
+		})
+	}
+}

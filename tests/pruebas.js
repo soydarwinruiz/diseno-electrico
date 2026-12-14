@@ -18,6 +18,109 @@ async function abrir(browser,{sample=true}={}){
  return p}
 
 // ---------------------------------------------------------------- tablero y canalización
+prueba('2.7.1 · trasladar una toma de C2 a C7 cambia las conexiones y se deshace',async b=>{
+ const p=await abrir(b);
+ const info=await p.evaluate(()=>{
+  const d=state.devices.find(d=>d.c===state.circuits[1].id&&isOutlet(d));
+  d.plug=6;sel=new Set(['d:'+d.id]);sideTab='prop';changed();
+  return {id:d.id,target:state.circuits[6].id,original:ser()};
+ });
+ await p.selectOption('#dC',info.target);
+ const r=await p.evaluate(({id})=>{
+  const from=state.circuits[1],to=state.circuits[6],sim=simulate();
+  const counts=loadTable().rows;
+  const off=c=>{c.on=false;const on=simulate().dev[id].on;c.on=true;return on};
+  const result=[counts[1].to,counts[6].to,sim.amps[to.id],off(to),off(from),check().some(x=>x.l==='error')];
+  undo();
+  return {result,restored:ser()};
+ },info);
+ assert.deepEqual(r.result,[7,9,10,false,true,false]);
+ assert.equal(r.restored,info.original);
+ assert.ok(await p.evaluate(({id,target})=>{
+  const d=dev(id);wiresAt(id,'F')[0].fixedColor=true;
+  const before=ser();assignDevices([d],target);
+  if(before!==ser())return false;
+  d.c=target;
+  return check().some(i=>i.ref==='d:'+id&&i.l==='error'&&i.m.includes('C2')&&i.m.includes('C7'));
+ },info));
+ return p;
+});
+prueba('2.7.1 · sobrecarga con el multímetro y tensión indeterminada',async b=>{
+ const p=await abrir(b);
+ const data=await p.evaluate(()=>{
+  setMode('meter');changeGrid('A');
+  const panel=getPanel(),pair=state.circuits.find(c=>c.poles===2);
+  meterP={r:{d:panel.id,t:'C'+pair.id+'a'},b:{d:panel.id,t:'C'+pair.id+'b'}};
+  const unavailable=meterRead().v;
+  changeGrid('normal');
+  const c=state.circuits[1];
+  state.devices.filter(d=>d.c===c.id&&isOutlet(d)).slice(0,4).forEach(d=>d.plug=6);
+  changed();return [unavailable,simRes.amps[c.id],c.breaker];
+ });
+ assert.deepEqual(data,[null,40,20]);
+ await p.waitForFunction(()=>mode==='meter'&&state.circuits[1].tripped,null,{timeout:6500});
+ assert.ok(await p.evaluate(()=>!JSON.parse(ser()).circuits[1].tripped));
+ return p;
+});
+prueba('2.7.1 · caída de tensión por calibre de ida y retorno',async b=>{
+ const p=await abrir(b);
+ const v=await p.evaluate(()=>{
+  const c=state.circuits[1],first=vdrops()[c.id],ws=first.route.map(wireById);
+  ws.filter(w=>w.role==='fase').forEach(w=>w.gauge='10');
+  const second=vdrops()[c.id];
+  ws.filter(w=>w.role==='neutro').forEach(w=>w.gauge='10');
+  return [first.vd,second.vd,vdrops()[c.id].vd];
+ });
+ assert.ok(v[0]>v[1]&&v[1]>v[2],JSON.stringify(v));
+ return p;
+});
+prueba('2.7.1 · las canalizaciones incluyen diagonales y agrupan sentidos opuestos',async b=>{
+ const p=await abrir(b);
+ const result=await p.evaluate(()=>{
+  const runs=conduits();
+  const gap=Math.abs(runs.reduce((n,r)=>n+r.ws.length*r.len,0)-state.wires.reduce((n,w)=>n+wireLen(w)/100,0));
+  const a={id:'da',type:'derivacion',x:0,y:0},b={id:'db',type:'derivacion',x:300,y:400};
+  state.devices.push(a,b);
+  const wire={id:'w1',a:{d:a.id,t:'J'},b:{d:b.id,t:'J'},gauge:'12',pts:[]};
+  state.wires=[wire,{...wire,id:'w2',a:wire.b,b:wire.a}];
+  const diagonal=conduits();
+  return [gap,diagonal.length,diagonal[0]?.len,diagonal[0]?.ws.length,conduitSVG().includes('NaN')];
+ });
+ assert.ok(result[0]<1e-6);
+ assert.deepEqual(result.slice(1),[1,5,2,false]);
+ return p;
+});
+prueba('2.7.1 · pago de un taco al completar su ficha y reabrir',async b=>{
+ const p=await abrir(b);
+ await p.click('[data-tab=cost]');
+ await p.check('[data-bk="Taco sencillo 1P 15 A"]');
+ await p.fill('[data-rk="Taco sencillo 1P 15 A"]','85000');await p.keyboard.press('Tab');
+ await p.click('[data-tab=panel]');
+ await p.locator('[data-details] summary').first().click();
+ await p.locator('[data-f=interruptKA]').first().selectOption('6');
+ await p.reload();await p.waitForFunction(()=>typeof budgetRows==='function');
+ const result=await p.evaluate(()=>{
+  const rows=budgetRows();
+  return [budgetTotals(rows).paid,rows.find(r=>r.bought).k];
+ });
+ assert.equal(result[0],85000);assert.match(result[1],/6 kA/);
+ return p;
+});
+prueba('2.7.1 · un toque en un taco pequeño amplía antes de accionarlo',async b=>{
+ const p=await abrir(b);
+ await p.setViewportSize({width:390,height:844});await p.keyboard.press('t');
+ const taco=p.locator('#gridArt [data-pb]').first();
+ await taco.click();
+ assert.ok(await p.evaluate(()=>state.circuits[0].on));
+ assert.ok((await taco.boundingBox()).height>=44);
+ await taco.click();
+ assert.equal(await p.evaluate(()=>state.circuits[0].on),false);
+ await p.click('[data-zoom="0"]');
+ await p.click('#gridFocus');
+ assert.ok((await taco.boundingBox()).height>=44);
+ return p;
+});
+
 prueba('Actualizaciones de Windows: desactivación, consulta manual y descarga del instalador',async b=>{
  const ctx=await b.newContext(),p=await ctx.newPage();p.errores=[];
  p.on('pageerror',e=>p.errores.push(e.message));
@@ -102,7 +205,7 @@ prueba('Acometida: caída de una fase, tensión por polo y carga bipolar',async 
   load.use=true;setMode('sim');
   const v=t=>{
    meterP={r:{d:getPanel().id,t:'C'+c.id+t},b:{d:getPanel().id,t:'N'}};
-   return Math.round(meterRead().v);
+   const voltage=meterRead().v;return voltage==null?null:Math.round(voltage);
   };
   return ['split','star'].map(profile=>{
    PNL().supply=profile;syncFases();render();
@@ -112,7 +215,7 @@ prueba('Acometida: caída de una fase, tensión por polo y carga bipolar',async 
    });
   });
  });
- for(const list of cases)assert.deepEqual(list,[[120,120,true,true,false],[0,120,false,false,true],[120,0,false,false,true],[0,0,false,false,true],[120,120,true,true,false]]);
+ for(const list of cases)assert.deepEqual(list,[[120,120,true,true,false],[null,120,false,false,true],[120,null,false,false,true],[null,null,false,false,true],[120,120,true,true,false]]);
  return p;
 });
 prueba('Acometida: luces, toma, taco y circuito en el plano',async b=>{
@@ -167,14 +270,14 @@ prueba('Tablero 2.5: suministro, multímetro, cargas y proyectos anteriores',asy
    const loads=loadTable(),line=loads.rows.find(r=>r.c===pair);
    simRes=simulate();
    meterP={r:{d:panel.id,t:'C'+pair.id+'a'},b:{d:panel.id,t:'C'+pair.id+'b'}};
-   const v=Math.round(meterRead().v);
+   const voltage=meterRead().v,v=voltage==null?null:Math.round(voltage);
    return {v,current:line.I,va:line.va,tot:loads.tot,neutral:Math.round(neutralCurrent({nA:10,nB:10})),
     label:unifilarSVG().includes('Acometida '+supply().label),blocked:check().some(i=>i.m.includes('requiere dos líneas'))};
   };
   return {initial,split:run('split'),star:run('star'),mono:run('mono')};
  });
  assert.equal(result.initial,'120/240 V');
- assert.deepEqual([result.split.v,result.star.v,result.mono.v],[240,208,0]);
+ assert.deepEqual([result.split.v,result.star.v,result.mono.v],[240,208,null]);
  assert.equal(result.split.current,result.split.va/240);
  assert.equal(result.star.current,result.star.va/208);
  assert.equal(result.star.neutral,10);assert.equal(result.split.neutral,0);

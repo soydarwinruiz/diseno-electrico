@@ -2,6 +2,15 @@
 
 Todas las versiones se pueden descargar en la sección **Releases** del repositorio.
 
+## v2.7.1 — Circuitos, mediciones y recuperación de actualizaciones
+- Al reasignar una toma o carga bipolar con cableado automático compatible, también se traslada la conexión. La revisión identifica asignaciones que no coinciden con la alimentación del plano. El traslado se puede deshacer.
+- Las protecciones térmicas siguen funcionando con el multímetro. El medidor muestra un guion cuando falta una referencia para medir.
+- La estimación de caída de tensión considera los calibres de ida y retorno. El cálculo de tubería y materiales incluye los recorridos diagonales.
+- Los pagos se conservan al completar la ficha de un taco. Las compras fuera de la lista actual se muestran por separado.
+- En pantallas pequeñas, pulse **Tacos** para ampliar el seleccionado. El primer toque sobre un taco pequeño lo amplía y el siguiente lo acciona.
+- El lanzador comprueba la huella SHA-256 de la actualización guardada en cada apertura. Si está dañada, recupera la versión incluida en el ejecutable.
+- **Para actualizar el lanzador, ejecute el instalador nuevo o sustituya el ejecutable portátil.** La actualización automática solo renueva el HTML. El instalador no tiene firma digital.
+
 ## v2.7.0 — Instalador de Windows y actualizaciones opcionales
 - Descargue el archivo terminado en `-Instalador-x64.exe` para instalar Diseño Eléctrico en Windows 10/11 de 64 bits. Incluye un acceso en Inicio, escritorio opcional y desinstalador.
 - El asistente permite activar o desactivar las actualizaciones al abrir el programa. Después puede cambiar la opción en **Inicio → Configurar actualizaciones de Diseño Eléctrico**.

@@ -79,7 +79,8 @@ func prepare(dir string) (string, string, string, error) {
 	cached := readText(filepath.Join(dir, "version.txt"))
 	active := embedded
 	if cached != "" && newer(cached, embedded) {
-		if b, err := os.ReadFile(file); err == nil && versionOf(b) == cached {
+		sum := readText(filepath.Join(dir, "programa.sha256"))
+		if b, err := os.ReadFile(file); err == nil && sum != "" && verify(b, cached, sum) == nil {
 			active = cached // usar la actualización descargada antes
 		}
 	}
@@ -218,7 +219,7 @@ func verify(html []byte, tag, sum string) error {
 	if versionOf(html) != tag {
 		return errors.New("la versión del archivo no coincide")
 	}
-	if !bytes.Contains(html, []byte("</html>")) {
+	if !bytes.HasSuffix(bytes.TrimSpace(html), []byte("</html>")) {
 		return errors.New("el archivo descargado está incompleto")
 	}
 	if sum == "" {
@@ -319,7 +320,12 @@ func update(dir, active string) (string, error) {
 			if err := writeProgram(filepath.Join(dir, "DisenoElectrico.html"), html); err != nil {
 				return "", err
 			}
-			if err := os.WriteFile(filepath.Join(dir, "version.txt"), []byte(tag), 0o644); err != nil {
+			// Publicar la versión al final. Si la escritura se interrumpe, prepare
+			// descarta el conjunto incompleto y usa la copia incrustada.
+			if err := writeProgram(filepath.Join(dir, "programa.sha256"), []byte(sum)); err != nil {
+				return "", err
+			}
+			if err := writeProgram(filepath.Join(dir, "version.txt"), []byte(tag)); err != nil {
 				return "", err
 			}
 			return tag, nil

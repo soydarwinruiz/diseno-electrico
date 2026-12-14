@@ -16,6 +16,14 @@ El instalador no está firmado digitalmente. Puede comprobar el SHA-256 del arch
 
 ## Funciones
 
+### Revisión de circuitos y mediciones en v2.7.1
+
+- En **Propiedades → Circuito**, una toma o carga bipolar con conexiones automáticas compatibles se reconecta al nuevo circuito. **Ctrl+Z** deshace el traslado. Si hay conexiones manuales, controles asociados o cables personalizados que impiden el traslado, el programa conserva la asignación y muestra un aviso. En **Revisión** puede localizar diferencias entre el circuito declarado y la alimentación dibujada.
+- En el tablero móvil, **Tacos** amplía y centra la protección seleccionada. Toque una protección pequeña para ampliarla antes de accionarla. El botón del porcentaje vuelve a la vista completa.
+- El multímetro mantiene activa la simulación de sobrecarga. Un guion indica que la tensión no se puede determinar con las dos puntas elegidas.
+- La caída de tensión se estima con la carga de diseño concentrada en la salida más lejana. Se suma la resistencia de los tramos de ida y retorno según sus calibres y se añaden 2,5 m por trayecto al calibre del circuito. La tubería sigue siendo una estimación geométrica, ahora con tramos diagonales. Revise las cantidades antes de cotizar.
+- Al editar la ficha de una protección se conserva el pago registrado. Si una partida pagada deja de figurar en el diseño, aparece como compra anterior en **Costos**.
+
 ### Simular la entrada del proveedor en v2.6
 
 Abra la casa de ejemplo y pulse **T** o **Tablero → Simular acometida y tablero**. En un plano nuevo, coloque primero el tablero.
@@ -157,7 +165,7 @@ Herramienta de apoyo para diseño y aprendizaje. El diseño definitivo debe ser 
 
 Abra **Inicio → Configurar actualizaciones de Diseño Eléctrico** para activar o desactivar las actualizaciones. Si usa el ZIP puede ejecutar `.\DisenoElectrico.exe --actualizaciones`. La preferencia es común a ambos ejecutables del mismo usuario.
 
-Cuando está activada, el lanzador consulta GitHub, comprueba la versión y la huella SHA-256 del HTML descargado y lo usa en la próxima apertura. Para actualizar el propio lanzador o los accesos directos, ejecute el instalador nuevo. **Ayuda → Buscar actualizaciones** permite consultar una versión manualmente incluso si la búsqueda automática está desactivada. Abrir solo el HTML permite configurar avisos de forma independiente.
+Cuando está activada, el lanzador consulta GitHub, comprueba la versión y la huella SHA-256 del HTML descargado y lo usa en la próxima apertura. Desde la versión 2.7.1 vuelve a comprobar la huella guardada antes de abrir la actualización. Si falta o no coincide, usa la aplicación incluida en el ejecutable. Para actualizar el propio lanzador o los accesos directos, ejecute el instalador nuevo. **Ayuda → Buscar actualizaciones** permite consultar una versión manualmente incluso si la búsqueda automática está desactivada. Abrir solo el HTML permite configurar avisos de forma independiente.
 
 El historial está en [CHANGELOG.md](CHANGELOG.md). Para publicar una versión nueva:
 

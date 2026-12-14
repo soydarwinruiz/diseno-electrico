@@ -542,6 +542,12 @@ table.t input,table.t select{width:100%;border:1px solid #d3dae3;border-radius:3
  #serviceProfile{display:none}#service h2{margin-right:auto;font-size:16px}
  #gridTools,#service header{padding:8px;gap:6px}
 }
+@media(max-width:950px), (pointer:coarse){
+ #service :is(#gridSwitch,#gridBreaker,#gridPlan,#gridLoad,#gridAppliance,#gridUse,#gridPlug button,#gridRows .gridCircuit,#gridZoom button){min-height:44px;min-width:44px}
+ #gridZoom button{padding-inline:7px}
+ #gridStatus{font-size:12px}
+ #gridZoom{flex-shrink:0}
+}
 @media(max-width:760px){
  #service header{flex-wrap:wrap}#service h2{width:100%;font-size:15px}
  #service header button{padding:4px 8px;flex:auto;font-size:13px}
@@ -681,7 +687,7 @@ table.t input,table.t select{width:100%;border:1px solid #d3dae3;border-radius:3
   <label>Proveedor <select id="gridFault"></select></label>
   <button id="gridCut" class="btn"></button>
   <span id="gridStatus" role="status"></span>
-  <div id="gridZoom"><button class="btn" data-zoom="-1" aria-label="Reducir">−</button><button class="btn" data-zoom="0" title="Ajustar al ancho">100 %</button><button class="btn" data-zoom="1" aria-label="Ampliar">+</button></div>
+  <div id="gridZoom"><button class="btn" id="gridFocus" title="Ampliar el taco seleccionado">Tacos</button><button class="btn" data-zoom="-1" aria-label="Reducir">−</button><button class="btn" data-zoom="0" title="Ajustar al ancho">100 %</button><button class="btn" data-zoom="1" aria-label="Ampliar">+</button></div>
  </div>
  <div id="gridBody">
   <div id="gridDrawing"><div id="gridScroll" tabindex="0" aria-label="Esquema de alimentación ampliable"><div id="gridArt"></div></div>
@@ -715,7 +721,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 </script>
 <script>
 "use strict";
-const APP_VERSION='2.7.0';
+const APP_VERSION='2.7.1';
 // =====================================================================
 //  Utilidades
 // =====================================================================
@@ -1407,8 +1413,8 @@ function meterRead(){
  if(!simRes||!meterP.r||!meterP.b) return null;
  const a=simRes.pk(meterP.r.d+':'+meterP.r.t), b=simRes.pk(meterP.b.d+':'+meterP.b.t), pa=phasor(a), pb=phasor(b);
  const lv=x=>x&&(x.k==='X1'||x.k==='X2'), hv=x=>x&&!lv(x);
- if(!pa||!pb) return {v:0,txt:`${pa?PNAME[pa.k]:'sin energía'} – ${pb?PNAME[pb.k]:'sin energía'}: una punta está en un cable sin energía o suelto.`};
- if(lv(pa)!==lv(pb)&&(lv(pa)?hv(pb):hv(pa))&&!((pa.k==='N'||pa.k==='T')&&(pb.k==='N'||pb.k==='T'))) return {v:0,txt:'Son circuitos separados (12 V y 120 V): el transformador los aísla.'};
+ if(!pa||!pb) return {v:null,txt:`${pa?PNAME[pa.k]:'sin energía'} – ${pb?PNAME[pb.k]:'sin energía'}: una punta está en un cable sin energía o suelto.`};
+ if(lv(pa)!==lv(pb)&&(lv(pa)?hv(pb):hv(pa))&&!((pa.k==='N'||pa.k==='T')&&(pb.k==='N'||pb.k==='T'))) return {v:null,txt:'Son circuitos separados (12 V y 120 V): el transformador los aísla.'};
  const v=Math.hypot(pa.x-pb.x,pa.y-pb.y);
  const why=v>200?`Entre líneas · ${supply().ll} V nominales.`:v>100?'Fase y neutro (o tierra): 120 V, la tensión normal de la casa.':v>10?'Salida del transformador: 12 V.':(pa.k===pb.k?'Mismo conductor: no hay diferencia de tensión.':'Neutro y tierra · ~0 V en el modelo ideal.');
  return {v,txt:`${PNAME[pa.k]} – ${PNAME[pb.k]}. ${why}`};
@@ -1418,7 +1424,7 @@ function renderMeter(){
  const r=meterRead(), nm=e=>e?`${CAT[dev(e.d).type].n.split(' (')[0]} · ${e.t}`:'—';
  box.style.display='block';
  box.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b>🔧 MULTÍMETRO</b><span style="font-size:11px">V~ AC</span></div>
-  <div class="scr"><b>${r?r.v.toFixed(1):'---'}</b>V~</div>
+  <div class="scr"><b>${r?.v!=null?r.v.toFixed(1):'—'}</b>V~</div>
   <div class="pr"><span style="color:#c62828">● ${esc(nm(meterP.r))}</span></div><div class="pr"><span>● ${esc(nm(meterP.b))}</span></div>
   <div style="margin-top:6px;line-height:1.3;color:#263238">${r?esc(r.txt):(meterP.r?'Ahora haga clic en el borne de la punta negra.':'Haga clic en un borne para la punta roja.')}</div>`;
 }
@@ -1857,7 +1863,7 @@ window.addEventListener('pointermove',e=>{
    for(const id in o.w){const w=wireById(id);w.pts=o.w[id].map(q=>[q[0]+dx,q[1]+dy])}
    render(); return}
   case 'bg': {state.bg.x=Math.round(drag.ox+p.x-drag.sx);state.bg.y=Math.round(drag.oy+p.y-drag.sy);drag.moved=true;render();return}
-  case 'vtx': {const w=wireById(drag.w); w.pts[drag.i]=[ps.x,ps.y]; drag.moved=true; render(); return}
+  case 'vtx': {const w=wireById(drag.w); w.pts[drag.i]=[ps.x,ps.y];w.customRoute=true; drag.moved=true; render(); return}
   case 'rh': {const r=state.rooms.find(r=>r.id===drag.id); const x2=r.x+r.w,y2=r.y+r.h; let [ax,ay,bx,by]=[r.x,r.y,x2,y2];
    const q=e.altKey?ps:snapRoom(p,r), c=drag.c;
    if(c===0){ax=q.x;ay=q.y} if(c===1){bx=q.x;ay=q.y} if(c===2){bx=q.x;by=q.y} if(c===3){ax=q.x;by=q.y}
@@ -1977,7 +1983,7 @@ function splitWire(w,p){
  // parte el cable en dos y pone una derivación (empalme) en el punto
  const pr=projOnWire(w,p), q={x:Math.round(pr.q.x*2)/2,y:Math.round(pr.q.y*2)/2};
  const j={id:uid(),type:'derivacion',x:q.x,y:q.y,r:0,st:[],c:w.c||null};
- const base={color:w.color,gauge:w.gauge,role:w.role,c:w.c,pole:w.pole};
+ const base={color:w.color,gauge:w.gauge,role:w.role,c:w.c,pole:w.pole,fixedColor:w.fixedColor,customRoute:w.customRoute};
  state.devices.push(j); state.wires=state.wires.filter(x=>x!==w);
  state.wires.push({id:uid(),...base,a:w.a,b:{d:j.id,t:'J'},pts:w.pts.slice(0,pr.i-1)},{id:uid(),...base,a:{d:j.id,t:'J'},b:w.b,pts:w.pts.slice(pr.i-1)});
  return j;
@@ -2151,7 +2157,7 @@ function openMenu(x,y,items){
  m.style.display='block'; const R=m.getBoundingClientRect();
  m.style.left=Math.min(x,innerWidth-R.width-6)+'px'; m.style.top=Math.min(y,innerHeight-R.height-6)+'px';
  m.querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>{closeMenu();items[+b.dataset.i].f()});
- m.querySelectorAll('button[data-c]').forEach(b=>b.onclick=()=>{closeMenu();upd(()=>selDevs().forEach(d=>{if(isElec(d))d.c=b.dataset.c||null}))});
+ m.querySelectorAll('button[data-c]').forEach(b=>b.onclick=()=>{closeMenu();assignDevices(selDevs(),b.dataset.c||null)});
 }
 window.addEventListener('pointerdown',e=>{if(!e.target.closest('#ctx'))closeMenu()},true);
 window.addEventListener('blur',closeMenu);
@@ -2169,7 +2175,7 @@ function ctxMenu(e,H,p){
   }
   const w=key[0]==='w'&&wireById(key.slice(2));
   if(w) items.push({t:'⑂ Derivar un cable desde aquí',f:()=>startBranch(w,p)});
-  if(w) items.push({t:'↳ Ruta por los muros',f:()=>upd(()=>w.pts=wireRoute(w.a,w.b,OFF[w.role]||0))},{t:'↺ Rehacer todas las rutas por los muros',f:rerouteAll},{t:'／ Línea recta',f:()=>upd(()=>w.pts=[])});
+  if(w) items.push({t:'↳ Ruta por los muros',f:()=>upd(()=>rerouteWire(w))},{t:'↺ Rehacer todas las rutas por los muros',f:rerouteAll},{t:'／ Línea recta',f:()=>upd(()=>{w.pts=[];w.customRoute=true})});
   const r=key[0]==='r'&&state.rooms.find(x=>x.id===key.slice(2));
   if(r) items.push({t:'🧱 Muros automáticos',f:()=>{sideTab='prop';renderSide();upd(()=>r.autoWalls=true)}},{t:'🔌 Tomas automáticas',f:()=>{pushUndo();const n=undoS.length;autoOutlets(r);undoS.length=n;changed()}},{t:'💡 Luz con interruptor',f:()=>{pushUndo();const n=undoS.length;lightWithSwitch(r);undoS.length=n;changed()}},{t:'⚙ Cablear este espacio',f:()=>autoWireAll(r)});
   items.push({sep:1},{t:'🗑 Eliminar',k:'Supr',f:delSel});
@@ -2359,7 +2365,8 @@ function route(A,B,off){
  const M=Math.round((A.y+(B.y-A.y)/2+off)/2.5)*2.5;
  return [[A.x,M],[B.x,M]];
 }
-function rerouteAll(){pushUndo();state.wires.forEach(w=>w.pts=wireRoute(w.a,w.b,OFF[w.role]||0));changed();toast('Todos los cables se volvieron a trazar por los muros.')}
+function rerouteWire(w){w.pts=wireRoute(w.a,w.b,OFF[w.role]||0);delete w.customRoute}
+function rerouteAll(){pushUndo();state.wires.forEach(rerouteWire);changed();toast('Todos los cables se volvieron a trazar por los muros.')}
 function defaultCircuits(){
  ['iluminacion','tomas','cocina','cocina','lavanderia','bano'].forEach(k=>addCircuit(k));
 }
@@ -2395,9 +2402,11 @@ function colorFor(role,c,pole){
  return c.fase==='B'?C.faseB:C.faseA;
 }
 const OFF={fase:-7.5,neutro:0,tierra:7.5,retorno:-3.75,viajero:3.75};
+function automaticGauge(c,role){
+ return role==='tierra'?(c.breaker<=15?'14':c.breaker<=20?'12':'10'):c.gauge;
+}
 function addWire(a,b,role,c,pole){
- const A=tpos(dev(a.d),a.t),B=tpos(dev(b.d),b.t);
- let gauge=c.gauge; if(role==='tierra') gauge=c.breaker<=15?'14':c.breaker<=20?'12':'10';
+ const gauge=automaticGauge(c,role);
  const w={id:uid(),a,b,pts:wireRoute(a,b,OFF[role]||0),color:colorFor(role,c,pole),gauge,role,c:c.id,pole:pole||'a'};
  state.wires.push(w); return w;
 }
@@ -2411,6 +2420,66 @@ function feed(c,role,pole,target){
  const P=tpos(dev(target.d),target.t);
  let best=cands[0],bd=1e9; cands.forEach(e=>{const q=dist(tpos(dev(e.d),e.t),P);if(q<bd){bd=q;best=e}});
  addWire(best,target,role,c,pole);
+}
+// Rastrear la fase incluso con interruptores abiertos o el proveedor apagado.
+function circuitSources(){
+ const net=buildNet(false),panel=getPanel(),sources=new Map();
+ state.devices.forEach(d=>(ALLPAIRS[d.type]||[]).forEach(([a,b])=>net.u(d.id+':'+a,d.id+':'+b)));
+ if(panel)for(const c of state.circuits){
+  for(const pole of c.poles===2?['a','b']:['a']){
+   const root=net.f(panel.id+':C'+c.id+pole);
+   if(!sources.has(root))sources.set(root,new Set());
+   sources.get(root).add(c.id);
+  }
+ }
+ return d=>{
+  const ids=new Set();
+  for(const t of termsOf(d)){
+   if(!['f','c'].includes(t.t))continue;
+   for(const id of sources.get(net.f(d.id+':'+t.k))||[])ids.add(id);
+  }
+  return [...ids];
+ };
+}
+function assignDevices(devices,id){
+ const list=devices.filter(d=>isElec(d)&&d.c!==id);
+ const target=circ(id),panel=getPanel(),sources=circuitSources(),move=[];
+ const stop=msg=>{renderSide();toast(msg,true)};
+ for(const d of list){
+  const ws=state.wires.filter(w=>w.a.d===d.id||w.b.d===d.id);
+  if(!ws.length)continue;
+  const old=sources(d);
+  if(old.length===1&&old[0]===id)continue;
+  const pair=CAT[d.type].kind==='t220';
+  const pins=pair?{F1:'fase',F2:'fase',T:'tierra'}:{F:'fase',N:'neutro',T:'tierra'};
+  // Solo las ramas generadas por feed tienen dirección de origen a destino.
+  const movable=panel&&target&&old.length===1&&old[0]===d.c&&
+   (pair||isOutlet(d)&&d.type!=='int_toma')&&target.poles===(pair?2:1)&&
+   ws.every(w=>!w.fixedColor&&!w.customRoute&&w.c===d.c&&w.role&&w.role===pins[w.a.d===d.id?w.a.t:w.b.t]&&
+    w.gauge===automaticGauge(circ(d.c),w.role))&&
+   Object.keys(pins).every(k=>ws.filter(w=>w.b.d===d.id&&w.b.t===k).length===1);
+  if(!movable)return stop('Se conservó la asignación. Revise el cableado de '+CAT[d.type].n+' antes de cambiar el circuito. Solo se pueden trasladar automáticamente tomas y cargas compatibles con cableado automático.');
+  move.push(d);
+ }
+ if(!list.length)return;
+ upd(()=>{
+  for(const d of move){
+   // Conservar la alimentación de las demás salidas de la cadena original.
+   const incoming=state.wires.filter(w=>w.b.d===d.id);
+   for(const w of state.wires.filter(w=>w.a.d===d.id)){
+    w.a={...incoming.find(previous=>previous.b.t===w.a.t).a};
+    w.pts=wireRoute(w.a,w.b,OFF[w.role]||0);
+   }
+   state.wires=state.wires.filter(w=>w.b.d!==d.id);
+   const pair=CAT[d.type].kind==='t220';
+   const connect=(t,role,pole='a')=>addWire({d:panel.id,t:role==='fase'?'C'+id+pole:t},{d:d.id,t},role,target,pole);
+   connect(pair?'F1':'F','fase');
+   if(pair)connect('F2','fase','b');else connect('N','neutro');
+   connect('T','tierra');
+  }
+  list.forEach(d=>d.c=id);
+ });
+ if(move.length)toast('Salidas reconectadas a '+cName(id)+': '+move.length+'. Ctrl+Z deshace el cambio.');
 }
 function orderNN(list,from){const out=[],rest=[...list];let p=from;while(rest.length){let bi=0,bd=1e9;rest.forEach((d,i)=>{const q=dist(d,p);if(q<bd){bd=q;bi=i}});p=rest[bi];out.push(rest.splice(bi,1)[0])}return out}
 function autoConnect(ids,silent){
@@ -2523,7 +2592,7 @@ function check(){
   if(L.overflow.size) E(`${panelDesc()}: no alcanza para todos los tacos (se necesitan más ${P.style==='riel'?'módulos':'espacios'}). Escoja un tablero más grande o use tacos dobles tándem si el tablero lo permite.`,ref);
   else if(L.used/L.total>.9) I(`El tablero queda casi lleno (${L.used} de ${L.total}). Se recomienda dejar espacios de reserva para ampliaciones.`,ref);
   if(state.circuits.some(c=>c.bk==='tandem')) I('Hay tacos dobles (tándem): solo se permiten en tableros fabricados para recibirlos; verifique la ficha del fabricante.',ref);}
- {const VD=vdrops(); state.circuits.forEach((c,i)=>{const v=VD[c.id]; if(v&&v.vd>3) W(`C${i+1} (${c.name}): caída de tensión de ${f1(v.vd)} % hasta la salida más lejana (${f0(v.L)} m de cable). Se recomienda máximo 3 % en circuitos ramales: use un calibre mayor o reparta la carga. [NTC 2050 Secc. 210-19, nota]`,'c:'+c.id,v)})}
+ {const VD=vdrops(); state.circuits.forEach((c,i)=>{const v=VD[c.id]; if(v&&v.vd>3) W(`C${i+1} (${c.name}): caída de tensión de ${dropPercent(v.vd)} % hasta la salida más lejana (${f0(v.L)} m de cable). Se recomienda máximo 3 % en circuitos ramales: use un calibre mayor o reparta la carga. [NTC 2050 Secc. 210-19, nota]`,'c:'+c.id,v)})}
  for(const board of state.devices.filter(d=>d.type==='tablero')){
   if(roomOf(board)?.type==='bano') E('El tablero no debe instalarse en un baño. [NTC 2050 Secc. 240-24]','d:'+board.id);
  }
@@ -2554,11 +2623,16 @@ function check(){
  });
  // ---------- cableado ----------
  if(state.wires.length){
+  const sources=circuitSources();
   const uf=buildNet(false), varilla=state.devices.find(d=>d.type==='varilla');
   if(!varilla) E('Falta el sistema de puesta a tierra (varilla de cobre) conectado al tablero. [RETIE – Puesta a tierra; NTC 2050 Secc. 250]');
   else if(panel&&uf.f(panel.id+':T')!==uf.f(varilla.id+':T')) E('La varilla de puesta a tierra no está conectada a la barra de tierra del tablero.','d:'+varilla.id);
   state.devices.forEach(d=>{
    const C=CAT[d.type]; if(!isElec(d)) return;
+   const feeds=sources(d);
+   if(feeds.length>1||feeds.length===1&&feeds[0]!==d.c){
+    E(C.n+' · Alimentación desde '+feeds.map(cName).join(', ')+'. Asignación en el cuadro de cargas: '+(d.c?cName(d.c):'sin circuito')+'. Revise la conexión.','d:'+d.id);
+   }
    const n=termsOf(d).reduce((s,t)=>s+wiresAt(d.id,t.k).length,0);
    if(!n){W(`${C.n}${d.label?' «'+d.label+'»':''}: todavía sin cablear.`,'d:'+d.id);return}
    if((isOutlet(d)||C.kind==='t220')&&panel&&uf.f(d.id+':T')!==uf.f(panel.id+':T')) E(`${C.n}: el borne de tierra no está conectado a la tierra del tablero. RETIE exige polo a tierra en tomacorrientes.`,'d:'+d.id);
@@ -2590,39 +2664,59 @@ function check(){
 // =====================================================================
 //  Cuadro de cargas y materiales
 // =====================================================================
-const OHM_KM={'14':8.45,'12':5.31,'10':3.34,'8':2.10,'6':1.32,'4':0.83};
+const OHM_KM={'18':21.2,'14':8.45,'12':5.31,'10':3.34,'8':2.10,'6':1.32,'4':0.83};
 function vdrops(){
- // camino más largo (por los cables) desde el taco hasta la salida más lejana de cada circuito
- const P=getPanel(), out={}; if(!P||!state.wires.length) return out;
- const adj=new Map(), add=(a,b,w,id)=>{(adj.get(a)||adj.set(a,[]).get(a)).push([b,w,id]);(adj.get(b)||adj.set(b,[]).get(b)).push([a,w,id])};
- state.wires.forEach(w=>add(w.a.d+':'+w.a.t,w.b.d+':'+w.b.t,wireLen(w)/100,w.id));
- const ALL={int_sencillo:[['COM','S']],pulsador:[['COM','S']],int_doble:[['COM','S1'],['COM','S2']],int_triple:[['COM','S1'],['COM','S2'],['COM','S3']],int_conmutable:[['COM','V1'],['COM','V2']],int_cruce:[['A1','B1'],['A1','B2'],['A2','B1'],['A2','B2']],int_toma:[['L','S']]};
- state.devices.forEach(d=>(ALL[d.type]||[]).forEach(([a,b])=>add(d.id+':'+a,d.id+':'+b,0)));
- const LT=loadTable();
- state.circuits.forEach(c=>{
-  const prev=new Map(), dist0=new Map([[P.id+':C'+c.id+'a',0]]), q=[P.id+':C'+c.id+'a'];
-  while(q.length){q.sort((a,b)=>dist0.get(b)-dist0.get(a));const u=q.pop(),du=dist0.get(u);(adj.get(u)||[]).forEach(([v,w,id])=>{if(du+w<(dist0.has(v)?dist0.get(v):1e9)){dist0.set(v,du+w);prev.set(v,{u,id});q.push(v)}})}
-  let L=0, farthest, end;
-  for(const d of state.devices.filter(d=>d.c===c.id)){
-   for(const key of ['F','L','F1']){
-    const terminal=d.id+':'+key, distance=dist0.get(terminal);
-    if(distance>L){L=distance;farthest=d.id;end=terminal}
+ // La corriente de diseño del circuito se aplica a la salida más lejana.
+ // Cada conductor aporta su propia resistencia a la ida y al retorno.
+ const panel=getPanel(),out={};
+ if(!panel||!state.wires.length)return out;
+ const adj=new Map();
+ function add(a,b,length,wire){
+  if(!adj.has(a))adj.set(a,[]);
+  if(!adj.has(b))adj.set(b,[]);
+  adj.get(a).push({to:b,length,wire});
+  adj.get(b).push({to:a,length,wire});
+ }
+ for(const w of state.wires)add(w.a.d+':'+w.a.t,w.b.d+':'+w.b.t,wireLen(w)/100,w);
+ for(const d of state.devices)for(const [a,b] of ALLPAIRS[d.type]||[])add(d.id+':'+a,d.id+':'+b,0);
+ function paths(terminal){
+  const root=panel.id+':'+terminal,queue=[root],paths=new Map([[root,{length:0,ohms:0}]]);
+  while(queue.length){
+   queue.sort((a,b)=>paths.get(b).length-paths.get(a).length);
+   const from=queue.pop(),base=paths.get(from);
+   for(const {to,length,wire} of adj.get(from)||[]){
+    const total=base.length+length;
+    if(total>=(paths.get(to)?.length??Infinity))continue;
+    const ohms=base.ohms+(wire?length*OHM_KM[wire.gauge]/1000:0);
+    paths.set(to,{length:total,ohms,prev:base,wire});
+    queue.push(to);
    }
   }
-  if(!L) return;
-  // Los puentes internos de los interruptores no corresponden a cables dibujados.
-  const route=[];
-  while(prev.has(end)){
-   const {u,id}=prev.get(end);
-   if(id)route.push(id);
-   end=u;
+  return paths;
+ }
+ const neutral=paths('N');
+ for(const {c,I,V} of loadTable().rows){
+  if(!V)continue;
+  const phase=paths('C'+c.id+'a'),pair=c.poles===2,back=pair?paths('C'+c.id+'b'):neutral;
+  let farthest;
+  for(const d of state.devices.filter(d=>d.c===c.id)){
+   const p=d.id+':',a=phase.get(p+(pair?'F1':d.type==='int_toma'?'L':'F'));
+   const b=back.get(p+(pair?'F2':'N'));
+   if(!a||!b||!a.length||!b.length)continue;
+   const L=Math.max(a.length,b.length)+2.5;
+   if(farthest&&farthest.L>=L)continue;
+   const route=[];
+   for(let step=a;step;step=step.prev)if(step.wire)route.unshift(step.wire.id);
+   for(let step=b;step;step=step.prev)if(step.wire)route.push(step.wire.id);
+   const R=a.ohms+b.ohms+5*OHM_KM[c.gauge]/1000;
+   farthest={L,vd:R*I/V*100,route,farthest:d.id};
   }
-  route.reverse();
-  L+=2.5; const r=LT.rows.find(x=>x.c===c), I=r?r.I:0, V=branchVoltage(c), R_=OHM_KM[c.gauge]||5.31;
-  if(!V)return;
-  out[c.id]={L,vd:2*L*I*R_/1000/V*100,farthest,route};
- });
+  if(farthest&&Number.isFinite(farthest.vd))out[c.id]=farthest;
+ }
  return out;
+}
+function dropPercent(v){
+ return v.toLocaleString('es-CO',{maximumFractionDigits:2});
 }
 function demandText(LT){
  return LT.Id==null?'Corriente por línea pendiente de cálculo':f1(LT.Id)+' A a '+(supply().ll||120)+' V';
@@ -2656,31 +2750,73 @@ function pipeNotice(){
  const warning=pipeWarning();
  return warning?'<p class="note warnbox">'+warning+'</p>':'';
 }
+// Agrupar en el eje propio de cada tramo, incluida cualquier pendiente.
+// Invertir los extremos no cambia el eje ni la agrupación de conductores.
+function conduitPoint(run,t){
+ return {x:t*run.ux-run.c*run.uy,y:t*run.uy+run.c*run.ux};
+}
 function conduits(){
- const segs=[]; state.wires.forEach(w=>{const P=wirePts(w);for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i];if(dist(a,b)<3)continue;
-  if(Math.abs(a.y-b.y)<.6)segs.push({ax:'h',c:a.y,a:Math.min(a.x,b.x),b:Math.max(a.x,b.x),w});else if(Math.abs(a.x-b.x)<.6)segs.push({ax:'v',c:a.x,a:Math.min(a.y,b.y),b:Math.max(a.y,b.y),w})}});
- const runs=[];
- ['h','v'].forEach(ax=>{const L=segs.filter(x=>x.ax===ax).sort((p,q)=>p.c-q.c);const cl=[];
-  L.forEach(sg=>{let k=cl.find(g=>Math.abs(g.c-sg.c)<=13&&g.items.some(o=>o.a<sg.b&&sg.a<o.b));if(!k){k={c:sg.c,items:[]};cl.push(k)}k.items.push(sg);k.c=k.items.reduce((s,o)=>s+o.c,0)/k.items.length});
-  cl.forEach(g=>{const pts=[...new Set(g.items.flatMap(o=>[o.a,o.b]))].sort((p,q)=>p-q);let cur=null;
-   for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1],m=(a+b)/2,ws=[...new Set(g.items.filter(o=>o.a<=m&&o.b>=m).map(o=>o.w))];
-    if(!ws.length){if(cur){runs.push(cur);cur=null}continue}
-    const key=ws.map(w=>w.id).sort().join();if(cur&&cur.key===key&&Math.abs(cur.b-a)<.1)cur.b=b;else{if(cur)runs.push(cur);cur={ax,c:g.c,a,b,ws,key}}}
-   if(cur)runs.push(cur)})});
- runs.forEach(r=>{r.pipe=pipeFor(r.ws);r.len=(r.b-r.a)/100});
+ const axes=new Map(),runs=[];
+ for(const w of state.wires){
+  const pts=wirePts(w);
+  for(let i=1;i<pts.length;i++){
+   const p=pts[i-1],q=pts[i],length=dist(p,q);
+   if(length<.000001)continue;
+   const dx=q.x-p.x,dy=q.y-p.y;
+   const angle=(Math.atan2(dy,dx)+Math.PI)%Math.PI;
+   const ax=Math.round(angle*1e7)%Math.round(Math.PI*1e7);
+   if(!axes.has(ax))axes.set(ax,{ux:Math.cos(angle),uy:Math.sin(angle),segs:[]});
+   const {ux,uy,segs}=axes.get(ax);
+   const x=p.x*ux+p.y*uy,y=q.x*ux+q.y*uy;
+   segs.push({a:Math.min(x,y),b:Math.max(x,y),c:p.y*ux-p.x*uy,w});
+  }
+ }
+ for(const [ax,{ux,uy,segs}] of axes){
+  const groups=[];
+  for(const sg of segs.sort((a,b)=>a.c-b.c)){
+   let g=groups.find(g=>Math.abs(g.c-sg.c)<=13&&g.items.some(o=>o.a<sg.b-1e-6&&sg.a<o.b-1e-6));
+   if(!g){g={c:sg.c,items:[]};groups.push(g)}
+   g.items.push(sg);g.c+=(sg.c-g.c)/g.items.length;
+  }
+  for(const g of groups){
+   const pts=[...new Set(g.items.flatMap(o=>[o.a,o.b]))].sort((p,q)=>p-q);
+   let cur=null;
+   for(let i=1;i<pts.length;i++){
+    const a=pts[i-1],b=pts[i],m=(a+b)/2;
+    if(b-a<1e-6)continue;
+    const ws=[...new Set(g.items.filter(o=>o.a<=m&&o.b>=m).map(o=>o.w))];
+    if(!ws.length){cur=null;continue}
+    const key=ws.map(w=>w.id).sort().join();
+    if(cur&&cur.key===key)cur.b=b;
+    else{cur={ax,ux,uy,c:g.c,a,b,ws,key};runs.push(cur)}
+   }
+  }
+ }
+ for(const r of runs){r.pipe=pipeFor(r.ws);r.len=(r.b-r.a)/100}
  return runs;
 }
 function conduitSVG(){
  const runs=conduits(); let s='<g style="pointer-events:none">';
- runs.forEach(r=>{const [x1,y1,x2,y2]=r.ax==='h'?[r.a,r.c,r.b,r.c]:[r.c,r.a,r.c,r.b];const wd=({'½"':14,'¾"':17,'1"':21})[r.pipe]||25;
+ runs.forEach(r=>{const {x:x1,y:y1}=conduitPoint(r,r.a),{x:x2,y:y2}=conduitPoint(r,r.b);const wd=({'½"':14,'¾"':17,'1"':21})[r.pipe]||25;
   s+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${r.pipe?'#90a4ae':'#c62828'}" stroke-opacity="${r.pipe ? 0.35 : 0.8}" stroke-width="${wd}" stroke-linecap="round"/>`;
   if(!r.pipe||r.b-r.a>70){const mx=(x1+x2)/2,my=(y1+y2)/2;s+=`<rect x="${mx-21}" y="${my-6}" width="42" height="12" rx="6" fill="#455a64"/><text x="${mx}" y="${my+3.5}" font-size="8" fill="#fff" text-anchor="middle" font-weight="700" font-family="Segoe UI,Arial">${r.pipe||'⚠'} · ${r.ws.length}</text>`}});
  return s+'</g>';
 }
+function protectionLabel(c){
+ return `Taco ${PNL().style==='riel'?'riel DIN ':''}${BKT[bkOf(c)].s} ${c.breaker} A`+(ratingInfo(c)?' · '+ratingInfo(c):'');
+}
+// Las fichas de placa cambian la descripción, no el importe ya pagado.
+function keepPurchase(oldKey,c){
+ const items=state.budget?.items,next=protectionLabel(c);
+ if(!items?.[oldKey]?.bought||next===oldKey||items[next]?.bought)return;
+ if(state.circuits.some(other=>other!==c&&protectionLabel(other)===oldKey))return;
+ items[next]=items[oldKey];
+ delete items[oldKey];
+}
 function materials(){
  const devs={}, boxes={}, brk={}, cab={};
  state.devices.forEach(d=>{const C=CAT[d.type];if(C.arch)return;const nm=d.type==='tablero'?panelDesc():C.n;devs[nm]=(devs[nm]||0)+1;if(C.box)boxes[C.box]=(boxes[C.box]||0)+1});
- state.circuits.forEach(c=>{const k=`Taco ${PNL().style==='riel'?'riel DIN ':''}${BKT[bkOf(c)].s} ${c.breaker} A`+(ratingInfo(c)?' · '+ratingInfo(c):'');brk[k]=(brk[k]||0)+1}); brk[`Totalizador ${mainPoles()} ${state.mainA} A`]=1;
+ state.circuits.forEach(c=>{const k=protectionLabel(c);brk[k]=(brk[k]||0)+1}); brk[`Totalizador ${mainPoles()} ${state.mainA} A`]=1;
  const hOf=d=>{const h=CAT[d.type].h||'';if(/Techo/.test(h))return 2.4;const m=h.match(/([\d,]+)\s*m/);return m?parseFloat(m[1].replace(',','.')):1.2};
  state.wires.forEach(w=>{const da=dev(w.a.d),db=dev(w.b.d);
   const drop=d=>d.type==='tablero'?1.0:d.type==='varilla'?0.5:Math.max(.3,2.4-hOf(d)+.3);
@@ -2688,7 +2824,7 @@ function materials(){
  Object.keys(cab).forEach(k=>cab[k]=Math.ceil(cab[k]*1.1));
  const tub={}; if(state.wires.length){const runs=conduits();runs.forEach(r=>{if(r.pipe)tub[r.pipe]=(tub[r.pipe]||0)+r.len});
   const drops=state.devices.filter(d=>isElec(d)||isComm(d)).reduce((s,d)=>s+(/Techo/.test(CAT[d.type].h||'')?0.3:2.0),0); tub['½"']=(tub['½"']||0)+drops;
-  const ends=[]; runs.forEach(r=>[r.a,r.b].forEach(t=>ends.push({ax:r.ax,p:r.ax==='h'?{x:t,y:r.c}:{x:r.c,y:t}})));
+  const ends=[]; runs.forEach(r=>[r.a,r.b].forEach(t=>ends.push({ax:r.ax,p:conduitPoint(r,t)})));
   const cl=[]; ends.forEach(e=>{const k=cl.find(c=>dist(c.p,e.p)<20);if(k)k.ax.add(e.ax);else cl.push({p:e.p,ax:new Set([e.ax])})});
   const corners={size:cl.filter(c=>c.ax.size>1).length};
   Object.keys(tub).forEach(k=>{const m=Math.ceil(tub[k]*1.1);tub[`Tubo PVC ${k} – ${m} m (${Math.ceil(m/3)} tubos de 3 m)`]=Math.ceil(m/3);delete tub[k]});
@@ -2745,7 +2881,7 @@ function sideProp(B,nE){
   h+=`<div class="note"><b>Conexión automática</b> según lo seleccionado:<br>• Luces + 1 interruptor sencillo/doble/triple → control desde un sitio.<br>• Luces + 2 conmutables → control desde 2 sitios (escalera).<br>• Luces + 2 conmutables + cruces → control desde 3 o más sitios.<br>• Tomacorrientes → se encadenan fase, neutro y tierra desde el tablero.<br>• Varilla → se une a la tierra del tablero.</div>`;
   B.innerHTML=h;
   $('#mAuto').onclick=()=>autoConnect(ds.map(d=>d.id)); $('#mRot').onclick=rotSel; $('#mDel').onclick=delSel;
-  if($('#mC')) $('#mC').onchange=e=>upd(()=>ds.forEach(d=>{if(isElec(d))d.c=e.target.value||null}));
+  if($('#mC')) $('#mC').onchange=e=>assignDevices(ds,e.target.value||null);
   return;
  }
  // nada seleccionado: proyecto
@@ -2825,7 +2961,7 @@ function propDevice(B,d){
  const gid=GUIDE_FOR[d.type]; if(gid) h+=`<div class="btnrow"><button class="btn pri" id="dGuide">📖 Ver guía: ${esc(GUIDES.find(g=>g.id===gid).t)}</button></div>`;
  B.innerHTML=h; if($('#dGuide')) $('#dGuide').onclick=()=>openLearn('guias',gid);
  $('#dL').onchange=e=>upd(()=>d.label=e.target.value);
- if($('#dC')) $('#dC').onchange=e=>upd(()=>d.c=e.target.value||null);
+ if($('#dC')) $('#dC').onchange=e=>assignDevices([d],e.target.value||null);
  if($('#dVA')) $('#dVA').onchange=e=>upd(()=>d.va=+e.target.value);
  if($('#gTest')){$('#gTest').onclick=()=>gfciTest(d);$('#gReset').onclick=()=>gfciReset(d)}
  B.querySelectorAll('[data-st]').forEach(el=>el.onchange=()=>{d.st[+el.dataset.st]=el.checked;changed()});
@@ -2847,8 +2983,8 @@ function propWire(B,w){
  B.querySelectorAll('[data-wc]').forEach(el=>el.onclick=()=>upd(()=>{w.color=el.dataset.wc;w.fixedColor=true}));
  $('#wG').onchange=e=>upd(()=>w.gauge=e.target.value);
  $('#wC').onchange=e=>upd(()=>w.c=e.target.value||null);
- $('#wR').onclick=()=>upd(()=>w.pts=wireRoute(w.a,w.b,OFF[w.role]||0));
- $('#wS').onclick=()=>upd(()=>w.pts=[]);
+ $('#wR').onclick=()=>upd(()=>rerouteWire(w));
+ $('#wS').onclick=()=>upd(()=>{w.pts=[];w.customRoute=true});
  $('#wD').onclick=delSel;
 }
 function propRoom(B,r){
@@ -2932,8 +3068,8 @@ function sidePanel(B){
  const VD=vdrops();
  h+=`<div class="btnrow"><button class="btn" id="openUni">📐 Ver diagrama unifilar</button></div>`;
  h+=`<h4>Cuadro de cargas</h4><div tabindex="0" role="region" aria-label="Cuadro de cargas" style="overflow-x:auto"><table class="t"><tr><th>Circ.</th><th>Ilum.</th><th>Tomas</th><th>Esp.</th><th>VA</th><th>A</th><th>Brk</th><th>AWG</th><th>Fase</th><th title="Caída de tensión hasta la salida más lejana">ΔV</th></tr>`+
-  LT.rows.map(r=>{const v=VD[r.c.id];return `<tr><td>C${r.i+1}</td><td class="n">${r.il}</td><td class="n">${r.to}</td><td class="n">${r.es}</td><td class="n">${f0(r.va)}</td><td class="n" style="${r.I>r.c.breaker*.8?'color:#c62828;font-weight:700':''}">${r.I==null?'—':f1(r.I)}</td><td class="n">${r.c.poles==2?'2x':''}${r.c.breaker}</td><td class="n">${r.c.gauge}</td><td>${phaseLabel(r.c)}</td><td class="n" style="${v&&v.vd>3?'color:#c62828;font-weight:700':''}" title="${v?f0(v.L)+' m':''}">${v?f1(v.vd)+'%':'—'}</td></tr>`}).join('')+
-  `<tr><th colspan="4">Total instalado</th><th class="n">${f0(LT.gen+LT.esp)}</th><th colspan="5"></th></tr></table></div><div class="note">ΔV: caída de tensión desde el taco hasta la salida más lejana, calculada con la longitud de los cables dibujados (+2,5 m de bajantes). Recomendado ≤ 3 % por circuito.</div>`;
+  LT.rows.map(r=>{const v=VD[r.c.id];return `<tr><td>C${r.i+1}</td><td class="n">${r.il}</td><td class="n">${r.to}</td><td class="n">${r.es}</td><td class="n">${f0(r.va)}</td><td class="n" style="${r.I>r.c.breaker*.8?'color:#c62828;font-weight:700':''}">${r.I==null?'—':f1(r.I)}</td><td class="n">${r.c.poles==2?'2x':''}${r.c.breaker}</td><td class="n">${r.c.gauge}</td><td>${phaseLabel(r.c)}</td><td class="n" style="${v&&v.vd>3?'color:#c62828;font-weight:700':''}" title="${v?f0(v.L)+' m':''}">${v?dropPercent(v.vd)+'%':'—'}</td></tr>`}).join('')+
+  `<tr><th colspan="4">Total instalado</th><th class="n">${f0(LT.gen+LT.esp)}</th><th colspan="5"></th></tr></table></div><div class="note">ΔV: caída de tensión desde el taco hasta la salida más lejana, estimada con el calibre y la longitud de cada tramo de ida y retorno (+2,5 m de bajantes por trayecto al calibre del circuito). Recomendado ≤ 3 % por circuito.</div>`;
  const des=supply().ll&&LT.A+LT.B?Math.abs(LT.A-LT.B)/Math.max(LT.A,LT.B)*100:0;
  h+=`<h4>Balance de fases y demanda</h4><table class="t">
   <tr><td>Carga en fase A</td><td class="n">${f0(LT.A)} VA</td></tr><tr><td>Carga en fase B</td><td class="n">${f0(LT.B)} VA</td></tr>
@@ -2960,7 +3096,9 @@ function sidePanel(B){
   if(f==='breaker') c.breaker=+el.value; else if(f==='bk'){const was=c.poles;setBk(c,el.value);c.slot=null;if(was!=c.poles)cleanWires()}
   else if(f==='kind'){const K=KINDS[el.value];c.kind=el.value;c.breaker=K.br;c.gauge=K.g;if(c.poles!=K.p){setBk(c,K.p==2?'2p':'1p');c.slot=null;cleanWires()}if(Object.values(KINDS).some(k=>c.name.startsWith(k.n)))c.name=K.n}
   else if(['curve','interruptKA','sensitivity'].includes(f)){
+   const previous=protectionLabel(c);
    if(!el.value)delete c[f];else c[f]=f==='curve'?el.value:+el.value;
+   keepPurchase(previous,c);
   }else c[f]=el.value}));
  B.querySelectorAll('[data-cdel]').forEach(el=>el.onclick=()=>{const c=circ(el.dataset.cdel);if(!confirm(`¿Eliminar el circuito ${cName(c.id)} «${c.name}»? Sus cables del tablero se borrarán.`))return;
   upd(()=>{state.circuits=state.circuits.filter(x=>x!==c);state.devices.forEach(d=>{if(d.c===c.id)d.c=null});cleanWires()})});
@@ -3029,7 +3167,7 @@ function locateIssue(item,index){
    const d=dev(drop.farthest);
    drop.route.forEach(w=>markWire(wireById(w)));
    markDevice(d);
-   title=cName(id)+' · '+f1(drop.vd)+' % · '+CAT[d.type].n+' · '+(roomOf(d)?.name||'salida más lejana');
+   title=cName(id)+' · '+dropPercent(drop.vd)+' % · '+CAT[d.type].n+' · '+(roomOf(d)?.name||'salida más lejana');
   }else{
    state.wires.filter(w=>(w.c||dev(w.a.d).c||dev(w.b.d).c)===id).forEach(markWire);
    state.devices.filter(d=>d.c===id).forEach(markDevice);
@@ -3130,6 +3268,13 @@ function budgetRows(){
  add('Mano de obra','Mano de obra: salida (punto) instalada',salidas,'salida'); if(getPanel())add('Mano de obra','Mano de obra: tablero (montaje y conexión)',1,'und'); if(state.devices.some(d=>d.type==='varilla'))add('Mano de obra','Mano de obra: puesta a tierra',1,'und');
  const B=state.budget||{};
  rows.forEach(r=>{r.price=priceOf(r.k);r.sub=r.qty*r.price;const it=(B.items||{})[r.k]||{};r.bought=!!it.bought;r.real=it.real;r.date=it.date});
+ // Conservar también gastos de versiones anteriores o partidas que ya no están en el plano.
+ const keys=new Set(rows.map(r=>r.k));
+ for(const [k,it] of Object.entries(B.items||{})){
+  if(it?.bought&&!keys.has(k)&&Number.isFinite(it.real)){
+   rows.push({g:'Compras anteriores fuera de la lista actual',k,qty:0,u:'',price:0,sub:0,bought:true,real:it.real,date:it.date,previous:true});
+  }
+ }
  return rows;
 }
 function budgetTotals(rows){
@@ -3153,7 +3298,7 @@ function sideCost(B){
  if(migrated)saveLocal();
  const T=budgetTotals(rows), groups=[...new Set(rows.map(r=>r.g))];
  let h=`<h3>Presupuesto</h3>${pipeNotice()}<div class="note warnbox" style="font-size:12px">Precios de <b>ejemplo</b> (referencia aproximada en pesos colombianos). Cámbielos por los de su proveedor: los precios que escriba se recuerdan para todos sus proyectos.</div>`;
- groups.forEach(g=>{h+=`<h4>${g}</h4><table class="t"><tr><th title="Comprado">✓</th><th>Descripción</th><th>Cant.</th><th>Precio unit.</th><th>Subtotal</th></tr>`+rows.filter(r=>r.g===g).map(r=>`<tr style="${r.bought?'background:#f1f8e9':''}"><td><input type="checkbox" data-bk="${esc(r.k)}" ${r.bought?'checked':''} style="width:auto"></td><td>${esc(r.k)}${r.bought?`<br><small>Pagado: <input min="0" data-rk="${esc(r.k)}" type="number" value="${r.real!=null?r.real:''}" placeholder="${Math.round(r.sub)}" style="width:80px"> ${r.date||''}</small>`:''}</td><td class="n">${r.qty} ${r.u}</td><td><input min="0" data-pk="${esc(r.k)}" type="number" value="${r.price}" style="width:72px"></td><td class="n">${$$(r.sub)}</td></tr>`).join('')+`</table>`});
+ groups.forEach(g=>{h+=`<h4>${g}</h4><table class="t"><tr><th title="Comprado">✓</th><th>Descripción</th><th>Cant.</th><th>Precio unit.</th><th>Subtotal</th></tr>`+rows.filter(r=>r.g===g).map(r=>`<tr style="${r.bought?'background:#f1f8e9':''}"><td><input type="checkbox" data-bk="${esc(r.k)}" ${r.bought?'checked':''} style="width:auto"></td><td>${esc(r.k)}${r.bought?`<br><small>Pagado: <input min="0" data-rk="${esc(r.k)}" type="number" value="${r.real!=null?r.real:''}" placeholder="${Math.round(r.sub)}" style="width:80px"> ${esc(r.date||'')}</small>`:''}</td><td class="n">${r.qty} ${r.u}</td><td><input min="0" data-pk="${esc(r.k)}" type="number" value="${r.price}" style="width:72px" ${r.previous?'disabled':''}></td><td class="n">${$$(r.sub)}</td></tr>`).join('')+`</table>`});
  h+=`<h4>Totales</h4><table class="t"><tr><td>Materiales</td><td class="n">${$$(T.mat)}</td></tr><tr><td>Misceláneos (cinta, conectores, amarres) <input id="bMisc" type="number" value="${T.misc}" style="width:44px"> %</td><td class="n">${$$(T.mis)}</td></tr>
   <tr><td><label><input id="bIva" type="checkbox" ${T.iva?'checked':''} style="width:auto"> IVA 19 % sobre materiales</label></td><td class="n">${$$(T.ivaV)}</td></tr><tr><td>Mano de obra</td><td class="n">${$$(T.mo)}</td></tr>
   <tr><th>TOTAL</th><th class="n" style="font-size:15px">${$$(T.total)}</th></tr><tr><td>Ya comprado / pagado</td><td class="n" style="color:#2e7d32">${$$(T.paid)}</td></tr><tr><td>Pendiente</td><td class="n" style="color:#c62828">${$$(Math.max(0,T.total-T.paid))}</td></tr></table>
@@ -3174,7 +3319,7 @@ function sideCost(B){
  $('#bPrint').onclick=printBudget;
 }
 function printBudget(){
- const rows=budgetRows(),T=budgetTotals(rows),INF=state.info||{},today=new Date().toLocaleDateString('es-CO');
+ const rows=budgetRows().filter(r=>!r.previous),T=budgetTotals(rows),INF=state.info||{},today=new Date().toLocaleDateString('es-CO');
  $('#print').innerHTML=`<div style="font-family:Segoe UI,Arial;font-size:11px"><div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #12355f;padding-bottom:3mm"><div><h2 style="margin:0">Cotización de instalación eléctrica</h2><div>${esc(state.name)} · ${esc(INF.dir||'')} ${esc(INF.ciu||'')}</div></div><div style="text-align:right">Fecha: ${today}<br>Cliente: ${esc(INF.prop||'')}<br>Elaboró: ${esc(INF.dis||'')} ${INF.mat?'· Mat. '+esc(INF.mat):''}</div></div>
  ${pipeNotice()}<table class="t" style="margin-top:3mm"><tr><th>Descripción</th><th>Cant.</th><th>Unidad</th><th>Valor unit.</th><th>Valor total</th></tr>${[...new Set(rows.map(r=>r.g))].map(g=>`<tr><th colspan="5" style="text-align:left;background:#eef3f8">${g}</th></tr>`+rows.filter(r=>r.g===g).map(r=>`<tr><td>${esc(r.k)}</td><td style="text-align:right">${r.qty}</td><td>${r.u}</td><td style="text-align:right">${$$(r.price)}</td><td style="text-align:right">${$$(r.sub)}</td></tr>`).join('')).join('')}</table>
  <table class="t" style="width:45%;margin:3mm 0 0 auto"><tr><td>Materiales</td><td style="text-align:right">${$$(T.mat)}</td></tr><tr><td>Misceláneos ${T.misc} %</td><td style="text-align:right">${$$(T.mis)}</td></tr><tr><td>IVA 19 %</td><td style="text-align:right">${$$(T.ivaV)}</td></tr><tr><td>Mano de obra</td><td style="text-align:right">${$$(T.mo)}</td></tr><tr><th>TOTAL</th><th style="text-align:right">${$$(T.total)}</th></tr></table>
@@ -3267,7 +3412,7 @@ function printDoc(){
  const rot=(hoja,cont)=>`<table class="rot"><tr><td colspan="2" class="rt">${esc(state.name)}</td></tr><tr><td>Contenido</td><td>${cont}</td></tr><tr><td>Dirección</td><td>${esc(INF.dir||'')} ${esc(INF.ciu||'')}</td></tr><tr><td>Propietario</td><td>${esc(INF.prop||'')}</td></tr><tr><td>Diseñó</td><td>${esc(INF.dis||'')}</td></tr><tr><td>Matrícula</td><td>${esc(INF.mat||'')}</td></tr><tr><td>Fecha</td><td>${today}</td></tr><tr><td>Escala</td><td>Indicada en cotas</td></tr><tr><td>Norma</td><td>RETIE · NTC 2050</td></tr><tr><td>Sección</td><td><b>${hoja} de 4</b></td></tr><tr><td colspan="2" style="height:34px;vertical-align:bottom;text-align:center;color:#777">Firma</td></tr></table>`;
  $('#print').innerHTML=`<div class="pg p1"><div class="pmain">${exportSVG(false)}</div><div class="pside">${legend}${rot(1,'Plano de instalaciones eléctricas')}</div></div>
  <section class="pg reportDiagram">${header(2,'Diagrama unifilar y cuadro de cargas')}<div>${esc(panelDetails())}</div>${unifilarSVG()}<h3>Cuadro de cargas</h3><table class="t"><thead><tr><th>Circ.</th><th>Descripción</th><th>Ilum.</th><th>Tomas</th><th>Esp.</th><th>Carga VA</th><th>Corriente A</th><th>Taco</th><th>Calibre AWG</th><th>Fase</th><th>Long. m</th><th>ΔV %</th></tr></thead><tbody>
- ${LT.rows.map(r=>{const v=VD[r.c.id];return `<tr><td>C${r.i+1}</td><td>${esc(r.c.name)}</td><td>${r.il}</td><td>${r.to}</td><td>${r.es}</td><td>${f0(r.va)}</td><td>${r.I==null?'—':f1(r.I)}</td><td>${BKT[bkOf(r.c)].s} ${r.c.breaker} A ${esc(ratingInfo(r.c))}</td><td>${r.c.gauge}</td><td>${phaseLabel(r.c)}</td><td>${v?f0(v.L):'—'}</td><td>${v?f1(v.vd):'—'}</td></tr>`}).join('')}</tbody></table>
+ ${LT.rows.map(r=>{const v=VD[r.c.id];return `<tr><td>C${r.i+1}</td><td>${esc(r.c.name)}</td><td>${r.il}</td><td>${r.to}</td><td>${r.es}</td><td>${f0(r.va)}</td><td>${r.I==null?'—':f1(r.I)}</td><td>${BKT[bkOf(r.c)].s} ${r.c.breaker} A ${esc(ratingInfo(r.c))}</td><td>${r.c.gauge}</td><td>${phaseLabel(r.c)}</td><td>${v?f0(v.L):'—'}</td><td>${v?dropPercent(v.vd):'—'}</td></tr>`}).join('')}</tbody></table>
  <p>Fase A: ${f0(LT.A)} VA · Fase B: ${f0(LT.B)} VA · Demanda: ${f0(LT.dem)} VA (${demandText(LT)}) · Totalizador: ${state.mainA} A ${LT.tot?'(estimación '+LT.tot+' A)':'(verificar dimensionamiento)'}</p>
  <p>La caída de tensión se estima con la carga del circuito y el trayecto hasta la salida más lejana. El guion indica que no se pudo calcular.</p></section>
  <section class="pg">${header(3,'Lista de materiales')}${pipeNotice()}
@@ -4370,11 +4515,22 @@ $('#gridZoom').onclick=e=>{
  const dir=e.target.dataset.zoom;
  if(dir===undefined)return;
  const area=$('#gridScroll'),old=gridScale;
- gridScale=dir==='0'?1:clamp(old+Number(dir)*.5,1,4);
+ gridScale=dir==='0'?1:clamp(old+Number(dir)*.5,1,12);
  zoomService();
  const shift=(v,w)=>gridScale===1?0:(v+w/2)*gridScale/old-w/2;
  area.scrollTo(shift(area.scrollLeft,area.clientWidth),shift(area.scrollTop,area.clientHeight));
 };
+function focusBreaker(){
+ const area=$('#gridScroll'),b=$('#gridArt .picked')||$('#gridArt [data-pmain]');
+ if(!b)return;
+ const rect=b.getBoundingClientRect(),size=Math.min(rect.width,rect.height);
+ if(!size)return;
+ gridScale=clamp(Math.ceil(gridScale*48/size*2)/2,1,12);
+ zoomService();
+ const box=b.getBoundingClientRect(),viewport=area.getBoundingClientRect();
+ area.scrollBy(box.left-viewport.left+(box.width-area.clientWidth)/2,box.top-viewport.top+(box.height-area.clientHeight)/2);
+}
+$('#gridFocus').onclick=focusBreaker;
 function zoomService(){
  $('#gridArt').style.width=gridScale*100+'%';
  $('#gridZoom [data-zoom="0"]').textContent=gridScale*100+' %';
@@ -4496,8 +4652,13 @@ function pickBranch(id,toggle){
 }
 $('#gridRows').onclick=e=>{const row=e.target.closest('[data-pick]');if(row)pickBranch(row.dataset.pick,false)};
 $('#gridArt').onclick=e=>{
- if(e.target.closest('[data-pmain]'))toggleMain();
- const b=e.target.closest('[data-pb]');if(b)pickBranch(b.dataset.pb,true);
+ if(e.target.closest('[data-pmain]')){toggleMain();return}
+ const b=e.target.closest('[data-pb]');
+ if(!b)return;
+ const rect=b.getBoundingClientRect();
+ const small=matchMedia('(max-width:950px), (pointer:coarse)').matches&&Math.min(rect.width,rect.height)<44;
+ pickBranch(b.dataset.pb,!small);
+ if(small)focusBreaker();
 };
 let pv={open:false,level:'door',hoverC:'',drag:null,anim:null,autoOpened:false,doorAnim:null};
 let ovAcc={}, prevOn={}, freshOn=new Set();
@@ -4866,7 +5027,7 @@ $('#pvFeed').onclick=openService;
 let lastTick=performance.now();
 setInterval(()=>{
  const now=performance.now(), dt=Math.min(1,(now-lastTick)/1000); lastTick=now;
- if(mode!=='sim'||!simRes) return;
+ if((mode!=='sim'&&mode!=='meter')||!simRes) return;
  const trips=[]; let flip=false;
  const step=(key,I,In)=>{const r=I/In, prev=ovAcc[key]||0; if(r>1.0){ovAcc[key]=prev+dt/clamp(5/(r*r-1),.4,45);if(ovAcc[key]>=1)trips.push([key,I,In])}else ovAcc[key]=Math.max(0,prev-dt/6); if((prev>0)!==((ovAcc[key]||0)>0))flip=true};
  state.circuits.forEach(c=>{if(c.on&&!c.tripped&&state.mainOn!==false)step(c.id,simRes.amps[c.id]||0,c.breaker);else ovAcc[c.id]=0});
