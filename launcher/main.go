@@ -3,7 +3,7 @@
 //
 // Actualización automática: al abrir, el programa arranca de inmediato con la mejor versión
 // disponible y, en segundo plano, consulta las Releases de GitHub. Si hay una versión más nueva,
-// descarga el ZIP, extrae DisenoElectrico.html y lo deja listo para la próxima vez que se abra.
+// descarga el ZIP, extrae DisenoElectrico.html y permite aplicarlo desde la ventana o en la próxima apertura.
 // El instalador y el acceso directo de configuración comparten la preferencia del usuario.
 package main
 
@@ -128,8 +128,8 @@ func programURL(file, updatedTo string, automatic bool) string {
 	return u.String()
 }
 
-func launch(file, base, updatedTo string, automatic bool) error {
-	u := programURL(file, updatedTo, automatic)
+func launch(file, base, updatedTo string, automatic bool, fragment string) error {
+	u := programURL(file, updatedTo, automatic) + fragment
 	browsers := []string{
 		filepath.Join(os.Getenv("ProgramFiles(x86)"), `Microsoft\Edge\Application\msedge.exe`),
 		filepath.Join(os.Getenv("ProgramFiles"), `Microsoft\Edge\Application\msedge.exe`),
@@ -178,6 +178,7 @@ func setAuto(dir string, enabled bool) error {
 }
 
 type release struct {
+	Body   string `json:"body"`
 	Tag    string `json:"tag_name"`
 	Assets []struct {
 		Name string `json:"name"`
@@ -211,7 +212,11 @@ func download(client *http.Client, u string, max int64) ([]byte, error) {
 	if r.StatusCode != 200 {
 		return nil, errors.New("descarga " + r.Status)
 	}
-	return io.ReadAll(io.LimitReader(r.Body, max))
+	b, err := io.ReadAll(io.LimitReader(r.Body, max+1))
+	if int64(len(b)) > max {
+		return nil, errors.New("descarga demasiado grande")
+	}
+	return b, err
 }
 
 // verify comprueba que el programa descargado esté completo y coincida con la huella SHA-256 publicada.
@@ -237,14 +242,23 @@ func verify(html []byte, tag, sum string) error {
 
 // update descarga la versión nueva si existe y la deja en dir. Devuelve la versión instalada o "".
 func update(dir, active string) (string, error) {
-	if !autoEnabled(dir) {
+	return fetchUpdate(dir, active, false, func(string, string, string) {})
+}
+
+func fetchUpdate(dir, active string, manual bool, progress func(string, string, string)) (string, error) {
+	if !manual && !autoEnabled(dir) {
 		return "", nil
 	}
 	api := os.Getenv("DE_UPDATE_URL")
 	if api == "" {
 		api = defaultReleaseURL
 	}
-	client := &http.Client{Timeout: 15 * time.Second}
+	client := &http.Client{Timeout: 15 * time.Second, CheckRedirect: func(req *http.Request, via []*http.Request) error {
+		if len(via) > 5 || !allowedURL(req.URL.String()) {
+			return errors.New("redirección no permitida")
+		}
+		return nil
+	}}
 	req, err := http.NewRequest("GET", api, nil)
 	if err != nil {
 		return "", err
@@ -264,21 +278,26 @@ func update(dir, active string) (string, error) {
 		return "", err
 	}
 	tag := strings.TrimPrefix(rel.Tag, "v")
+	if !regexp.MustCompile(`^[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}$`).MatchString(tag) {
+		return "", errors.New("versión inválida")
+	}
 	if !newer(tag, active) {
 		return "", nil
 	}
 	zipURL, sumURL := "", ""
 	for _, a := range rel.Assets {
-		if strings.HasSuffix(a.Name, "-Windows.zip") {
+		if a.Name == "DisenoElectrico-v"+tag+"-Windows.zip" {
 			zipURL = a.URL
 		}
-		if strings.HasSuffix(a.Name, ".sha256") {
+		if a.Name == "DisenoElectrico-v"+tag+".sha256" {
 			sumURL = a.URL
 		}
 	}
 	if zipURL == "" {
 		return "", errors.New("la release no tiene ZIP")
 	}
+	notes, _, _ := strings.Cut(rel.Body, "\n---")
+	progress("downloading", tag, strings.TrimSpace(notes))
 	client.Timeout = 120 * time.Second
 	sum := ""
 	if sumURL != "" {
@@ -296,12 +315,16 @@ func update(dir, active string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	progress("verifying", tag, strings.TrimSpace(notes))
 	z, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil {
 		return "", err
 	}
 	for _, f := range z.File {
-		if strings.HasSuffix(f.Name, "DisenoElectrico.html") {
+		if f.Name == "DisenoElectrico/DisenoElectrico.html" {
+			if f.UncompressedSize64 > 32<<20 {
+				return "", errors.New("programa demasiado grande")
+			}
 			rc, err := f.Open()
 			if err != nil {
 				return "", err
@@ -314,7 +337,11 @@ func update(dir, active string) (string, error) {
 			if err := verify(html, tag, sum); err != nil {
 				return "", err
 			}
-			if !autoEnabled(dir) {
+			if !manual && !autoEnabled(dir) {
+				return "", nil
+			}
+			// Otra ventana puede haber obtenido una versión más reciente durante la descarga.
+			if current := readText(filepath.Join(dir, "version.txt")); newer(current, tag) {
 				return "", nil
 			}
 			if err := writeProgram(filepath.Join(dir, "DisenoElectrico.html"), html); err != nil {
@@ -373,15 +400,17 @@ func main() {
 		updated = active
 	}
 	if os.Getenv("DE_NO_LAUNCH") == "" {
-		if err := launch(file, base, updated, autoEnabled(dir)); err != nil {
+		fragment, wait, sessionErr := openSession(dir, active)
+		if err := launch(file, base, updated, autoEnabled(dir), fragment); err != nil {
 			reportLaunchError(base, fmt.Errorf("abrir el programa: %w", err))
 			os.Exit(1)
 		}
+		if sessionErr == nil {
+			wait()
+			return
+		}
 	}
-	// Buscar la versión nueva en segundo plano; quedará lista para la próxima apertura.
-	if v, err := update(dir, active); err != nil {
-		_ = os.WriteFile(filepath.Join(dir, "actualizacion-error.txt"), []byte(time.Now().Format(time.RFC3339)+" "+err.Error()), 0o644)
-	} else if v != "" {
-		_ = os.WriteFile(filepath.Join(dir, "actualizacion.txt"), []byte(time.Now().Format(time.RFC3339)+" descargada v"+v), 0o644)
-	}
+	// Modo sin ventana o sin puerto local disponible.
+	v, err := update(dir, active)
+	logUpdate(dir, v, err)
 }

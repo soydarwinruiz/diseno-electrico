@@ -2,6 +2,13 @@
 
 Todas las versiones se pueden descargar en la sección **Releases** del repositorio.
 
+## v2.8.0 — Actualizaciones dentro del programa
+- En Windows, **Guardar y actualizar** abre la nueva versión en la misma ventana. Recupera el proyecto y el encuadre del plano. Si falta espacio o hay un trazo sin terminar, la ventana sigue abierta.
+- Elija **Más tarde** para continuar trabajando. La versión verificada se usará al volver a abrir el programa.
+- Con el lanzador v2.8, **Ayuda → Actualizaciones** permite cambiar la preferencia, buscar manualmente y volver a intentar una descarga. Las comprobaciones automáticas se hacen al abrir y cada seis horas mientras el programa sigue activo.
+- Desde v2.7 con las actualizaciones activadas, abra el programa con el acceso directo, dé tiempo a la descarga y vuelva a abrirlo. No necesita reinstalar para recibir la aplicación. El lanzador anterior conserva la búsqueda al iniciar y la configuración desde Inicio.
+- Las actualizaciones renuevan la aplicación, no el ejecutable de Windows. El instalador sigue sin firma digital.
+
 ## v2.7.1 — Circuitos, mediciones y recuperación de actualizaciones
 - Al reasignar una toma o carga bipolar con cableado automático compatible, también se traslada la conexión. La revisión identifica asignaciones que no coinciden con la alimentación del plano. El traslado se puede deshacer.
 - Las protecciones térmicas siguen funcionando con el multímetro. El medidor muestra un guion cuando falta una referencia para medir.

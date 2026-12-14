@@ -163,9 +163,16 @@ Herramienta de apoyo para diseño y aprendizaje. El diseño definitivo debe ser 
 
 ## Versiones
 
-Abra **Inicio → Configurar actualizaciones de Diseño Eléctrico** para activar o desactivar las actualizaciones. Si usa el ZIP puede ejecutar `.\DisenoElectrico.exe --actualizaciones`. La preferencia es común a ambos ejecutables del mismo usuario.
+### Actualizar en Windows desde v2.8
 
-Cuando está activada, el lanzador consulta GitHub, comprueba la versión y la huella SHA-256 del HTML descargado y lo usa en la próxima apertura. Desde la versión 2.7.1 vuelve a comprobar la huella guardada antes de abrir la actualización. Si falta o no coincide, usa la aplicación incluida en el ejecutable. Para actualizar el propio lanzador o los accesos directos, ejecute el instalador nuevo. **Ayuda → Buscar actualizaciones** permite consultar una versión manualmente incluso si la búsqueda automática está desactivada. Abrir solo el HTML permite configurar avisos de forma independiente.
+- Al recibir el aviso, pulse **Guardar y actualizar**. Se guarda el proyecto localmente y se recarga la ventana con el mismo plano y encuadre. Si no se puede guardar, la aplicación permanece abierta. Termine los trazos pendientes antes de actualizar. Una recarga reinicia la simulación y el historial de deshacer.
+- **Más tarde** permite seguir trabajando. El programa usará la descarga verificada cuando se vuelva a abrir. En **Ayuda → Actualizaciones** puede retomar la actualización.
+- Con el lanzador v2.8, **Ayuda → Actualizaciones** permite buscar, reintentar y activar o desactivar las descargas. La búsqueda manual funciona incluso con las automáticas desactivadas. Con las automáticas activadas se busca al abrir y cada seis horas mientras la ventana está abierta. Sin internet puede continuar con la versión local.
+- El lanzador comprueba la versión y la huella SHA-256 de la aplicación descargada del ZIP de GitHub. Verifica la copia guardada al volver a abrir y recupera la incorporada si falla. La ventana consulta el lanzador por un puerto local temporal de 127.0.0.1 con una clave de sesión. Si se pierde esa conexión, vuelva a abrir el programa desde Inicio.
+
+**Si tiene v2.7.x**, abra Diseño Eléctrico desde Inicio o con el ejecutable del ZIP, permita que termine la descarga y vuelva a abrirlo. Puede ignorar el enlace del aviso anterior. Si desactivó las descargas, use **Inicio → Configurar actualizaciones de Diseño Eléctrico** o ejecute `.\DisenoElectrico.exe --actualizaciones` desde PowerShell en la carpeta del ZIP. La aplicación puede actualizarse sin reinstalar. El lanzador anterior descarga al abrir y la nueva interfaz detecta la versión cuando está en disco. Para disponer también de las consultas en segundo plano durante la sesión y del cambio de preferencia dentro de Ayuda, se necesita el ejecutable v2.8. El instalador y el ZIP comparten la preferencia.
+
+**HTML independiente.** En Ayuda puede activar los avisos y actualizar el archivo con permiso de escritura en navegadores compatibles. Si el navegador no permite reemplazar archivos, se ofrece la copia HTML verificada. No necesita instalar el programa para abrir ese archivo.
 
 El historial está en [CHANGELOG.md](CHANGELOG.md). Para publicar una versión nueva:
 

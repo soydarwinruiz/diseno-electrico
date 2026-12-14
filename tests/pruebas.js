@@ -121,33 +121,125 @@ prueba('2.7.1 · un toque en un taco pequeño amplía antes de accionarlo',async
  return p;
 });
 
-prueba('Actualizaciones de Windows: desactivación, consulta manual y descarga del instalador',async b=>{
- const ctx=await b.newContext(),p=await ctx.newPage();p.errores=[];
+const SESSION='#de=47500.'+'9'.repeat(64);
+// En file: se reemplaza una copia temporal como lo hace el lanzador.
+// Al probar desde un servidor de desarrollo, Playwright simula el mismo cambio.
+async function simulatedDownload(p){
+ const original=fs.readFileSync(path.resolve(__dirname,'../app/DisenoElectrico.html'),'utf8');
+ const next=original.replace(/const APP_VERSION='[\d.]+'/,"const APP_VERSION='99.1.2'");
+ if(p.url().startsWith('file:')){
+  const file=path.join(fs.mkdtempSync(path.join(TMP,'update-')),'DisenoElectrico.html');
+  fs.writeFileSync(file,original);
+  const {search,hash}=new URL(p.url());
+  await p.goto(require('node:url').pathToFileURL(file).href+search+hash);
+  await p.waitForTimeout(650);
+  await p.evaluate(()=>{closeModal();if(tourI>=0)tourEnd()});
+  fs.writeFileSync(file,next);
+ }else{
+  await p.route('**/DisenoElectrico.html?*',r=>r.fulfill({contentType:'text/html; charset=utf-8',body:next}));
+ }
+}
+async function updatePage(b,auto,respond){
+ const p=await b.newPage({viewport:{width:1280,height:800}});p.errores=[];
  p.on('pageerror',e=>p.errores.push(e.message));
- const calls=[];
- await p.route('https://api.github.com/**',async r=>{
-  calls.push(r.request().url());
-  await r.fulfill({json:{tag_name:'v99.1.2',name:'Actualización disponible',body:'Nueva versión',
-   assets:[{name:'DisenoElectrico-v99.1.2-Windows.zip'},{name:'DisenoElectrico-v99.1.2-Instalador-x64.exe'}]}});
+ await p.route('https://api.github.com/**',r=>{p.errores.push('consulta duplicada');return r.abort()});
+ await p.route('http://127.0.0.1:47500/**',async r=>{
+  const req=r.request();
+  if(req.method()!=='POST'||req.headers()['x-de-session']!=='9'.repeat(64))p.errores.push('sesión incorrecta');
+  await r.fulfill({json:respond(new URL(req.url()).pathname)});
  });
- await p.goto(APP+'?exe=1&auto=false&actualizado=2.7.0');
- await p.waitForFunction(()=>typeof checkUpdate==='function');
- await p.waitForTimeout(2800);
- assert.equal(calls.length,0);
- await p.evaluate(()=>{closeModal();if(tourI>=0)tourEnd();help()});
+ await p.goto(APP+'?exe=1&auto='+auto+SESSION);
+ await p.waitForTimeout(650);
+ await p.evaluate(()=>{closeModal();if(tourI>=0)tourEnd()});
+ return p;
+}
+prueba('Actualizaciones de Windows · manual sin activar las automáticas, reintento y preferencias',async b=>{
+ let auto=false,tries=0;
+ const p=await updatePage(b,false,path=>{
+  if(path==='/enable'||path==='/disable')auto=path==='/enable';
+  if(path==='/check'&&++tries===1)return {phase:'error',message:'Compruebe la conexión',auto};
+  return {phase:tries?'current':'idle',auto};
+ });
+ assert.equal(tries,0);
+ await p.evaluate(()=>help());
  assert.match(await p.innerText('#hUpdStatus'),/Desactivadas/);
  await p.click('#hUpd');
- const button=p.locator('#modalBox a.pri');
- assert.equal(await button.getAttribute('href'),'https://github.com/soydarwinruiz/diseno-electrico/releases/download/v99.1.2/DisenoElectrico-v99.1.2-Instalador-x64.exe');
- assert.equal(calls.length,1);
- await p.goto(APP+'?exe=1&auto=true');
- await p.waitForFunction(()=>typeof checkUpdate==='function');
- await p.evaluate(()=>checkUpdate(false));
- assert.ok(await p.isVisible('#updBar'));
+ await p.waitForSelector('#updateInfo:has-text("Compruebe la conexión")');
+ assert.equal(auto,false);
+ await p.click('#hUpd');
+ await p.waitForSelector('#updateInfo:has-text("última versión")');
+ assert.equal(tries,2);
+ assert.equal(auto,false);
+ await p.check('#hUpdAuto');
+ await p.waitForFunction(()=>document.querySelector('#hUpdStatus').textContent.endsWith('Activadas')&&!document.querySelector('#hUpdAuto').disabled);
+ assert.equal(auto,true);
+ await p.uncheck('#hUpdAuto');
+ await p.waitForSelector('#hUpdStatus:has-text("Desactivadas")');
+ assert.equal(auto,false);
+ assert.equal(await p.locator('#modalBox a[href*="releases"]').count(),0);
+ return p;
+});
+prueba('Actualizaciones de Windows · progreso, más tarde y protección del proyecto sin guardar',async b=>{
+ let n=0;
+ const p=await updatePage(b,true,()=>({auto:true,version:'99.1.2',phase:++n<3?'downloading':'ready',notes:'- Mejoras <img src="x">'}));
+ await p.evaluate(()=>help());
+ assert.ok(await p.isVisible('#updateInfo progress'));
+ await p.evaluate(()=>closeModal());
+ await p.waitForSelector('#ubApply',{timeout:5500});
+ assert.equal(await p.locator('#updBar a, #updBar img').count(),0);
+ await p.click('#ubL');
+ assert.equal(await p.isVisible('#updBar'),false);
+ await p.evaluate(()=>{help();Storage.prototype.setItem=()=>{throw Error('cuota')}});
+ await p.click('#hUpd');
+ assert.match(await p.innerText('#toast'),/No se pudo guardar/);
+ assert.ok(!p.url().includes('actualizado='));
  assert.equal(await p.evaluate(()=>autoUpdates()),true);
  return p;
 });
+prueba('Actualizaciones de Windows · guardar, aplicar en la misma ventana y recuperar el proyecto',async b=>{
+ const p=await updatePage(b,true,()=>({phase:'ready',version:'99.1.2',auto:true}));
+ await simulatedDownload(p);
+ await p.waitForSelector('#ubApply');
+ const id=await p.evaluate(()=>{state.name='Vivienda Santander';state.view={x:102,y:122,z:0.83};return state.pid});
+ await p.click('#ubApply');
+ await p.waitForFunction(()=>typeof APP_VERSION!=='undefined'&&APP_VERSION==='99.1.2'&&typeof state==='object',null,{timeout:5500});
+ assert.deepEqual(await p.evaluate(()=>[state.pid,state.name]),[id,'Vivienda Santander']);
+ await p.waitForTimeout(850);
+ assert.match(await p.innerText('#toast'),/actualizado a v99.1.2/);
+ assert.deepEqual(await p.evaluate(()=>state.view),{x:102,y:122,z:0.83});
+ assert.equal(await p.isVisible('#updBar'),false);
+ return p;
+});
+prueba('Actualizaciones de Windows · lanzador anterior reconoce el archivo local verificado',async b=>{
+ const p=await abrir(b);
+ await p.goto(APP+'?exe=1&auto=true');
+ await p.evaluate(()=>closeModal());
+ assert.equal(await p.evaluate(()=>diskVersion()),await p.evaluate(()=>APP_VERSION));
+ await simulatedDownload(p);
+ await p.evaluate(()=>checkUpdate(true));
+ assert.equal(await p.innerText('#ubApply'),'Guardar y actualizar');
+ assert.equal(await p.locator('#updBar a').count(),0);
+ return p;
+});
 
+prueba('Actualizaciones del HTML portátil: se rechaza el archivo alterado antes de escribir',async b=>{
+ const p=await abrir(b);
+ await p.route('https://api.github.com/**',r=>r.fulfill({json:{tag_name:'v99.1.2',body:'- Mejora\n---\nHuella SHA-256 de DisenoElectrico.html: `'+'0'.repeat(64)+'`'}}));
+ await p.route('https://raw.githubusercontent.com/**',r=>r.fulfill({body:"const APP_VERSION='99.1.2';"}));
+ await p.evaluate(()=>{
+  window.attempted=false;
+  window.showOpenFilePicker=async()=>[{
+   getFile:async()=>new File(["const APP_VERSION='"+APP_VERSION+"'"],'DisenoElectrico.html'),
+   requestPermission:async()=>'granted',createWritable:async()=>{window.attempted=true}
+  }];
+  help();
+ });
+ await p.click('#hUpd');
+ await p.click('#hUpd:has-text("Actualizar HTML")');
+ await p.waitForSelector('#toast:has-text("No se pudo verificar")');
+ assert.equal(await p.evaluate(()=>window.attempted),false);
+ return p;
+});
 prueba('Actualizaciones del HTML portátil: la preferencia de avisos se conserva',async b=>{
  const p=await abrir(b);
  await p.evaluate(()=>help());

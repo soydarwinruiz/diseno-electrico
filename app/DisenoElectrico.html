@@ -2,6 +2,14 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<script>
+const APP_VERSION='2.8.0';
+const versionProbe=parent!==window&&location.search.startsWith('?deProbe=');
+if(versionProbe){
+ parent.postMessage({probe:location.search.slice(9),version:APP_VERSION},'*');
+ window.stop();
+}
+</script>
 <title>Diseño Eléctrico Residencial · RETIE / NTC 2050</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
@@ -125,7 +133,22 @@ table.t input,table.t select{width:100%;border:1px solid #d3dae3;border-radius:3
 #v3cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-30%);color:#fff;font:700 22px monospace;text-shadow:0 0 4px #000;pointer-events:none;display:none}
 #v3start{position:absolute;left:50%;top:55%;transform:translate(-50%,-50%);background:rgba(18,53,95,.92);color:#fff;padding:16px 22px;border-radius:12px;text-align:center;line-height:1.5;display:none;cursor:pointer;max-width:420px}
 #updBar{position:fixed;right:16px;bottom:44px;width:min(360px,calc(100vw - 32px));background:#fff;border:2px solid #2e7d32;border-radius:12px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.25);z-index:45;font-size:13px;line-height:1.4}
-#updBar b{color:#2e7d32}
+#updBar{z-index:35;max-height:calc(100dvh - 64px);overflow:auto}
+#updBar b{color:#156344}
+body:has(#modal.show) #updBar{display:none!important}
+.updateCard{background:var(--soft);border:1px solid var(--ln);border-radius:12px;margin:14px 0;padding:15px;line-height:1.45}
+.updTitle,.updateCard label{display:flex;align-items:center;gap:8px}
+.updTitle{justify-content:space-between;font-size:15px}
+.updTitle span{font-size:12px;font-weight:600;color:var(--ac);background:var(--tint);padding:3px 9px;border-radius:20px}
+#hUpdStatus{color:var(--mu);font-size:12px;margin-bottom:6px}
+#hUpdAuto{margin:0;width:17px;height:17px;accent-color:var(--ac)}
+#updateInfo{margin-top:10px}
+#updateInfo progress{display:block;width:100%;height:8px;accent-color:var(--ac);margin:8px 0}
+:is(#updBar,#updateInfo) summary{cursor:pointer;font-weight:600;margin-top:8px}
+:is(#updBar,#updateInfo) .btnrow{margin:10px 0 0}
+:is(#updBar,#updateInfo) .btn{min-height:36px}
+.updDetail{margin-top:4px}
+@media print{#updBar{display:none!important}}
 #retoBar{position:absolute;left:50%;top:10px;transform:translateX(-50%);width:min(760px,92%);background:#fffde7;border:2px solid #f9a825;border-radius:10px;padding:10px 12px;box-shadow:0 8px 24px rgba(0,0,0,.2);z-index:16;font-size:13px;line-height:1.4}
 #meterBox{position:absolute;left:12px;bottom:12px;width:230px;background:#f9a825;border:3px solid #263238;border-radius:16px;padding:10px;box-shadow:0 8px 24px rgba(0,0,0,.3);z-index:15;font-size:12px}
 #meterBox .scr{background:#c5d6b8;border:2px solid #37474f;border-radius:6px;padding:6px 8px;font-family:Consolas,monospace;color:#1b2a1b;text-align:right}
@@ -704,7 +727,7 @@ table.t input,table.t select{width:100%;border:1px solid #d3dae3;border-radius:3
 </dialog>
 <button id="gridWarning" hidden></button>
 <div id="toast" role="status"></div>
-<div id="updBar" style="display:none"></div>
+<aside id="updBar" role="status" style="display:none"></aside>
 <div id="ctx"></div>
 <div id="modal" role="dialog" aria-modal="true" aria-label="Diseño Eléctrico" tabindex="-1"><div class="box" id="modalBox"></div></div>
 <div id="print"></div>
@@ -721,7 +744,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 </script>
 <script>
 "use strict";
-const APP_VERSION='2.7.1';
+
 // =====================================================================
 //  Utilidades
 // =====================================================================
@@ -1106,7 +1129,7 @@ function saveLocal(){
   if(!state.pid) state.pid=uid();
   localStorage.setItem(PKEY(state.pid),JSON.stringify(projectForStorage())); localStorage.setItem('disenoElectrico.cur',state.pid);
   libPut({id:state.pid,name:state.name,t:Date.now(),rooms:state.rooms.length,devs:state.devices.filter(isElec).length});
-  $('#saveRecovery').hidden=true; const t=new Date();$('#saved').removeAttribute('data-error');$('#saved').dataset.short='Guardado local';$('#saved').textContent='✔ Guardado en este navegador · '+t.toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'})}
+  $('#saveRecovery').hidden=true; const t=new Date();$('#saved').removeAttribute('data-error');$('#saved').dataset.short='Guardado local';$('#saved').textContent='✔ Guardado en este navegador · '+t.toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'});return true}
  catch(e){$('#saveRecovery').hidden=false;$('#saved').dataset.error='';$('#saved').dataset.short='Sin guardar';$('#saved').textContent='⚠ Sin guardar';if(!quotaWarned){quotaWarned=true;toast('No se pudo guardar en este equipo (espacio lleno, quizás por una imagen de fondo muy grande). Use Guardar para descargar el archivo.',true)}}}
 function loadLocal(){try{const cur=localStorage.getItem('disenoElectrico.cur'),s=(cur&&localStorage.getItem(PKEY(cur)))||localStorage.getItem('disenoElectrico.v1');if(s){adoptState(JSON.parse(s));if(!state.pid)state.pid=uid();saveLocal();return true}}catch(e){state=newState()}return false}
 
@@ -3614,57 +3637,202 @@ function showBackupReminder(){
  toast(message+' Para guardar una copia de sus proyectos, abra Proyectos → Respaldar biblioteca.',false,9000);
 }
 // ---------- actualizaciones ----------
-const REL_API='https://api.github.com/repos/soydarwinruiz/diseno-electrico/releases', REL_PAGE='https://github.com/soydarwinruiz/diseno-electrico/releases';
+const REL_API='https://api.github.com/repos/soydarwinruiz/diseno-electrico/releases';
 const QS=new URLSearchParams(location.search), FROM_EXE=QS.get('exe')==='1';
+const bridge=FROM_EXE&&/^#de=(\d{1,5})\.([0-9a-f]{64})$/.exec(location.hash);
 function verNewer(a,b){const A=a.replace(/^v/,'').split('.').map(Number),B=b.replace(/^v/,'').split('.').map(Number);for(let i=0;i<3;i++){if((A[i]||0)!==(B[i]||0))return (A[i]||0)>(B[i]||0)}return false}
 const mdLite=t=>esc(t||'').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').split(/\r?\n/).map(l=>/^\s*[-*] /.test(l)?'<li>'+l.replace(/^\s*[-*] /,'')+'</li>':(l.trim()?'<p>'+l+'</p>':'')).join('').replace(/(<li>.*?<\/li>)+/g,m=>'<ul>'+m+'</ul>');
-// La preferencia de Windows la comunica el lanzador. Al abrir solo el HTML
-// se conserva la preferencia del navegador y no se descarga nada automáticamente.
+let updateState={phase:'idle'},updateTimer,updRequest=0,updDismissed=false;
+const updateBusy=()=>['checking','downloading','verifying'].includes(updateState.phase);
 function autoUpdates(){
- if(FROM_EXE)return QS.get('auto')==='true';
+ if(FROM_EXE)return updateState.auto??QS.get('auto')==='true';
  try{return localStorage.getItem('disenoElectrico.noUpd')!=='1'}catch{return true}
 }
 function updateOptions(){
- if(!FROM_EXE)return `<label><input type="checkbox" id="hUpdAuto" style="width:auto" ${autoUpdates()?'checked':''}> Avisarme al abrir este archivo HTML</label>`;
- const status=QS.has('auto')?(autoUpdates()?'Activadas':'Desactivadas'):'Lanzador anterior';
- return `<p id="hUpdStatus"><b>Actualizaciones automáticas · ${status}</b><br>Para cambiar la preferencia, abra <b>Configurar actualizaciones de Diseño Eléctrico</b> en el menú Inicio de Windows. Si usa el ZIP, ejecute <code>DisenoElectrico.exe --actualizaciones</code>. Los cambios se aplican al volver a abrir el programa.</p>`;
+ const label=FROM_EXE?'Descargar actualizaciones al abrir':'Avisarme al abrir este archivo HTML';
+ const toggle=FROM_EXE&&!bridge?
+  '<small>Puede cambiar esta opción en Inicio → Configurar actualizaciones de Diseño Eléctrico.</small>':
+  `<label><input type="checkbox" id="hUpdAuto" ${autoUpdates()?'checked':''}> ${label}</label>`;
+ return `<section class="updateCard"><div class="updTitle"><strong>Actualizaciones</strong><span>v${APP_VERSION}</span></div>
+  <div id="hUpdStatus">Automáticas · ${autoUpdates()?'Activadas':'Desactivadas'}</div>${toggle}
+  <div id="updateInfo" role="status"></div></section>`;
 }
-function releaseLink(rel){
- const url=rel.setup||rel.zip;
- return url?`<a class="btn pri" href="${esc(url)}" target="_blank" rel="noopener">Descargar ${rel.setup?'instalador x64':'ZIP'}</a>`:'';
+function updateText(){
+ const v=updateState.version?'v'+updateState.version:'';
+ switch(updateState.phase){
+ case 'checking':return v?['Comprobando '+v,'Esperando la descarga del lanzador de Windows.']:['Buscando actualizaciones…',''];
+ case 'downloading':return ['Descargando '+v,'Puede seguir trabajando mientras se descarga.'];
+ case 'verifying':return ['Verificando '+v,'Comprobando la integridad de la descarga.'];
+ case 'current':return ['Tiene la última versión',''];
+ case 'ready':return [v+' lista para usar','Guardaremos el proyecto en este equipo y volveremos a abrirlo. También puede continuar y actualizar en la próxima apertura.'];
+ case 'legacy':return [v+' disponible',autoUpdates()?'Cierre y abra el programa desde Inicio o con el .exe para que descargue la versión. No necesita reinstalar.':'Active las actualizaciones en Inicio → Configurar actualizaciones de Diseño Eléctrico y vuelva a abrir el programa.'];
+ case 'html':return [v+' disponible',window.showOpenFilePicker?'Elija el archivo HTML original para actualizarlo con su permiso.':'Se descargará el archivo HTML verificado. Ábralo desde Descargas.'];
+ case 'error':return ['Actualización pendiente',updateState.message];
+ default:return ['',''];
+ }
 }
-function showNotes(rel){
- $('#modalBox').classList.remove('learn');$('#modalBox').style.maxWidth='720px';
- $('#modalBox').innerHTML=`<h2>🎉 ${esc(rel.name||rel.tag_name)}</h2>${mdLite(rel.body)}<div class="btnrow">${verNewer(rel.tag_name,APP_VERSION)?releaseLink(rel):''}<a class="btn" href="${REL_PAGE}" target="_blank">Ver todas las versiones</a><button class="btn" onclick="closeModal()">Cerrar</button></div>`;
- showModal();
+function updateContent(compact){
+ const [title,detail]=updateText(),busy=updateBusy();
+ const action=updateState.phase==='ready'?'Guardar y actualizar':updateState.phase==='html'?'Actualizar HTML':updateState.phase==='error'?'Reintentar':'Buscar actualizaciones';
+ return `${title?`<b>${esc(title)}</b>`:''}${busy?'<progress aria-label="Actualizando"></progress>':''}
+ ${detail?`<div class="updDetail">${esc(detail)}</div>`:''}
+ ${updateState.notes?`<details><summary>Novedades</summary>${mdLite(updateState.notes)}</details>`:''}
+ <div class="btnrow">${busy?'':`<button type="button" class="btn pri" id="${compact?'ubApply':'hUpd'}">${action}</button>`}
+ ${compact?'<button class="btn" id="ubL">Más tarde</button>':''}</div>`;
 }
-async function fetchRel(path){
- const r=await fetch(REL_API+path,{headers:{Accept:'application/vnd.github+json'}});
- if(!r.ok)throw new Error(r.status);
- const j=await r.json();
- if(!/^v\d+\.\d+\.\d+$/.test(j.tag_name))throw new Error('Versión inválida');
- const asset=suffix=>{
-  const name='DisenoElectrico-'+j.tag_name+suffix;
-  return (j.assets||[]).some(a=>a.name===name)?REL_PAGE+'/download/'+j.tag_name+'/'+name:'';
- };
- j.setup=asset('-Instalador-x64.exe');j.zip=asset('-Windows.zip');
- return j;
+function renderUpdate(){
+ const box=$('#updateInfo'),bar=$('#updBar');
+ if(box){
+  $('#hUpdStatus').textContent='Automáticas · '+(autoUpdates()?'Activadas':'Desactivadas');
+  const toggle=$('#hUpdAuto');
+  if(toggle){if(!toggle.disabled)toggle.checked=autoUpdates();toggle.onchange=()=>toggleUpdates(toggle)}
+  box.innerHTML=updateContent(false);
+  if($('#hUpd'))$('#hUpd').onclick=updateAction;
+ }
+ const show=!updDismissed&&['ready','legacy','html'].includes(updateState.phase);
+ bar.style.display=show?'block':'none';
+ bar.innerHTML=show?updateContent(true):'';
+ if(show){
+  $('#ubApply').onclick=updateAction;
+  $('#ubL').onclick=()=>{updDismissed=true;renderUpdate()};
+ }
 }
-async function checkUpdate(manual){
- if(!manual&&(!autoUpdates()||navigator.onLine===false))return;
+function updateAction(){
+ if(updateState.phase==='ready')return applyUpdate();
+ if(updateState.phase==='html')return saveStandalone();
+ checkUpdate(true);
+}
+function saveBeforeUpdate(){
+ if(wireDraft||wallDraft||drag||calib){toast('Termine el trazado o pulse Esc antes de actualizar.',true);return false}
+ if(!saveLocal()){toast('No se pudo guardar el proyecto. Libere espacio y vuelva a intentarlo. La ventana seguirá abierta.',true);return false}
+ return true;
+}
+function applyUpdate(){
+ if(!saveBeforeUpdate())return;
+ try{sessionStorage.setItem('disenoElectrico.resume',JSON.stringify({pid:state.pid,version:updateState.version,view:state.view}))}catch{}
+ const url=new URL(location.href);
+ url.searchParams.set('actualizado',updateState.version);
+ url.searchParams.set('auto',String(autoUpdates()));
+ location.replace(url.href);
+}
+function restoreUpdateView(){
  try{
-  const rel=await fetchRel('/latest'),v=rel.tag_name.slice(1);
-  if(!verNewer(v,APP_VERSION)){if(manual)toast(`Ya tiene la última versión (v${APP_VERSION}).`);return}
-  let skip='';try{skip=localStorage.getItem('disenoElectrico.skip')}catch{}
-  if(!manual&&skip===v)return;
-  if(manual){showNotes(rel);return}
-  const bar=$('#updBar'); bar.style.display='block';
-  bar.innerHTML=`<div style="display:flex;justify-content:space-between"><b>Versión v${esc(v)} disponible</b><button class="btn" id="ubX" aria-label="Cerrar">✕</button></div><div style="margin:4px 0 8px">${esc((rel.name||'').replace(/^v[0-9.]+ — /,''))}</div>
-   <div style="margin-bottom:8px">${FROM_EXE?'Al abrir el programa, Windows busca la versión nueva en segundo plano. Si se completa la descarga y se verifica la huella, se aplicará en la siguiente apertura.':'Puede descargar la versión nueva desde GitHub.'}</div>
-   <div class="btnrow" style="margin:0"><button class="btn" id="ubN">Ver novedades</button>${!FROM_EXE?releaseLink(rel):''}<button class="btn" id="ubL">Más tarde</button></div>`;
-  $('#ubN').onclick=()=>{bar.style.display='none';showNotes(rel)};
-  $('#ubX').onclick=$('#ubL').onclick=()=>{bar.style.display='none';try{localStorage.setItem('disenoElectrico.skip',v)}catch{}};
- }catch(e){if(manual)toast('No se pudieron consultar las actualizaciones. Compruebe su conexión a internet.',true)}
+  const previous=JSON.parse(sessionStorage.getItem('disenoElectrico.resume'));
+  sessionStorage.removeItem('disenoElectrico.resume');
+  if(!previous||previous.pid!==state.pid||previous.version!==APP_VERSION||QS.get('actualizado')!==APP_VERSION)return false;
+  const {x,y,z}=previous.view;
+  if(![x,y,z].every(Number.isFinite)||z<=0)return false;
+  state.view={x,y,z};applyView();return true;
+ }catch{return false}
+}
+async function launcherRequest(action){
+ const response=await fetch('http://127.0.0.1:'+bridge[1]+'/'+action,{
+  method:'POST',headers:{'X-DE-Session':bridge[2]},credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(5000)
+ });
+ if(!response.ok)throw new Error('Lanzador no disponible');
+ return response.json();
+}
+async function toggleUpdates(toggle){
+ if(!bridge){
+  try{localStorage.setItem('disenoElectrico.noUpd',toggle.checked?'0':'1')}catch{toast('No se pudo guardar la preferencia.',true)}
+  renderUpdate();return;
+ }
+ toggle.disabled=true;
+ await checkUpdate(true,toggle.checked?'enable':'disable');
+ toggle.disabled=false;toggle.checked=autoUpdates();
+}
+// Los ejecutables anteriores ya escriben el HTML verificado al arrancar.
+// Una ventana oculta lee únicamente el número de versión del archivo en disco.
+function diskVersion(){
+ return new Promise(resolve=>{
+  const frame=document.createElement('iframe'),id=crypto.randomUUID();
+  const finish=v=>{clearTimeout(timer);removeEventListener('message',receive);frame.remove();resolve(v)};
+  const receive=e=>{if(e.source===frame.contentWindow&&e.data?.probe===id&&/^\d+\.\d+\.\d+$/.test(e.data.version))finish(e.data.version)};
+  const timer=setTimeout(()=>finish(''),2500);
+  frame.hidden=true;
+  frame.src='?deProbe='+id;
+  addEventListener('message',receive);
+  document.body.append(frame);
+ });
+}
+async function legacyUpdate(request){
+ if(FROM_EXE){
+  const local=await diskVersion();
+  if(verNewer(local,APP_VERSION))return {phase:'ready',version:local};
+ }
+ const r=await fetch(REL_API+'/latest',{headers:{Accept:'application/vnd.github+json'},cache:'no-store',signal:AbortSignal.timeout(15000)});
+ if(!r.ok)throw new Error();
+ const rel=await r.json();
+ if(request!==updRequest)return;
+ if(!/^v\d+\.\d+\.\d+$/.test(rel.tag_name))throw new Error();
+ const version=rel.tag_name.slice(1);
+ if(!verNewer(version,APP_VERSION))return {phase:'current'};
+ const [notes,meta='']=(rel.body||'').split(/\r?\n---\r?\n/);
+ if(!FROM_EXE)return {phase:'html',version,notes,sum:meta.match(/DisenoElectrico\.html:\s*\x60([a-f0-9]{64})\x60/i)?.[1]};
+ if(autoUpdates()){
+  updateState={phase:'checking',version};renderUpdate();
+  for(const delay of [900,1800,3500,7000,14000]){
+   await new Promise(ok=>setTimeout(ok,delay));
+   if(request!==updRequest)return;
+   const disk=await diskVersion();
+   if(verNewer(disk,APP_VERSION))return {phase:'ready',version:disk,notes};
+  }
+ }
+ return {phase:'legacy',version,notes};
+}
+async function saveStandalone(){
+ const rel=updateState;
+ if(!saveBeforeUpdate())return;
+ const source='https://raw.githubusercontent.com/soydarwinruiz/diseno-electrico/v'+rel.version+'/app/DisenoElectrico.html';
+ try{
+  const handle=window.showOpenFilePicker?(await showOpenFilePicker({types:[{description:'Diseño Eléctrico',accept:{'text/html':['.html']}}]}))[0]:null;
+  if(handle){
+   const file=await handle.getFile();
+   if(file.name!=='DisenoElectrico.html'||!(await file.text()).includes("const APP_VERSION='"+APP_VERSION+"'")){
+    toast('Seleccione el archivo DisenoElectrico.html de la versión actual.',true);return;
+   }
+   if(await handle.requestPermission({mode:'readwrite'})!=='granted')return;
+  }
+  updateState={phase:'downloading',version:rel.version};renderUpdate();
+  if(!rel.sum)throw new Error();
+  const response=await fetch(source,{redirect:'error',signal:AbortSignal.timeout(60000)});
+  if(!response.ok)throw new Error();
+  const data=await response.arrayBuffer();
+  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),x=>x.toString(16).padStart(2,'0')).join('');
+  if(hash!==rel.sum||!new TextDecoder().decode(data).includes("const APP_VERSION='"+rel.version+"'"))throw new Error();
+  if(!handle){
+   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/html'}));a.download='DisenoElectrico.html';a.click();
+   setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+   updateState=rel;renderUpdate();toast('Abra el HTML actualizado desde Descargas.');return;
+  }
+  const writer=await handle.createWritable();await writer.write(data);await writer.close();
+  updateState={...rel,phase:'ready'};renderUpdate();applyUpdate();
+ }catch(e){
+  updateState=rel;renderUpdate();
+  if(e.name!=='AbortError')toast('No se pudo verificar o guardar el archivo. Se conserva la versión actual.',true);
+ }
+}
+async function checkUpdate(manual,action=manual?'check':'status'){
+ if(!bridge&&!manual&&(!autoUpdates()||navigator.onLine===false||updateBusy()))return;
+ const request=++updRequest;
+ clearTimeout(updateTimer);
+ if(manual){updDismissed=false;updateState={phase:'checking',auto:autoUpdates()};renderUpdate()}
+ try{
+  const result=bridge?await launcherRequest(action):await legacyUpdate(request);
+  if(request!==updRequest||!result)return;
+  if(bridge&&['ready','current'].includes(result.phase)){
+   result.phase=result.version&&verNewer(result.version,APP_VERSION)?'ready':'current';
+   if(result.phase==='current')result.notes='';
+  }
+  updateState=result;
+  if(bridge&&updateBusy())updateTimer=setTimeout(()=>checkUpdate(false),600);
+ }catch{
+  if(request!==updRequest)return;
+  const local=bridge&&autoUpdates()?await diskVersion():'';
+  if(request!==updRequest)return;
+  updateState=verNewer(local,APP_VERSION)?{phase:'ready',version:local,auto:autoUpdates()}:{phase:'error',auto:autoUpdates(),message:bridge?'Vuelva a abrir el programa desde Inicio para reconectar el actualizador.':'Revise la conexión e inténtelo de nuevo.'};
+ }
+ renderUpdate();
 }
 function shortcuts(){
  $('#modalBox').classList.remove('learn'); $('#modalBox').style.maxWidth='';
@@ -3783,9 +3951,9 @@ function welcome(fromEditor=false){
 }
 function help(){
  $('#modalBox').style.maxWidth='';
- setTimeout(()=>{if($('#hUpd')){$('#hUpd').onclick=()=>checkUpdate(true);if($('#hUpdAuto'))$('#hUpdAuto').onchange=e=>{try{localStorage.setItem('disenoElectrico.noUpd',e.target.checked?'0':'1')}catch(x){}}}},0);
  $('#modalBox').classList.remove('learn');
  $('#modalBox').innerHTML=`<h2>Guía rápida</h2>
+ ${updateOptions()}
  <ol>
  <li><b>Plano base (pestaña 🏠 Plano):</b> elija el tipo de espacio (alcoba, cocina, baño…) y arrastre un rectángulo. Los <b>muros y las medidas se dibujan solos</b>; los espacios se alinean con los vecinos. <b>Arrastre un muro</b> para mover la pared: los espacios se ajustan y los aparatos pegados a ella se mueven también. Inserte puertas, ventanas y muebles (se pegan al muro). También hay <b>plantillas</b> listas y puede cargar una imagen del plano como fondo.</li>
  <li><b>Tablero (pestaña ⚡ Eléctrico):</b> colóquelo desde la paleta. Se crean los circuitos básicos (iluminación, tomas, 2 de cocina, lavandería, baño). En la pestaña <b>Tablero</b> seleccione el suministro, el montaje y la capacidad. En <b>Ficha del tablero</b> registre los datos del fabricante y la corriente de cortocircuito disponible (Icc). En cada circuito puede indicar curva, poder de corte y sensibilidad diferencial. Todas las salidas del tablero bajan por la bornera inferior (C1, C2… N, T).</li>
@@ -3810,10 +3978,9 @@ function help(){
  <b>Desde 2 sitios (conmutables):</b> fase → COM del 1.º; V1 y V2 del 1.º → V1 y V2 del 2.º (viajeros); COM del 2.º → bombillo; neutro → bombillo.<br>
  <b>Desde 3 o más sitios:</b> igual, pero los viajeros pasan por cada interruptor de cruce (A1/A2 entran, B1/B2 salen).</p>
  <p style="font-size:12px;color:#555">Herramienta de apoyo para diseño y aprendizaje. No reemplaza el criterio ni la firma de un profesional competente. Verifique siempre contra el RETIE y la NTC 2050 vigentes.</p>
- <p style="font-size:12px;color:#555">Versión ${APP_VERSION} · <a href="https://github.com/soydarwinruiz/diseno-electrico/releases" target="_blank">ver novedades y descargas</a> · <button class="btn" id="hUpd" style="padding:2px 8px">🔄 Buscar actualizaciones</button> </p>
- <div style="font-size:13px">${updateOptions()}</div>
  <div class="btnrow"><button class="btn pri" onclick="closeModal()">Cerrar</button></div>`;
  showModal();
+ $('#modalBox').scrollTop=0;renderUpdate();
 }
 let dialogReturnFocus=null;
 function showModal(){
@@ -5253,15 +5420,24 @@ $('#viewC').onchange=e=>setViewC(e.target.value);
 $('#showDims').onchange=e=>{settings.dims=e.target.checked;render()};
 $('#showPipe').onchange=e=>{settings.pipes=e.target.checked;render()};
 
+if(!versionProbe){
 buildPalette(); buildToolbar();
 const had=loadLocal(); setTimeout(bgGC,4000); setTimeout(bkAuto,6000);
 if(!had){buildSample();}
 $('#appVer').textContent='v'+APP_VERSION;
 buildPalette();
 setMode('select');
-requestAnimationFrame(()=>{fitView(); if(!had) setTimeout(()=>{let seen=false;try{seen=!!localStorage.getItem('disenoElectrico.tour')}catch(e){}seen?help():welcome()},300)});
-if(QS.get('actualizado')) setTimeout(()=>{toast(`✔ Programa actualizado a la versión ${QS.get('actualizado')}.`);if(autoUpdates())fetchRel('/tags/v'+QS.get('actualizado')).then(showNotes).catch(()=>{})},800);
-setTimeout(()=>checkUpdate(false),2500);
+requestAnimationFrame(()=>{if(!restoreUpdateView())fitView(); if(!had) setTimeout(()=>{let seen=false;try{seen=!!localStorage.getItem('disenoElectrico.tour')}catch(e){}seen?help():welcome()},300)});
+if(QS.has('actualizado')){
+ const applied=QS.get('actualizado')===APP_VERSION;
+ setTimeout(()=>toast(applied?'Programa actualizado a v'+APP_VERSION+'.':'La nueva versión aún no está activa. Vuelva a abrir el programa.',!applied),800);
+}
+setTimeout(()=>{if(!updRequest)checkUpdate(false)},bridge?300:2500);
+if(bridge){
+ setInterval(()=>launcherRequest('status').catch(()=>{}),45000);
+ setInterval(()=>{if(autoUpdates()&&!updateBusy()&&updateState.phase!=='ready')checkUpdate(false,'refresh')},6*60*60*1000);
+}
+}
 </script>
 </body>
 </html>

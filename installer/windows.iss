@@ -54,8 +54,8 @@ var
 begin
   Updates := CreateInputOptionPage(wpWelcome, 'Actualizaciones de la aplicación',
     'Elija si quiere recibir las versiones nuevas al abrir el programa.',
-    'Si activa esta opción, el programa consultará GitHub y descargará las novedades en segundo plano. Comprobará la huella SHA-256 y usará la versión nueva en la siguiente apertura.' + #13#10#13#10 +
-    'Puede cambiar esta opción en Inicio, en «Configurar actualizaciones de Diseño Eléctrico». También puede buscar versiones desde Ayuda. Puede trabajar sin conexión.',
+    'Si activa esta opción, el programa consultará GitHub y descargará las novedades en segundo plano. Comprobará la huella SHA-256 y podrá aplicar la versión desde el programa o en la próxima apertura.' + #13#10#13#10 +
+    'Desde Ayuda puede cambiar esta opción y buscar actualizaciones cuando lo desee. Puede trabajar sin conexión.',
     False, False);
   Updates.Add('Recibir actualizaciones automáticas al abrir Diseño Eléctrico');
   Choice := Lowercase(ExpandConstant('{param:ACTUALIZACIONES|conservar}'));

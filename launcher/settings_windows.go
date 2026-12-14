@@ -26,7 +26,7 @@ func configureUpdates(dir string) error {
 		state = "desactivadas"
 		flags |= defaultNo
 	}
-	choice := show("Actualizaciones automáticas "+state+".\n\n¿Desea recibir actualizaciones al abrir Diseño Eléctrico?\n\nElija «Sí» para descargar versiones nuevas desde GitHub en segundo plano. Se aplican en la siguiente apertura.\n\nElija «No» para desactivar las consultas y descargas automáticas. Puede buscar versiones desde Ayuda.\n\nCon «Cancelar» se conserva la configuración actual.", flags)
+	choice := show("Actualizaciones automáticas "+state+".\n\n¿Desea recibir actualizaciones al abrir Diseño Eléctrico?\n\nElija «Sí» para descargar versiones nuevas desde GitHub en segundo plano. Puede aplicarlas desde Ayuda o en la siguiente apertura.\n\nElija «No» para desactivar las consultas y descargas automáticas. Puede buscar versiones desde Ayuda.\n\nCon «Cancelar» se conserva la configuración actual.", flags)
 	if choice == 0 {
 		return errors.New("no se pudo mostrar la configuración")
 	}

@@ -25,14 +25,15 @@ VISTA 3D
   gráficos que soporten WebGL (casi todos los computadores con Windows 10/11).
 
 ACTUALIZACIONES
-- Al abrir con DisenoElectrico.exe, el programa busca solo la versión nueva en internet,
-  la descarga en segundo plano, comprueba su huella SHA-256 y la usa la próxima vez que se
-  abra. Sus proyectos se conservan.
-- Para cambiar la preferencia desde PowerShell, en la carpeta del programa ejecute
+- En Ayuda > Actualizaciones puede activar o desactivar las descargas automáticas
+  y buscar versiones manualmente. Las descargas se verifican con SHA-256.
+- Pulse «Guardar y actualizar» para recargar la misma ventana con el proyecto
+  guardado. «Más tarde» deja la versión lista para la próxima apertura.
+- Si trabaja sin conexión, puede reintentar desde Ayuda cuando vuelva a tener red.
+- También puede cambiar la preferencia desde Inicio o en PowerShell con
   .\DisenoElectrico.exe --actualizaciones
-- Si usó el instalador, busque "Configurar actualizaciones de Diseño Eléctrico" en Inicio.
-- Para consultar manualmente, abra Ayuda > Buscar actualizaciones. Las actualizaciones
-  automáticas renuevan la aplicación HTML. Para renovar el lanzador use el instalador.
+- Las actualizaciones del programa renuevan el HTML. Conserve el ejecutable
+  para abrir la aplicación y recibir las siguientes versiones.
 
 AVISO
 Herramienta de apoyo para diseño y aprendizaje. El diseño definitivo debe ser revisado y
