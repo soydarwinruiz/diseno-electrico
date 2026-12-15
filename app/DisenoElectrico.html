@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>
-const APP_VERSION='2.15.5';
+const APP_VERSION='2.16.0';
 const versionProbe=parent!==window&&location.search.startsWith('?deProbe=');
 if(versionProbe){
  parent.postMessage({probe:location.search.slice(9),version:APP_VERSION},'*');
@@ -692,6 +692,40 @@ body:has(#modal.show) #updBar{display:none!important}
  #toolbar #toolStrip #swatches{flex-wrap:nowrap;max-width:none}
  #toolbar #toolStrip .tb{white-space:nowrap}
 }
+/* Inspector contextual: herramientas, selección y proyecto */
+#side .tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:4px;gap:3px;overflow:visible;background:var(--soft)}
+#side .tabs button{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:1px solid transparent;border-radius:5px;padding:7px 3px;font-size:11.5px;line-height:1.3}
+#side .tabs button.on{border-color:var(--ln);background:var(--pn);color:var(--ac);box-shadow:inset 0 -2px var(--ac)}
+#side .tabs button:hover{color:var(--ac)}
+#inspectorHead{padding:12px 14px 10px;border-bottom:1px solid var(--ln);background:var(--pn);display:grid;gap:3px}
+#inspectorHead span{font-size:10px;font-weight:700;letter-spacing:.075em;color:var(--mu)}
+#inspectorHead strong{font-size:15px;color:var(--tx);line-height:1.3;overflow-wrap:anywhere}
+#sideBody{padding:12px 14px;min-height:0}
+#sideBody .row{grid-template-columns:minmax(88px,40%) minmax(0,1fr);gap:8px;min-height:30px}
+#sideBody .row>div{min-width:0}
+#sideBody .row input,#sideBody .row select{min-height:30px;max-width:100%}
+#sideBody .inspectorSection{padding:11px 0;border-top:1px solid var(--ln);margin:0}
+#sideBody .inspectorSection>summary{font-size:12px;font-weight:650;margin:0;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px}
+#sideBody .inspectorSection>summary::-webkit-details-marker{display:none}
+#sideBody .inspectorSection>summary::after{content:'+';font-size:16px;color:var(--mu)}
+#sideBody .inspectorSection[open]>summary::after{content:'−'}
+#sideBody .inspectorSection[open]>summary{margin-bottom:9px}
+#sideBody .inspectorLead{font-size:12px;line-height:1.5;color:var(--mu);margin:0 0 12px}
+#sideBody .inspectorStatus{padding:9px 10px;border:1px solid var(--ln);background:var(--soft);border-radius:6px;font-size:12px;line-height:1.45;margin:0 0 12px;color:var(--tx)}
+#sideBody .inspectorStats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:10px 0 14px}
+#sideBody .inspectorStats>div{border:1px solid var(--ln);border-radius:6px;padding:8px;display:grid;gap:3px;color:var(--mu);font-size:11px}
+#sideBody .inspectorStats b{font-size:16px;color:var(--tx);font-weight:650}
+.inspectorCheck{display:flex;align-items:center;gap:7px;margin:9px 0;color:var(--tx);font-size:12px}
+#sideBody .inspectorFooter{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-top:12px;border-top:1px solid var(--ln);margin-top:12px}
+#sideBody .inspectorLink{background:none;border:0;color:var(--ac);font:inherit;font-size:12px;cursor:pointer;padding:4px 0;text-align:left}
+#sideBody .inspectorLink:hover{text-decoration:underline}
+#sideBody .inspectorLink:disabled{color:var(--mu);cursor:default}
+#sideBody .inspectorToolHost{padding:0;border:0;margin:0;background:transparent}
+#sideBody .inspectorToolHost fieldset{margin-top:0}
+#buildPanel[data-inspected=true]::after{content:'Medidas y opciones en Propiedades → herramienta activa.';display:block;color:var(--mu);font-size:11px;line-height:1.4;margin-top:7px}
+#sideBody .inspectorColorPreview{display:inline-block;width:14px;height:14px;vertical-align:middle;border:1px solid var(--ln);border-radius:3px;margin-right:5px}
+.inspectorCheck input{accent-color:var(--ac)}
+@media screen and (max-width:880px){#side .tabs button{min-height:33px}#sideBody{padding:10px 12px}#inspectorHead{padding:9px 12px}}
 </style>
 </head>
 <body>
@@ -819,13 +853,15 @@ body:has(#modal.show) #updBar{display:none!important}
  </div>
  <div id="side">
   <div class="tabs">
-   <button data-tab="prop" class="on">Propiedades</button>
-   <button data-tab="panel">Configurar tablero</button>
+   <button data-tab="prop" class="on" title="Herramienta o elemento seleccionado">Propiedades</button>
+   <button data-tab="project" title="Configuración general">Proyecto</button>
+   <button data-tab="panel" title="Configurar tablero">Tablero</button>
    <button data-tab="check">Revisión <span id="badge"></span></button>
    <button data-tab="mat">Materiales</button>
    <button data-tab="cost">Costos</button>
    <button data-tab="layers">Capas</button>
   </div>
+  <div id="inspectorHead" aria-live="polite"><span id="inspectorKind">PROPIEDADES</span><strong id="inspectorTitle">Proyecto</strong></div>
   <div id="sideBody"></div>
  </div>
  <nav id="mobileNav" aria-label="Herramientas rápidas">
@@ -2969,6 +3005,7 @@ function renderOv(){
  $('#leaveTip').hidden=mode!=='wire';
  $('#leaveTip').disabled=!wireDraft?.pts.length;
  $('#cableShape').hidden=mode!=='wire';
+ syncInspectorLive();
  let s=''; const z=state.view.z;
  sel.forEach(k=>{
   const [t,id]=k.split(':');
@@ -3350,6 +3387,7 @@ function validateConstructionGesture(d){
 }
 
 function buildPalette(){
+ restoreInspectorControls();
  const groups={}; Object.entries(CAT).filter(([,c])=>!c.hidden).forEach(([k,c])=>{(groups[c.g]=groups[c.g]||[]).push(k)});
  const PLAN=['Arquitectura','Muebles'], tab=settings.ptab=settings.ptab||(state.devices.some(isElec)?'elec':'plano');
  let h=`<div class="ptabs"><button data-pt="plano" class="${tab==='plano'?'on':''}">Plano</button><button data-pt="elec" class="${tab==='elec'?'on':''}">Eléctrico</button></div>`;
@@ -3396,6 +3434,7 @@ function buildPalette(){
   }
   if(e.key==='Escape'){e.target.value='';e.target.oninput(e);e.target.blur();e.stopPropagation()}
  };
+ mountInspectorConstruction();
 }
 const HINTS={
  select:'Plano: arrastre un espacio para moverlo (se ancla a los vecinos) y sus muros para cambiar medidas · Clic: seleccionar · Arrastrar: mover · Shift+clic o recuadro: varios · Clic derecho: menú · Flechas: mover fino · Ctrl+C/V/D: copiar/pegar/duplicar · Rueda: zoom · Espacio+arrastrar: desplazar',
@@ -3443,6 +3482,7 @@ function setToolArea(area){
  document.querySelectorAll('[data-tool-group]').forEach(button=>button.setAttribute('aria-pressed',button.dataset.toolGroup===area));
 }
 function setMode(m){
+ if(m!==mode&&m!=='select')sideTab='prop';
  if(['parcel','plotrect'].includes(mode)&&!['parcel','plotrect','pan'].includes(m)){const panel=document.querySelector('#parcelTools');if(panel)panel.open=false}
  if(parcelDraft&&!(['parcel','plotrect','pan'].includes(mode)&&[parcelDraft.kind==='rect'?'plotrect':'parcel','pan'].includes(m)))parcelDraft=null;
  constructionRoomExact=false;
@@ -3468,6 +3508,7 @@ function buildToolbar(){
  $('#swatches').innerHTML=Object.entries(COLORS).map(([k,c])=>`<span class="sw ${k===settings.color?'on':''}" data-col="${k}" title="${c.n}" style="background:${c.stripe?`repeating-linear-gradient(45deg,${c.c} 0 4px,${c.stripe} 4px 8px)`:c.c}"></span>`).join(' ');
  $('#swatches').querySelectorAll('.sw').forEach(el=>el.onclick=()=>{settings.color=el.dataset.col;buildToolbar(); const ws=[...sel].filter(k=>k[0]==='w'); if(ws.length){pushUndo();ws.forEach(k=>{const w=wireById(k.slice(2));w.color=settings.color;w.fixedColor=true});changed()}});
  $('#gaugeSel').innerHTML=GAUGES.map(g=>`<option value="${g}" ${g===settings.gauge?'selected':''}>${g} AWG</option>`).join('');
+ syncInspectorLive();
 }
 
 // =====================================================================
@@ -5627,17 +5668,141 @@ function bindMeasure(id,apply,positive=true){
   if(value!==Number(input.defaultValue))upd(()=>apply(value));
  };
 }
+// Reutilizar los controles de construcción sin duplicar IDs ni manejadores.
+function inspectorConstructionId(){
+ if(mode==='wall')return 'buildWallFields';
+ if(mode==='room')return 'buildRoomFields';
+ if(mode==='place'&&CAT[placeType]?.open)return 'buildOpeningFields';
+ if(['parcel','plotrect'].includes(mode))return 'parcelTools';
+ return '';
+}
+function restoreInspectorControls(){
+ const host=$('#inspectorToolHost'),panel=$('#buildPanel');
+ if(!host||!panel)return;
+ for(const id of ['parcelTools','buildStatus','buildWallFields','buildRoomFields','buildOpeningFields']){
+  const el=document.getElementById(id);if(!el||!host.contains(el))continue;
+  if(id==='parcelTools')panel.querySelector('.constructionTools').after(el);
+  else if(id==='buildStatus'){
+   const next=panel.querySelector('fieldset');
+   if(next)panel.insertBefore(el,next);else panel.append(el);
+  }else panel.append(el);
+ }
+ delete panel.dataset.inspected;
+}
+function mountInspectorConstruction(){
+ const host=$('#inspectorToolHost'),panel=$('#buildPanel'),id=inspectorConstructionId(),el=id&&document.getElementById(id);
+ if(!host||!panel||!el||sideTab!=='prop'||host.dataset.tool!==id)return;
+ const status=$('#buildStatus');if(status&&id!=='parcelTools')host.append(status);
+ host.append(el);panel.dataset.inspected='true';
+ if(id==='parcelTools')el.open=true;
+ syncConstructionPanel();syncParcelUI();
+}
+function inspectorModeName(){
+ return mode==='place'?(CAT[placeType]?.n||'Colocar elemento'):({select:'Seleccionar',wire:'Cable',wall:'Muro',room:'Espacio',parcel:'Predio poligonal',plotrect:'Predio rectangular',pan:'Desplazar',measure:'Medir',sim:'Simulación',meter:'Multímetro',calib:'Calibrar imagen',bgmove:'Mover imagen'})[mode]||mode;
+}
+function updateInspectorHeader(){
+ const header=$('#inspectorHead'),kind=$('#inspectorKind'),title=$('#inspectorTitle');
+ const labels={panel:'Configuración del tablero',check:'Revisión de la instalación',mat:'Lista de materiales',cost:'Presupuesto y costos',layers:'Visibilidad y bloqueo'};
+ let k='PROYECTO',t=state.name,context='project';
+ if(sideTab!=='prop'&&sideTab!=='project'){k='PANEL DE TRABAJO';t=labels[sideTab]||sideTab;context=sideTab}
+ else if(sideTab==='prop'&&mode!=='select'){k='HERRAMIENTA ACTIVA';t=inspectorModeName();context=mode}
+ else if(sideTab==='prop'&&sel.size){k='SELECCIÓN';t=sel.size===1?'1 elemento seleccionado':sel.size+' elementos seleccionados';context='selection'}
+ else if(sideTab==='prop'){k='SIN SELECCIÓN';t='Propiedades del proyecto'}
+ header.dataset.context=context;
+ if(kind.textContent!==k)kind.textContent=k;
+ if(title.textContent!==t)title.textContent=t;
+}
+function syncInspectorLive(){
+ const B=$('#sideBody');if(!B||sideTab!=='prop')return;
+ const value=(id,v)=>{const el=$(id);if(el&&document.activeElement!==el&&el.value!==String(v))el.value=String(v)};
+ const checked=(id,v)=>{const el=$(id);if(el&&document.activeElement!==el)el.checked=!!v};
+ const info=(id,t)=>{const el=$(id);if(el&&el.textContent!==t)el.textContent=t};
+ const disable=(id,v)=>{const el=$(id);if(el)el.disabled=!!v};
+ if(mode==='wire'&&$('#insCableShape')){
+  value('#insCableShape',currentCableShape());value('#insCableGauge',settings.gauge);value('#insCableColor',settings.color);
+  value('#insCableWorkflow',prefs.penWorkflow);checked('#insCableSnap',prefs.penSnap);checked('#insCableAuto',settings.autoColor);
+  $('#insPenOptions').hidden=!isPenTool();
+  const color=draftColor(),inherited=wireDraft?.gauge?' · calibre heredado '+wireDraft.gauge+' AWG':'';
+  info('#insWireStatus',wireDraft?wireDraft.pts.length+' puntos confirmados · '+(COLORS[color]?.n||color)+inherited:'Haga clic en un borne para comenzar el cable.');
+  $('#insWireSwatch').style.background=COLORS[color]?.c||'#555';
+  disable('#insCableTip',!wireDraft?.pts.length);disable('#insCableBack',!wireDraft?.pts.length);disable('#insCableCancel',!wireDraft);
+  disable('#insReturnSelect',!!wireDraft);
+ }
+ if(mode==='place')value('#insPlacementRotation',placeRot);
+ if(mode==='measure'&&$('#insMeasureValue')){
+  const end=measure&&(measure.b||snapRoom(mouseW));
+  info('#insMeasureValue',end?meters(dist(measure.a,end))+' m':'—');
+  info('#insMeasureStatus',measure?(measure.b?'Medición completada':'Marque el segundo punto'):'Marque el primer punto');
+ }
+ if(mode==='pan')info('#insZoom',Math.round(state.view.z*100)+' %');
+}
+function sideTool(B){
+ if(mode==='select'||mode==='sim'||mode==='meter')return false;
+ const construction=inspectorConstructionId();
+ const lead=message=>'<p class="inspectorLead">'+esc(message)+'</p>';
+ const back='<div class="inspectorFooter"><button type="button" class="inspectorLink" id="insReturnSelect">Volver a Seleccionar</button></div>';
+ if(construction){
+  B.innerHTML=lead('Defina las medidas antes de dibujar o colocar. Los campos aceptan operaciones matemáticas y unidades.')+
+   '<div id="inspectorToolHost" class="constructionPanel inspectorToolHost" data-tool="'+construction+'"></div>'+back;
+  mountInspectorConstruction();
+ }else if(mode==='wire'){
+  B.innerHTML='<div class="inspectorStatus"><span id="insWireSwatch" class="inspectorColorPreview"></span><span id="insWireStatus"></span></div>'+
+   row('Trazado','<select id="insCableShape" aria-label="Trazado en propiedades">'+$('#cableShape').innerHTML+'</select>')+
+   row('Calibre por defecto','<select id="insCableGauge" aria-label="Calibre en propiedades">'+GAUGES.map(g=>'<option value="'+g+'">'+g+' AWG</option>').join('')+'</select>')+
+   row('Color manual','<select id="insCableColor" aria-label="Color manual en propiedades">'+Object.entries(COLORS).map(([k,c])=>'<option value="'+k+'">'+esc(c.n)+'</option>').join('')+'</select>')+
+   '<label class="inspectorCheck"><input id="insCableAuto" type="checkbox"> Color automático según el borne</label>'+
+   '<div id="insPenOptions">'+row('Tiradores','<select id="insCableWorkflow">'+$('#penWorkflow').innerHTML+'</select>')+
+   '<label class="inspectorCheck"><input id="insCableSnap" type="checkbox"> Ajustar puntos a la cuadrícula</label></div>'+
+   '<div class="btnrow"><button class="btn pri" id="insCableTip">Dejar punta</button><button class="btn" id="insCableBack">Quitar punto</button><button class="btn" id="insCableCancel">Cancelar cable</button></div>'+
+   lead('Bézier: clic para rectas, arrastre para curvas. Ortogonal: tramos a 90°. Shift restringe el ángulo; Alt permite dibujar sin cuadrícula.')+back;
+  $('#insCableShape').onchange=e=>setCableShape(e.target.value);
+  $('#insCableGauge').onchange=e=>{$('#gaugeSel').value=e.target.value;$('#gaugeSel').dispatchEvent(new Event('change'))};
+  $('#insCableColor').onchange=e=>{settings.color=e.target.value;buildToolbar();renderOv()};
+  $('#insCableAuto').onchange=e=>{$('#autoColor').checked=e.target.checked;$('#autoColor').dispatchEvent(new Event('change'))};
+  $('#insCableWorkflow').onchange=e=>{setPenWorkflow(e.target.value);syncInspectorLive()};
+  $('#insCableSnap').onchange=e=>{$('#penSnap').checked=e.target.checked;$('#penSnap').dispatchEvent(new Event('change'));renderOv()};
+  $('#insCableTip').onclick=leaveTip;$('#insCableBack').onclick=penBackstep;$('#insCableCancel').onclick=cancelWireDraft;
+ }else if(mode==='place'&&CAT[placeType]){
+  const C=CAT[placeType];
+  B.innerHTML='<h3>'+thumb(placeType,42)+' '+esc(C.n)+'</h3>'+
+   row('Giro inicial (°)','<input id="insPlacementRotation" aria-label="Giro inicial" type="number" step="15" value="'+placeRot+'">')+
+   (isLight({type:placeType})?'<label class="inspectorCheck"><input id="insAutoSwitch" type="checkbox" '+(settings.autoSw!==false?'checked':'')+'> Añadir interruptor automáticamente</label>':'')+
+   lead('Haga clic en el plano para insertar. En aparatos de pared, Alt permite una ubicación libre. El circuito se asigna según el tipo y el espacio; edítelo al seleccionar el elemento.')+back;
+  $('#insPlacementRotation').onchange=e=>{const n=e.target.valueAsNumber;if(Number.isFinite(n)){placeRot=((n%360)+360)%360;e.target.value=String(placeRot);renderOv()}else e.target.value=String(placeRot)};
+  if($('#insAutoSwitch'))$('#insAutoSwitch').onchange=e=>settings.autoSw=e.target.checked;
+ }else if(mode==='measure'){
+  B.innerHTML='<div class="inspectorStatus" id="insMeasureStatus"></div><div class="inspectorStats"><div><b id="insMeasureValue">—</b>Distancia</div></div><button class="btn" id="insMeasureReset">Nueva medición</button>'+lead('Marque dos puntos. Las medidas corresponden al modelo en metros, independientemente del zoom.')+back;
+  $('#insMeasureReset').onclick=()=>{measure=null;renderOv()};
+ }else if(mode==='pan'){
+  B.innerHTML='<div class="inspectorStats"><div><b id="insZoom">'+Math.round(state.view.z*100)+' %</b>Zoom</div></div>'+
+   '<div class="btnrow"><button class="btn" id="insFit">Ajustar al plano</button>'+(wireDraft?'<button class="btn pri" id="insResumeWire">Continuar cable</button>':'')+(parcelDraft?'<button class="btn pri" id="insResumeParcel">Continuar predio</button>':'')+'</div>'+
+   lead('Arrastre para desplazar el plano. Los puntos de un cable o predio en pausa se mantienen.')+back;
+  $('#insFit').onclick=()=>{fitView();syncInspectorLive()};if($('#insResumeWire'))$('#insResumeWire').onclick=()=>setMode('wire');
+  if($('#insResumeParcel'))$('#insResumeParcel').onclick=()=>setMode(parcelDraft.kind==='rect'?'plotrect':'parcel');
+  if(wireDraft||parcelDraft)$('#insReturnSelect').disabled=true;
+ }else if(mode==='calib'||mode==='bgmove'){
+  B.innerHTML=lead(mode==='calib'?'Marque dos puntos de una distancia conocida para calibrar el plano base.':'Arrastre la imagen de fondo. Sus medidas se editan en Proyecto.')+back;
+ }else return false;
+ $('#insReturnSelect').onclick=()=>setMode('select');
+ syncInspectorLive();
+ return true;
+}
 function renderSide(){
  if(nodeEditorUpdateDepth)return;
+ restoreInspectorControls();
  syncConstructionPanel();
- document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===sideTab));
+ document.querySelectorAll('.tabs button').forEach(b=>{const active=b.dataset.tab===sideTab;b.classList.toggle('on',active);b.setAttribute('aria-pressed',String(active))});
  const iss=check(); const nE=iss.filter(i=>i.l==='error').length; $('#badge').textContent=nE||'';
  const B=$('#sideBody');
+ updateInspectorHeader();
+ const key=sideTab==='prop'?sideTab+':'+mode+':'+[...sel].join(','):sideTab;
+ if(B.dataset.contextKey!==key){B.scrollTop=0;B.dataset.contextKey=key}
  if(sideTab==='layers')return sideLayers(B);
  if(sideTab==='panel') return sidePanel(B);
  if(sideTab==='check') return sideCheck(B,iss);
  if(sideTab==='mat') return sideMat(B);
  if(sideTab==='cost') return sideCost(B);
+ if(sideTab==='project')return sideProject(B,nE);
  sideProp(B,nE);
 }
 function sideProp(B,nE){
@@ -5657,6 +5822,7 @@ function sideProp(B,nE){
   $('#bPv').onclick=openService;
   return;
  }
+ if(sideTool(B))return;
  if(items.length===1){
   const [t,id]=items[0].split(':');
   if(t==='d') return propDevice(B,dev(id));
@@ -5676,33 +5842,62 @@ function sideProp(B,nE){
   if($('#mC')) $('#mC').onchange=e=>assignDevices(ds,e.target.value||null);
   return;
  }
- // nada seleccionado: proyecto
+ // Sin selección: ajustes generales, no un tutorial permanente.
+ return sideProject(B,nE);
+}
+function setFirstStepsVisible(visible){
+ prefs.showFirstSteps=!!visible;savePrefs();renderSide();
+ const checkbox=$('#showFirstStepsPref');if(checkbox)checkbox.checked=!!visible;
+}
+function projectSteps(nE){
  const hasP=!!getPanel(), nDev=state.devices.filter(isElec).length, unw=state.devices.filter(d=>isElec(d)&&!termsOf(d).some(t=>wiresAt(d.id,t.k).length)).length;
- const steps=[
+ return [
   [state.rooms.length>0,'Dibujar los espacios','⬚ Espacio',()=>setMode('room')],
   [hasP,'Colocar el tablero','Colocar',()=>{placeType='tablero';setMode('place')}],
-  [nDev>=3,'Ubicar luces, interruptores y tomas','Buscar',()=>$('#psearch').focus()],
+  [nDev>=3,'Ubicar luces, interruptores y tomas','Buscar',()=>{showCompactPanel('palette');$('#psearch').focus()}],
   [nDev>0&&unw===0,'Cablear'+(unw&&nDev?` (faltan ${unw})`:''),'⚙ Automático',()=>autoWireAll()],
   [state.wires.length>0&&unw===0&&nE===0,'Revisar instalación'+(nE?` (${nE} errores)`:''),'Ver',()=>{sideTab='check';renderSide()}],
   [mode==='sim','Probar encendiendo luces','▶ Simular',()=>setMode('sim')]];
- h+=`<details ${steps.slice(0,5).every(st=>st[0])&&mode==='sim'?'':'open'}><summary><b>Primeros pasos</b></summary><ul class="steps">${steps.map((st,i)=>`<li class="${st[0]?'done':''}"><span class="ck">${st[0]?'✔':i+1}</span><b>${st[1]}</b><button class="btn" data-step="${i}">${st[2]}</button></li>`).join('')}</ul></details>`;
- if(state.rooms.length) h+=`<h3>Diseño automático</h3><div class="btnrow"><button class="btn" id="adT">Tomacorrientes</button><button class="btn" id="adL">Luces e interruptores</button><button class="btn pri" id="adA">Diseñar todos los espacios</button></div><label style="display:flex;gap:6px;align-items:center;font-size:12px;color:var(--mu)"><input type="checkbox" id="adSw" ${settings.autoSw!==false?'checked':''}> Al poner una luz en un espacio sin interruptor, agregar el interruptor junto a la puerta</label>`;
+}
+function inspectorSection(key,title,open=false){
+ const remembered=prefs.inspectorSections&&typeof prefs.inspectorSections==='object'?prefs.inspectorSections[key]:undefined;
+ return '<details class="inspectorSection" data-inspector-section="'+key+'" '+((remembered??open)?'open':'')+'><summary>'+esc(title)+'</summary>';
+}
+function sideProject(B,nE){
+ const steps=projectSteps(nE);
+ let h='<p class="inspectorLead">'+(sideTab==='prop'?'Seleccione un elemento del plano o active una herramienta para ver sus propiedades.':'Configuración general, automatización y datos del proyecto.')+'</p>'+
+  '<div class="inspectorStats">'+[['Espacios',state.rooms.length],['Aparatos',state.devices.filter(isElec).length],['Cables',state.wires.length],['Circuitos',state.circuits.length]].map(([label,count])=>'<div><b>'+count+'</b>'+label+'</div>').join('')+'</div>'+
+  '<h3>Proyecto</h3>'+row('Nombre','<input id="pName" value="'+esc(state.name)+'">')+
+  row('Tamaño de íconos','<input id="pScale" type="range" min=".5" max="2" step=".1" value="'+state.iconScale+'">')+
+  row('Cuadrícula','<select id="pSnap">'+[1,5,10,25,50].map(v=>'<option '+(v==settings.snap?'selected':'')+' value="'+v+'">'+v+' cm</option>').join('')+'</select>');
+ h+=inspectorSection('design','Diseño y conexión automática',true);
+ if(state.rooms.length) h+=`<div class="btnrow"><button class="btn" id="adT">Tomacorrientes</button><button class="btn" id="adL">Luces e interruptores</button><button class="btn pri" id="adA">Diseñar todos los espacios</button></div><label style="display:flex;gap:6px;align-items:center;font-size:12px;color:var(--mu)"><input type="checkbox" id="adSw" ${settings.autoSw!==false?'checked':''}> Al poner una luz en un espacio sin interruptor, agregar el interruptor junto a la puerta</label>`;
  h+=`<label style="display:flex;gap:6px;align-items:center;font-size:12px;color:var(--mu);margin-top:4px"><input type="checkbox" id="adWR" ${settings.wallRoute!==false?'checked':''}> Trazar los cables por los muros (como en la obra)</label>${state.wires.length?'<div class="btnrow"><button class="btn" id="adRR">↺ Rehacer las rutas de todos los cables</button></div>':''}`;
- h+=`<h3>Proyecto</h3>`+row('Nombre',`<input id="pName" value="${esc(state.name)}">`)+
-  row('Tamaño de íconos',`<input id="pScale" type="range" min=".5" max="2" step=".1" value="${state.iconScale}">`)+
-  row('Ajuste a cuadrícula',`<select id="pSnap">${[1,5,10,25,50].map(v=>`<option ${v==settings.snap?'selected':''} value="${v}">${v} cm</option>`).join('')}</select>`);
+ h+='</details>';
  {const rs=state.rooms, A=rs.reduce((t,r)=>t+r.w*r.h/1e4,0); if(rs.length){const by={};rs.forEach(r=>{const k=ROOMT[r.type].split(' /')[0];by[k]=(by[k]||0)+r.w*r.h/1e4});
-  h+=`<h4>📏 Resumen de áreas</h4><table class="t"><tr><th>Área total de espacios</th><th class="n">${f1(A)} m²</th></tr>${Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<tr><td>${esc(k)} (${rs.filter(r=>ROOMT[r.type].split(' /')[0]===k).length})</td><td class="n">${f1(v)} m²</td></tr>`).join('')}<tr><td>Alcobas · baños</td><td class="n">${rs.filter(r=>r.type==='alcoba').length} · ${rs.filter(r=>r.type==='bano').length}</td></tr></table>`}}
- {const sn=state.snaps||[]; h+=`<h4>🕘 Versiones de este proyecto</h4><div class="btnrow"><button class="btn" id="snapNew">+ Guardar versión</button></div>${sn.length?`<table class="t">${sn.slice().reverse().map(x=>`<tr><td><b>${esc(x.name)}</b><br><small>${ago(x.t)}</small></td><td style="white-space:nowrap"><button class="btn" data-sr="${x.id}">Restaurar</button> <button class="btn danger" data-sx="${x.id}">×</button></td></tr>`).join('')}</table>`:'<div class="note" style="font-size:12px">Guarde una versión antes de un cambio grande (por ejemplo «antes de cambiar la cocina») para poder volver a ella.</div>'}`}
+  h+=inspectorSection('areas','Resumen de áreas')+`<table class="t"><tr><th>Área total de espacios</th><th class="n">${f1(A)} m²</th></tr>${Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<tr><td>${esc(k)} (${rs.filter(r=>ROOMT[r.type].split(' /')[0]===k).length})</td><td class="n">${f1(v)} m²</td></tr>`).join('')}<tr><td>Alcobas · baños</td><td class="n">${rs.filter(r=>r.type==='alcoba').length} · ${rs.filter(r=>r.type==='bano').length}</td></tr></table></details>`}}
+ {const sn=state.snaps||[]; h+=inspectorSection('versions','Versiones del proyecto',true)+`<div class="btnrow"><button class="btn" id="snapNew">+ Guardar versión</button></div>${sn.length?`<table class="t">${sn.slice().reverse().map(x=>`<tr><td><b>${esc(x.name)}</b><br><small>${ago(x.t)}</small></td><td style="white-space:nowrap"><button class="btn" data-sr="${x.id}">Restaurar</button> <button class="btn danger" data-sx="${x.id}">×</button></td></tr>`).join('')}</table>`:'<div class="note" style="font-size:12px">Guarde una versión antes de un cambio grande (por ejemplo «antes de cambiar la cocina») para poder volver a ella.</div>'}</details>`}
  const INF=state.info||{};
- h+=`<h4>Datos para el rótulo de los planos</h4>`+[['dir','Dirección'],['prop','Propietario'],['dis','Diseñó'],['mat','Matrícula profesional'],['ciu','Ciudad']].map(([k,l])=>row(l,`<input data-inf="${k}" value="${esc(INF[k]||'')}">`)).join('');
- h+=`<h4>Plano base (imagen de fondo)</h4><div class="note">Puede cargar una foto o escaneo del plano arquitectónico y dibujar encima. También puede dibujar los muros con 🧱 y los espacios con ⬚.</div>`;
+ h+=inspectorSection('titleBlock','Datos del rótulo')+[['dir','Dirección'],['prop','Propietario'],['dis','Diseñó'],['mat','Matrícula profesional'],['ciu','Ciudad']].map(([k,l])=>row(l,`<input data-inf="${k}" value="${esc(INF[k]||'')}">`)).join('');
+ h+='</details>'+inspectorSection('background','Plano base e imagen')+`<div class="note">Puede cargar una foto o escaneo del plano arquitectónico y dibujar encima. También puede dibujar los muros con 🧱 y los espacios con ⬚.</div>`;
  if(state.bg) h+=row('Ancho real (m)',measureField('bgW','Ancho real (m)',state.bg.w/100))+row('Opacidad',`<input id="bgO" type="range" min=".1" max="1" step=".05" value="${state.bg.op}">`)+row('Posición x / y (m)',`<div style="display:flex;gap:4px">${measureField('bgX','Posición x (m)',state.bg.x/100)}${measureField('bgY','Posición y (m)',state.bg.y/100)}</div>`);
  h+=`<div class="btnrow"><button class="btn" id="bgLoad">🖼 ${state.bg?'Cambiar':'Cargar'} imagen</button>${state.bg?'<button class="btn pri" id="bgCal">📏 Calibrar con 2 puntos</button><button class="btn" id="bgMove">✋ Mover imagen</button><button class="btn danger" id="bgDel">Quitar imagen</button>':''}</div>`+(state.bg?`<div class="note">${state.bg.cal?'✔ Escala calibrada.':'⚠ Escala aproximada: use <b>Calibrar con 2 puntos</b> sobre una cota conocida del plano para que las medidas sean exactas.'}</div>`:'');
- h+=`<h4>Colores para la conexión automática</h4>`+['faseA','faseB','retorno','viajero'].map(k=>row({faseA:'Fase A',faseB:'Fase B',retorno:'Retornos',viajero:'Viajeros'}[k],`<select data-colk="${k}">${Object.entries(COLORS).filter(([c])=>!NEU_COL.includes(c)&&!GND_COL.includes(c)).map(([c,o])=>`<option value="${c}" ${state.colors[k]===c?'selected':''}>${o.n}</option>`).join('')}</select>`)).join('');
+ h+='</details>'+inspectorSection('colors','Colores de conexión automática')+['faseA','faseB','retorno','viajero'].map(k=>row({faseA:'Fase A',faseB:'Fase B',retorno:'Retornos',viajero:'Viajeros'}[k],`<select data-colk="${k}">${Object.entries(COLORS).filter(([c])=>!NEU_COL.includes(c)&&!GND_COL.includes(c)).map(([c,o])=>`<option value="${c}" ${state.colors[k]===c?'selected':''}>${o.n}</option>`).join('')}</select>`)).join('');
  h+=`<div class="note">Suministro ${supply().label}. Los colores de proyecto se aplican al cableado automático. Compruebe su identificación con el RETIE aplicable y el operador de red.</div>`;
- h+=`<h4>Resumen</h4><div>${state.rooms.length} espacios · ${state.devices.filter(isElec).length} aparatos · ${state.wires.length} cables · ${state.circuits.length} circuitos</div>`;
+ h+='</details>';
+ if(prefs.showFirstSteps===true){
+  h+=inspectorSection('firstSteps','Primeros pasos',true)+`<ul class="steps">${steps.map((st,i)=>`<li class="${st[0]?'done':''}"><span class="ck">${st[0]?'✔':i+1}</span><b>${st[1]}</b><button class="btn" data-step="${i}">${st[2]}</button></li>`).join('')}</ul></details>`;
+ }
+ h+='<div class="inspectorFooter"><button class="inspectorLink" id="firstStepsToggle">'+(prefs.showFirstSteps===true?'Ocultar primeros pasos':'Mostrar primeros pasos')+'</button><button class="inspectorLink" id="insHelp">Ayuda</button></div>';
  B.innerHTML=h;
+ B.querySelectorAll('[data-inspector-section]').forEach(el=>el.ontoggle=()=>{
+  if(!el.isConnected)return;
+  const key=el.dataset.inspectorSection;
+  if(prefs.inspectorSections?.[key]===el.open)return;
+  prefs.inspectorSections={...(prefs.inspectorSections||{}),[key]:el.open};savePrefs();
+ });
+ $('#firstStepsToggle').onclick=()=>setFirstStepsVisible(prefs.showFirstSteps!==true);
+ $('#insHelp').onclick=help;
  B.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>steps[+b.dataset.step][3]());
  $('#pName').onchange=e=>{state.name=e.target.value;changed()};
  if($('#adWR')) $('#adWR').onchange=e=>{settings.wallRoute=e.target.checked}; if($('#adRR')) $('#adRR').onclick=rerouteAll;
@@ -7007,6 +7202,8 @@ function help(){
  <li><b>Guardar / Imprimir:</b> cada proyecto se guarda solo en este equipo (📂 <b>Mis proyectos</b>), y con <b>Guardar</b> lo exporta a un archivo. <b>Imprimir / PDF</b> genera cuatro secciones con plano, diagrama unifilar y cuadro de cargas, materiales y revisión detallada. Llene los datos del rótulo en Propiedades (sin nada seleccionado).</li>
  </ol>
  <p><button class="btn pri" onclick="tourStart()">▶ Recorrido rápido (1 minuto)</button></p>
+ <label class="inspectorCheck"><input id="showFirstStepsPref" type="checkbox" ${prefs.showFirstSteps===true?'checked':''}> Mostrar la lista de primeros pasos en las propiedades del proyecto</label>
+ <p>El inspector muestra la herramienta activa o el elemento seleccionado. La pestaña Proyecto permite abrir los ajustes generales en cualquier momento.</p>
  <p style="background:#fff8e1;border:1px solid #ffe082;border-radius:6px;padding:8px">¿No conoce un término (COM, S1, viajero, retorno, tándem…)? Abra <b>📖 Guías y glosario</b> en la barra superior: tiene guías paso a paso de las instalaciones más comunes con un botón para insertarlas en su plano y probarlas.</p>
  <h3>Brújula y giro de vista</h3><p>Use <b>Vista −15° / +15°</b>, escriba un ángulo o mantenga Mayús al pulsar para girar 90°. <b>0°</b> restablece los ejes en pantalla; pulsar la brújula deja el norte arriba. Puede girar durante un cable en curso sin perder sus puntos. El botón bajo la brújula configura el <b>norte del proyecto</b>, que se guarda y aparece en las exportaciones. El giro de vista no cambia medidas ni coordenadas y las exportaciones conservan la orientación original del modelo.</p>
  <h3>Controles y atajos</h3><p>Elija <b>Touchpad</b> o <b>Mouse</b> junto a la herramienta Mano. Abra <b>Controles</b> para cambiar sensibilidad, invertir el desplazamiento y personalizar las teclas. Los botones y sus ayudas muestran los atajos vigentes. Puede restaurar una sola acción, guardar perfiles con nombre y exportarlos o importarlos para otro equipo.</p><p><button class="btn" onclick="shortcuts('navigation')">Configurar controles y atajos</button></p>
@@ -7036,6 +7233,7 @@ function help(){
  <div class="btnrow"><button class="btn pri" onclick="closeModal()">Cerrar</button></div>`;
  showModal();
  $('#modalBox').scrollTop=0;renderUpdate();
+ $('#showFirstStepsPref').onchange=e=>setFirstStepsVisible(e.target.checked);
 }
 let dialogReturnFocus=null;
 function showModal(){
@@ -8487,11 +8685,11 @@ $('#penWorkflow').onchange=e=>setPenWorkflow(e.target.value);
 $('#backPoint').onclick=penBackstep;
 $('#cancelCable').onclick=cancelWireDraft;
 $('#penSnap').checked=!!prefs.penSnap;
-$('#penSnap').onchange=e=>{prefs.penSnap=e.target.checked;markControlProfileCustom();savePrefs()};
+$('#penSnap').onchange=e=>{prefs.penSnap=e.target.checked;markControlProfileCustom();savePrefs();syncInspectorLive()};
 $('#cableShape').value=normalizeCableShape(prefs.cableShape);
 
-$('#gaugeSel').onchange=e=>settings.gauge=e.target.value;
-$('#autoColor').onchange=e=>settings.autoColor=e.target.checked;
+$('#gaugeSel').onchange=e=>{settings.gauge=e.target.value;syncInspectorLive()};
+$('#autoColor').onchange=e=>{settings.autoColor=e.target.checked;renderOv()};
 $('#showLabels').onchange=e=>{settings.showLabels=e.target.checked;render()};
 $('#showGrid').onchange=e=>{settings.grid=e.target.checked;render()};
 $('#viewC').onchange=e=>setViewC(e.target.value);

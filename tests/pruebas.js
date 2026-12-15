@@ -1059,6 +1059,69 @@ prueba('Cable · alternar Bézier y Ortogonal mantiene el borrador y las curvas'
  return p;
 });
 
+prueba('Inspector · ocultar primeros pasos se conserva y Proyecto es independiente',async b=>{
+ const p=await abrir(b);
+ await p.evaluate(()=>{sideTab='prop';setMode('select');sel.clear();render();renderSide()});
+ assert.equal(await p.locator('[data-inspector-section="firstSteps"]').count(),0);
+ await p.click('#firstStepsToggle');
+ assert.equal(await p.locator('[data-inspector-section="firstSteps"] .steps li').count(),6);
+ await p.click('#firstStepsToggle');
+ assert.equal(await p.locator('[data-inspector-section="firstSteps"]').count(),0);
+ await p.reload();await p.waitForFunction(()=>typeof state==='object'&&document.querySelector('#firstStepsToggle'));
+ await p.evaluate(()=>{closeModal();if(tourI>=0)tourEnd()});
+ assert.equal(await p.locator('[data-inspector-section="firstSteps"]').count(),0);
+ await p.evaluate(()=>{help()});
+ assert.equal(await p.isChecked('#showFirstStepsPref'),false);
+ await p.check('#showFirstStepsPref');
+ await p.evaluate(()=>closeModal());
+ assert.equal(await p.locator('[data-inspector-section="firstSteps"] .steps li').count(),6);
+ await p.click('#firstStepsToggle');
+ await p.evaluate(()=>{const d=state.devices.find(d=>d.type==='bombillo');sel=new Set(['d:'+d.id]);render();renderSide()});
+ assert.equal(await p.locator('#inspectorHead').getAttribute('data-context'),'selection');
+ assert.equal(await p.locator('#pName').count(),0);
+ await p.click('[data-tab=project]');
+ assert.equal(await p.locator('#pName').count(),1);
+ assert.equal(await p.locator('[data-inspector-section="firstSteps"]').count(),0);
+ assert.equal(await p.evaluate(()=>sel.size),1);
+ await p.click('[data-tab=prop]');
+ assert.equal(await p.locator('#inspectorHead').getAttribute('data-context'),'selection');
+ return p;
+});
+prueba('Inspector · controles de cable sincronizados y herramientas de construcción únicas',async b=>{
+ const p=await abrir(b);
+ await p.evaluate(()=>{sideTab='prop';setMode('wire')});
+ assert.equal(await p.innerText('#inspectorTitle'),'Cable');
+ assert.equal(await p.locator('#pName').count(),0);
+ await p.selectOption('#insCableShape','0');
+ assert.equal(await p.inputValue('#cableShape'),'0');
+ await p.selectOption('#cableShape','pen');
+ assert.equal(await p.inputValue('#insCableShape'),'pen');
+ await p.selectOption('#insCableGauge','14');
+ assert.equal(await p.inputValue('#gaugeSel'),'14');
+ await p.evaluate(()=>{setMode('room')});
+ assert.equal(await p.innerText('#inspectorTitle'),'Espacio');
+ assert.equal(await p.locator('#sideBody #buildRoomFields').count(),1);
+ assert.equal(await p.locator('#buildRoomW').count(),1);
+ await p.fill('#buildRoomW','3+1');
+ await p.fill('#buildRoomH','3');
+ await p.click('#buildRoomApply');
+ assert.ok(await p.evaluate(()=>constructionRoomExact&&constructionSettings().roomW===400&&constructionSettings().roomH===300));
+ await p.evaluate(()=>setMode('wall'));
+ assert.equal(await p.locator('#sideBody #buildWallFields').count(),1);
+ assert.equal(await p.locator('#buildPanel #buildRoomFields').count(),1);
+ await p.click('[data-tab=project]');
+ assert.equal(await p.locator('#sideBody #buildWallFields').count(),0);
+ assert.equal(await p.locator('#buildPanel #buildWallFields').count(),1);
+ await p.click('[data-tab=prop]');
+ assert.equal(await p.locator('#sideBody #buildWallFields').count(),1);
+ assert.equal(await p.locator('#buildWallFields').count(),1);
+ await p.evaluate(()=>{setMode('measure');measure={a:{x:0,y:0},b:{x:300,y:400}};renderOv()});
+ assert.equal(await p.innerText('#insMeasureStatus'),'Medición completada');
+ assert.match(await p.innerText('#insMeasureValue'),/^5(?:[.,]0+)? m$/);
+ await p.click('#insMeasureReset');assert.equal(await p.innerText('#insMeasureStatus'),'Marque el primer punto');
+ return p;
+});
+
 // ---------------------------------------------------------------- ejecutar
 (async()=>{
  const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});

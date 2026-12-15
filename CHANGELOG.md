@@ -2,6 +2,12 @@
 
 Todas las versiones se pueden descargar en la sección **Releases** del repositorio.
 
+## v2.16.0 — Inspector contextual y espacio de trabajo
+- Propiedades responde a la herramienta activa o al elemento seleccionado. Cable muestra trazado, calibre, color, tiradores y acciones; Construcción muestra las medidas originales sin duplicar controles; Medir presenta el resultado en vivo.
+- Nueva pestaña Proyecto: resumen de elementos, automatización, versiones, rótulo, imagen y colores en secciones plegables.
+- Primeros pasos se oculta de forma predeterminada. Puede mostrarlo u ocultarlo desde Proyecto o Ayuda; la preferencia se conserva al reabrir.
+- Cabecera contextual y pestañas más legibles, adaptadas a pantallas pequeñas. Pruebas de sincronización del inspector, selección, guía y construcción.
+
 ## v2.15.5 — Dos trazados de cable y continuidad de edición
 - El menú Cable y las propiedades ofrecen únicamente Bézier y Ortogonal; las dos curvas predefinidas se sustituyen por Bézier.
 - Cambie de modo durante un cable sin cancelar los puntos confirmados. Los tramos ortogonales mantienen ángulos rectos, incluso al cerrar en un borne.
