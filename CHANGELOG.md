@@ -2,6 +2,12 @@
 
 Todas las versiones se pueden descargar en la sección **Releases** del repositorio.
 
+## v2.15.5 — Dos trazados de cable y continuidad de edición
+- El menú Cable y las propiedades ofrecen únicamente Bézier y Ortogonal; las dos curvas predefinidas se sustituyen por Bézier.
+- Cambie de modo durante un cable sin cancelar los puntos confirmados. Los tramos ortogonales mantienen ángulos rectos, incluso al cerrar en un borne.
+- Shift mantiene la restricción de 45° en Bézier; Alt permite evitar el ajuste a cuadrícula y Alt/Ctrl separan los tiradores.
+- Las curvas antiguas conservan su geometría al abrir un proyecto; los perfiles anteriores se adaptan a Bézier. Se añaden pruebas de compatibilidad, deshacer y trazado mixto.
+
 ## v2.15.4 — Orientación del plano y herramientas de edición
 - Corrija la orientación de toda la casa desde la brújula: arrástrela o indique los grados; el norte permanece fijo.
 - Rote los elementos seleccionados con el control Rotar elemento, independiente de la orientación general del plano.

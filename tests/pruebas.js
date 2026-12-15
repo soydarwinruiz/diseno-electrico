@@ -826,12 +826,14 @@ prueba('2.9 · guardar, prolongar y derivar un cable curvo',async b=>{
   newDev('toma_doble',{x:450,y:200});
   setMode('wire');
  });
- await p.selectOption('#cableShape','1');
+ await p.selectOption('#cableShape','pen');
  await p.evaluate(()=>{
   wireClick({hit:'term',id:state.devices[0].id,t:'F'});
   wireClick({},{x:250,y:150});
  });
  await p.click('#leaveTip');
+ // Simula un cable guardado por v2.9, con bend antiguo en lugar de tiradores.
+ await p.evaluate(()=>{const w=state.wires[0];delete w.pen;delete w.controls;delete w.nodeTypes;w.bend=1;changed()});
  const saved=await p.evaluate(()=>{
   adoptState(JSON.parse(ser()));
   const w=state.wires[0],tip=dev(w.b.d);
@@ -993,6 +995,67 @@ prueba('Actualizaciones · no recargar si no se puede conservar la sesión',asyn
  await p.click('#ubApply');
  assert.match(await p.innerText('#toast'),/No se pudo conservar la sesión/);
  assert.ok(!p.url().includes('actualizado='));
+ return p;
+});
+
+prueba('Cable · dos modos, preferencias antiguas y geometría de curvas guardadas',async b=>{
+ const p=await abrir(b,{sample:false});
+ assert.deepEqual(await p.locator('#cableShape option').evaluateAll(xs=>xs.map(x=>x.value)),['pen','0']);
+ const result=await p.evaluate(()=>{
+  state=newState();
+  const a=newDev('toma_doble',{x:100,y:100}),b=newDev('toma_doble',{x:500,y:300});
+  const w1={id:uid(),a:{d:a.id,t:'F'},b:{d:b.id,t:'F'},pts:[[300,150]],bend:1,bow:1.3,color:'negro',gauge:'12'};
+  const w2={...w1,id:uid(),bend:-1,bow:.8};state.wires=[w1,w2];
+  const sample=()=>state.wires.map(w=>({nodes:wirePts(w),length:wireLen(w)}));
+  const before=sample();adoptState(JSON.parse(ser()));
+  const after=sample();
+  const migrated=['1','-1','0','pen'].map(cableShape=>validateControlSettings({cableShape}).cableShape);
+  sel=new Set(['w:'+state.wires[0].id]);sideTab='prop';setMode('select');renderSide();
+  return {before,after,migrated,shape:$('#wShape').value};
+ });
+ assert.deepEqual(result.before,result.after);
+ assert.deepEqual(result.migrated,['pen','pen','0','pen']);
+ assert.equal(result.shape,'pen');
+ assert.deepEqual(await p.locator('#wShape option').evaluateAll(xs=>xs.map(x=>x.value)),['pen','0']);
+ await p.selectOption('#wShape','0');
+ assert.ok(await p.evaluate(()=>wireSegments(state.wires[0]).every(s=>!s.control&&(Math.abs(s.a.x-s.b.x)<1e-7||Math.abs(s.a.y-s.b.y)<1e-7))));
+ await p.evaluate(()=>undo());
+ assert.deepEqual(await p.evaluate(()=>({nodes:wirePts(state.wires[0]),length:wireLen(state.wires[0])})),result.before[0]);
+ return p;
+});
+
+prueba('Cable · alternar Bézier y Ortogonal mantiene el borrador y las curvas',async b=>{
+ const p=await abrir(b,{sample:false});
+ const ids=await p.evaluate(()=>{
+  state=newState();const a=newDev('toma_doble',{x:100,y:100}),b=newDev('toma_doble',{x:600,y:400});
+  setMode('wire');return [a.id,b.id];
+ });
+ await p.selectOption('#cableShape','pen');
+ const before=await p.evaluate(ids=>{
+  wireClick({hit:'term',id:ids[0],t:'F'});wireClickWithHistory({},{x:250,y:150});
+  wireDraft.handles[0].out=[40,-45];wireDraft.handles[1].in=[-35,25];wireDraft.handles[1].out=[35,-25];
+  return JSON.parse(JSON.stringify(penDraftSegments(false)[0]));
+ },ids);
+ await p.selectOption('#cableShape','0');
+ assert.ok(await p.evaluate(()=>wireDraft&&wireDraft.pts.length===1&&wireDraft.traceMode==='0'));
+ const ortho=await p.evaluate(()=>{
+  wireClickWithHistory({},{x:400,y:185});
+  return JSON.parse(JSON.stringify(penDraftSegments(false)));
+ });
+ assert.deepEqual(ortho[0],before);assert.equal(ortho[1].control,null);
+ assert.equal(ortho[1].a.y,ortho[1].b.y);
+ await p.selectOption('#cableShape','pen');
+ assert.ok(await p.evaluate(()=>wireDraft&&wireDraft.pts.length===2&&wireDraft.traceMode==='pen'));
+ await p.evaluate(()=>wireClickWithHistory({},{x:470,y:240}));
+ await p.selectOption('#cableShape','0');
+ const final=await p.evaluate(ids=>{
+  wireClick({hit:'term',id:ids[1],t:'F'});
+  const w=state.wires[0],segments=wireSegments(w);
+  return {count:state.wires.length,draft:wireDraft,first:segments[0],rest:segments.slice(3),length:wireLen(w),saved:sanitizeProject(JSON.parse(ser())).wires[0].controls};
+ },ids);
+ assert.equal(final.count,1);assert.equal(final.draft,null);assert.deepEqual(final.first,before);
+ assert.ok(final.rest.every(s=>!s.control&&(Math.abs(s.a.x-s.b.x)<1e-7||Math.abs(s.a.y-s.b.y)<1e-7)));
+ assert.ok(final.length>0&&final.saved[0].length===4);
  return p;
 });
 

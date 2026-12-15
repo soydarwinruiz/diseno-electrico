@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>
-const APP_VERSION='2.15.4';
+const APP_VERSION='2.15.5';
 const versionProbe=parent!==window&&location.search.startsWith('?deProbe=');
 if(versionProbe){
  parent.postMessage({probe:location.search.slice(9),version:APP_VERSION},'*');
@@ -773,7 +773,7 @@ body:has(#modal.show) #updBar{display:none!important}
    <button class="tb" data-a="auto" title="Cablear automáticamente lo seleccionado (sin selección: todo lo que falta)">⚙ Conectar</button>
   </div>
   <div class="grp" id="wireOpts" data-tool-area="wiring">
-   <select id="cableShape" aria-label="Trazado del cable"><option value="pen" selected>Bézier</option><option value="0">Ortogonal</option><option value="1">Curva ↷</option><option value="-1">Curva ↶</option></select>
+   <select id="cableShape" aria-label="Trazado del cable"><option value="pen" selected>Bézier</option><option value="0">Ortogonal</option></select>
    <button class="tb" id="leaveTip" title="Dejar el cable en el último punto marcado (Enter)">Dejar punta</button>
    <button class="tb" id="backPoint" title="Quitar el último punto">↶ Punto</button>
    <button class="tb" id="cancelCable" title="Cancelar el cable en curso">Cancelar</button>
@@ -1502,12 +1502,26 @@ function bbOf(d){const c=CAT[d.type]; if(d.type==='tablero'){const g=panelGeom(s
 // en centímetros respecto a cada extremo. Cada tirador sigue a su propia ancla.
 const cableBow=L=>Math.min(.18*L,60);
 const wireBend=w=>(w.bend||0)*(w.bow??1);
-const isPenTool=()=>$('#cableShape').value==='pen';
-const draftBend=()=>{
- const direction=Number($('#cableShape').value)||0;
- const previous=wireDraft?.resume&&wireById(wireDraft.resume);
- return direction===previous?.bend?wireBend(previous):direction;
-};
+// Los valores 1/-1 son preferencias de versiones anteriores; no se modifica
+// ningún bend, bow ni control guardado en los proyectos.
+const normalizeCableShape=value=>value==='0'?'0':'pen';
+const currentCableShape=()=>normalizeCableShape($('#cableShape').value);
+const isPenTool=()=>currentCableShape()==='pen';
+const draftBend=()=>0;
+function orthogonalPoint(a,b){
+ return Math.abs(b.x-a.x)>Math.abs(b.y-a.y)?{x:b.x,y:a.y}:{x:a.x,y:b.y};
+}
+function orthogonalIntermediate(points){
+ const out=[];
+ for(let i=1;i<points.length;i++){
+  const a=points[i-1],b=points[i];
+  if(Math.abs(a.x-b.x)>1e-8&&Math.abs(a.y-b.y)>1e-8){
+   const q=orthogonalPoint(a,b);out.push([q.x,q.y]);
+  }
+  if(i<points.length-1)out.push([b.x,b.y]);
+ }
+ return out;
+}
 function cableSegments(points,bend,controls){
  return points.slice(1).map((b,i)=>{
   const a=points[i],length=dist(a,b);
@@ -1947,7 +1961,7 @@ function rememberDraftStep(before){
 function applyDraftSnapshot(snapshot){
  const next=JSON.parse(snapshot);
  if(!dev(next.a.d)||next._session!==draftHistoryId)return false;
- wireDraft=next;penClickGesture=null;renderOv();return true;
+ wireDraft=next;penClickGesture=null;$('#cableShape').value=normalizeCableShape(next.traceMode??(next.pen?'pen':'0'));renderOv();return true;
 }
 function draftUndo(){
  if(penClickGesture||drag?.t==='penDraw'){cancelActiveGesture();return}
@@ -2019,16 +2033,33 @@ function penPoint(p,origin,shift,free=false){
  if(shift&&origin){const L=dist(origin,q),angle=Math.round(Math.atan2(q.y-origin.y,q.x-origin.x)/(Math.PI/4))*Math.PI/4;q={x:origin.x+L*Math.cos(angle),y:origin.y+L*Math.sin(angle)}}
  return q;
 }
+function setCableShape(shape){
+ shape=normalizeCableShape(shape);
+ if(drag||penClickGesture){
+  $('#cableShape').value=normalizeCableShape(wireDraft?.traceMode??prefs.cableShape);
+  toast('Confirme el punto o termine el arrastre antes de cambiar el trazado.');return false;
+ }
+ const before=draftSnapshot();
+ $('#cableShape').value=shape;
+ if(wireDraft){
+  wireDraft.traceMode=shape;
+  if(shape==='pen')ensurePenDraft();
+  rememberDraftStep(before);
+ }
+ prefs.cableShape=shape;markControlProfileCustom();savePrefs();syncPenUI();renderOv();refreshInputHints();
+ return true;
+}
 function setPenTool(){
- if(drag)return toast('Termine el arrastre antes de cambiar de herramienta.');
- if(wireDraft&&!wireDraft.pen)cancelWireDraft();
- $('#cableShape').value='pen';prefs.cableShape='pen';savePrefs();
+ if(!setCableShape('pen'))return;
  if(mode!=='wire')setMode('wire');
- syncPenUI();renderOv();
 }
 function syncPenUI(){
  refreshSaveIndicator();
- if(wireDraft)ensureDraftHistory();else{clearDraftHistory();if(['pen','0','1','-1'].includes(prefs.cableShape))$('#cableShape').value=prefs.cableShape}
+ if(wireDraft){
+  ensureDraftHistory();
+  wireDraft.traceMode=normalizeCableShape(wireDraft.traceMode??currentCableShape());
+  $('#cableShape').value=wireDraft.traceMode;
+ }else{clearDraftHistory();$('#cableShape').value=normalizeCableShape(prefs.cableShape)}
  $('[data-a=undo]').disabled=parcelDraft?!parcelDraft.pts.length:wireDraft?!draftUndoSteps.length&&!penClickGesture:!undoS.length;
  $('[data-a=redo]').disabled=parcelDraft?!parcelDraft.redo.length:wireDraft?!draftRedoSteps.length||!!penClickGesture:!redoS.length;
  $('#resumeCable').hidden=!wireDraft||mode!=='pan';
@@ -2038,14 +2069,15 @@ function syncPenUI(){
  if($('#backPoint')){$('#backPoint').hidden=mode!=='wire';$('#backPoint').disabled=!wireDraft?.pts.length}
  if($('#cancelCable')){$('#cancelCable').hidden=mode!=='wire';$('#cancelCable').disabled=!wireDraft}
  if($('#penGuide')){
-  $('#penGuide').hidden=mode!=='wire'||!on;
-  $('#penGuideText').textContent=penClickGesture?'Mueva el puntero para orientar el tirador y haga clic para confirmarlo. En el mismo punto crea una esquina.':prefs.penWorkflow==='click'?'Clic para poner un punto · Mover para orientar · Otro clic confirma · Shift: 45°':wireDraft?'Clic: esquina · Arrastrar: curva · Shift: 45° · Termine en un borne o deje una punta.':'Empiece en un borne. Clic para segmentos rectos; pulse y arrastre para crear tiradores.';
+  $('#penGuide').hidden=mode!=='wire';
+  $('#penGuide').querySelector('b').textContent=on?'✒ Cable · Bézier':'⌜ Cable · Ortogonal';
+  $('#penGuideText').textContent=!on?'Clic: tramo horizontal o vertical · Alt: sin cuadrícula · Cambie a Bézier sin perder el trazado.':penClickGesture?'Mueva el puntero para orientar el tirador y haga clic para confirmarlo. En el mismo punto crea una esquina.':prefs.penWorkflow==='click'?'Clic para poner un punto · Mover para orientar · Otro clic confirma · Shift: 45°':wireDraft?'Clic: esquina · Arrastrar: curva · Shift: 45° · Termine en un borne o deje una punta.':'Empiece en un borne. Clic para segmentos rectos; pulse y arrastre para crear tiradores.';
  }
 }
 function ensurePenDraft(){
  if(!wireDraft)return;
  $('#cableShape').value='pen';
- wireDraft.pen=true;
+ wireDraft.traceMode='pen';wireDraft.pen=true;
  if(!wireDraft.handles)wireDraft.handles=Array.from({length:wireDraft.pts.length+1},emptyPenHandle);
 }
 function penDraftControls(finalHandle){
@@ -2063,8 +2095,14 @@ function penDraftSegments(preview=true){
  let controls=penDraftControls();
  if(wireDraft.pendingEnd){points.push(wireDraft.pendingEnd.point);controls=penDraftControls(wireDraft.finishHandle||emptyPenHandle())}
  else if(preview&&drag?.t!=='penDraw'&&!penClickGesture){
-  points.push(penPoint(mouseW,points.at(-1),penShiftDown,altDown));
-  controls=penDraftControls(emptyPenHandle());
+  const last=points.at(-1);
+  if(isPenTool()){
+   points.push(penPoint(mouseW,last,penShiftDown,altDown));
+   controls=penDraftControls(emptyPenHandle());
+  }else{
+   points.push(orthogonalPoint(last,altDown?mouseW:snapP(mouseW)));
+   controls.push(null);
+  }
  }
  return cableSegments(points,0,controls);
 }
@@ -2166,8 +2204,9 @@ function movePenDraw(e,p){
  const q=penPoint(p,d.anchor,e.shiftKey,true),v=[q.x-d.anchor.x,q.y-d.anchor.y];
  const h=d.finish?wireDraft.finishHandle:wireDraft.handles[d.index];
  h.out=v;
- if(!e.altKey||d.finish)h.in=[-v[0],-v[1]];
- h.kind=e.altKey&&!d.finish?'corner':'symmetric';
+ const independent=e.altKey||e.ctrlKey||e.metaKey;
+ if(!independent||d.finish)h.in=[-v[0],-v[1]];
+ h.kind=independent&&!d.finish?'corner':'symmetric';
  d.moved=true;renderOv();
 }
 function finishPenDraw(d){
@@ -2245,7 +2284,7 @@ function moveBezierEdit(e,p){
   setAnchorVectors(w,d.index,{in:[-v[0],-v[1]],out:v,kind:'symmetric'});
  }else{
   const old=d.vectors[d.side],q=penPoint({x:d.node.x+old[0]+dx,y:d.node.y+old[1]+dy},d.node,e.shiftKey,true),v=[q.x-d.node.x,q.y-d.node.y];
-  if(e.altKey)d.kind='corner';setAnchorVectors(w,d.index,editedAnchorHandle(w,d.index,d.side,v,d.kind,d.vectors));
+  if(e.altKey||e.ctrlKey||e.metaKey)d.kind='corner';setAnchorVectors(w,d.index,editedAnchorHandle(w,d.index,d.side,v,d.kind,d.vectors));
  }
  d.moved=true;render();
 }
@@ -2260,7 +2299,7 @@ function wireHandles(w,z){
   for(const side of ['in','out']){
    if((index===0&&side==='in')||(index===nodes.length-1&&side==='out'))continue;
    const v=h[side];if(Math.hypot(...v)*z<1)continue;const q={x:p.x+v[0],y:p.y+v[1]};
-   s+=`<line x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}" stroke="#2583ee" stroke-width="${1/z}" pointer-events="none"/><g data-hit="bezier" data-id="${w.id}" data-node="${index}" data-side="${side}" style="cursor:crosshair"><title>Tirador ${side==='in'?'de entrada':'de salida'} · Alt: independiente · Shift: 45°</title><circle cx="${q.x}" cy="${q.y}" r="${10/z}" fill="transparent"/><circle cx="${q.x}" cy="${q.y}" r="${4/z}" fill="#fff" stroke="#1565c0" stroke-width="${1.5/z}"/></g>`;
+   s+=`<line x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}" stroke="#2583ee" stroke-width="${1/z}" pointer-events="none"/><g data-hit="bezier" data-id="${w.id}" data-node="${index}" data-side="${side}" style="cursor:crosshair"><title>Tirador ${side==='in'?'de entrada':'de salida'} · Alt/Ctrl: independiente · Shift: 45°</title><circle cx="${q.x}" cy="${q.y}" r="${10/z}" fill="transparent"/><circle cx="${q.x}" cy="${q.y}" r="${4/z}" fill="#fff" stroke="#1565c0" stroke-width="${1.5/z}"/></g>`;
   }
  }
  for(let i=Math.max(0,selected-1);i<=Math.min(segments.length-1,selected+1);i++){
@@ -2288,7 +2327,7 @@ function wireNodeEditor(w){
   s+=`<div class="penHandleLabel">Tirador de ${side==='in'?'entrada':'salida'}</div><div class="penFieldGrid">${number('wHandle'+side+'L','Longitud (cm)',Math.hypot(...v))}${number('wHandle'+side+'A','Ángulo (°)',Math.atan2(v[1],v[0])*180/Math.PI)}</div>`;
  }
  s+=`<div class="btnrow"><button class="btn" id="wNoHandles">Retirar tiradores</button><button class="btn" id="wAddNode" ${index===nodes.length-1?'disabled':''}>+ Punto después</button><button class="btn danger" id="wRemoveNode" ${endpoint?'disabled':''}>Quitar punto</button></div>`;
- s+='<small class="penMuted">Esquina: tiradores independientes. Suave: tiradores alineados con longitudes independientes. Simétrico: tiradores alineados y de igual longitud. Alt al arrastrar convierte el punto en esquina. Ángulos: 0° derecha, 90° abajo.</small>';
+ s+='<small class="penMuted">Esquina: tiradores independientes. Suave: tiradores alineados con longitudes independientes. Simétrico: tiradores alineados y de igual longitud. Alt o Ctrl al arrastrar separa los tiradores. Ángulos: 0° derecha, 90° abajo.</small>';
  return s;
 }
 let nodeEditorUpdateDepth=0;
@@ -2956,7 +2995,7 @@ function renderOv(){
    (Math.abs(a.x-b.x)>1&&Math.abs(a.y-b.y)>1?`<text x="${mx}" y="${my+14/z}" font-size="${10/z}" fill="#d81b60" text-anchor="middle">↔ ${f1(Math.abs(b.x-a.x)/100)} m · ↕ ${f1(Math.abs(b.y-a.y)/100)} m</text>`:'')}
 
  if(layerVisible('wires')&&mode==='wire'&&wireDraft?.pen){pv+=penDraftSVG(z)}
- else if(layerVisible('wires')&&mode==='wire'&&wireDraft){const a=dev(wireDraft.a.d); const P=[tpos(a,wireDraft.a.t),...wireDraft.pts.map(p=>({x:p[0],y:p[1]}))]; const last=P[P.length-1]; const m=snapP(mouseW); const q=+$('#cableShape').value?m:Math.abs(m.x-last.x)>Math.abs(m.y-last.y)?{x:m.x,y:last.y}:{x:last.x,y:m.y}; P.push(q);
+ else if(layerVisible('wires')&&mode==='wire'&&wireDraft){const a=dev(wireDraft.a.d); const P=[tpos(a,wireDraft.a.t),...wireDraft.pts.map(p=>({x:p[0],y:p[1]}))]; const last=P[P.length-1]; const m=altDown?mouseW:snapP(mouseW); const q=orthogonalPoint(last,m); P.push(q);
   const preview=cablePath(cableSegments(P,draftBend()));
   const col=COLORS[draftColor()]||COLORS.negro; pv+=`<polyline points="${preview.map(p=>p.x+','+p.y).join(' ')}" fill="none" stroke="${col.o}" stroke-width="3.6" opacity=".6" stroke-linejoin="round"/><polyline points="${preview.map(p=>p.x+','+p.y).join(' ')}" fill="none" stroke="${col.c}" stroke-width="2.4" stroke-dasharray="6 3" stroke-linejoin="round"/>`}
  if(mode==='place'&&placeType){const ws=wallSnap(placeType,mouseW);const d={id:'ghost',type:placeType,x:ws?ws.x:snapP(mouseW).x,y:ws?ws.y:snapP(mouseW).y,r:ws?ws.r:placeRot,st:Array(CAT[placeType].sw||0).fill(false),w:CAT[placeType].dw||120,...(CAT[placeType].open?constructionOpeningDefaults(placeType):{})};
@@ -3646,7 +3685,7 @@ function startPlanAction(e){
  if(mode==='room'){if(!allowPlanMutation('architecture'))return;try{saveConstructionDefaults(readConstructionWallFields(true))}catch(error){constructionNotice(error.message,true);return}if(constructionRoomExact){placeConstructionRoom(p);return}const q=snapRoom(p);drag={t:'room',a:q,b:q};return}
  if(mode==='place') return placeAt(ps,p,e.altKey);
  if(mode==='wire'&&!allowWireHit(H))return;
- if(mode==='wire') return (wireDraft?.pen||isPenTool())?penPointerDown(e,H,p):wireClickWithHistory(H,ps,p);
+ if(mode==='wire') return isPenTool()?penPointerDown(e,H,p):wireClickWithHistory(H,e.altKey?p:ps,p);
  if((mode==='calib'||mode==='bgmove')&&(!allowPlanMutation('background')||state.bg?.locked))return;
  if(mode==='calib'){if(!calib){calib={a:p};renderOv();return}
   const L=dist(calib.a,p); if(L<5) return; const real=measureValue(prompt('¿Cuánto mide en la realidad esa distancia? (m, por ejemplo 3,50 + 0,25)',''));
@@ -3903,7 +3942,7 @@ function startBranch(w,p){
  pushUndo();sel.clear();const j=splitWire(w,p);
  const branchParts=state.wires.filter(w=>!oldIds.has(w.id)).map(w=>w.id);
  if(mode!=='wire')setMode('wire');
- wireDraft={a:{d:j.id,t:'J'},pts:[],color:w.color,gauge:w.gauge,fromBranch:true,branchBefore:before,branchUndoIndex:undoS.length-1,branchToken,branchOriginal:original,branchOriginalIndex:originalIndex,branchParts,branchNode:j.id};
+ wireDraft={a:{d:j.id,t:'J'},pts:[],traceMode:currentCableShape(),color:w.color,gauge:w.gauge,fromBranch:true,branchBefore:before,branchUndoIndex:undoS.length-1,branchToken,branchOriginal:original,branchOriginalIndex:originalIndex,branchParts,branchNode:j.id};
  if(isPenTool())ensurePenDraft();
  changed();toast(w.routeId?'Derivación iniciada. Los dos tramos conservan su forma y pasan a ser independientes de la ruta compartida. Cancelar restaura la asignación.':'Derivación iniciada. Trace los puntos y termine en un borne o deje una punta. Cancelar restaura el cable original.');
 }
@@ -3934,8 +3973,8 @@ function resumeTip(tip){
  if(connected.length!==1||wire.a.d===tip.id&&wire.b.d===tip.id)return toast('Esta punta tiene varias conexiones o un lazo sobre sí misma. Seleccione el cable que desea editar.',true);
  const reverse=wire.a.d===tip.id,oriented=orientedWire(wire,reverse);
  if(mode!=='wire')setMode('wire');
- $('#cableShape').value=wire.pen||oriented.controls?.some(c=>c?.length===4)?'pen':String(Math.sign(oriented.controls.at(-1)?.[1]||0));
- wireDraft={a:{d:tip.id,t:'J'},pts:[],color:wire.color,gauge:wire.gauge,resume:wire.id,resumeFrom:reverse?'a':'b'};
+ $('#cableShape').value=wire.pen||oriented.controls?.some(Boolean)?'pen':normalizeCableShape(prefs.cableShape);
+ wireDraft={a:{d:tip.id,t:'J'},pts:[],traceMode:currentCableShape(),color:wire.color,gauge:wire.gauge,resume:wire.id,resumeFrom:reverse?'a':'b'};
  if(isPenTool()){ensurePenDraft();const v=wireAnchorVectors(oriented,oriented.pts.length+1).in;wireDraft.handles[0].out=[-v[0],-v[1]]}
  renderOv();
 }
@@ -3968,7 +4007,7 @@ function wireClick(H,ps,p){
  }
  if(H.hit==='term'){
   const end={d:H.id,t:H.t};
-  if(!wireDraft){const ws=tType(dev(H.id),H.t)==='j'?wiresAt(H.id,H.t):[];wireDraft={a:end,pts:[],color:ws[0]&&ws[0].color,gauge:ws[0]&&ws[0].gauge};if(isPenTool())ensurePenDraft();renderOv();return}
+  if(!wireDraft){const ws=tType(dev(H.id),H.t)==='j'?wiresAt(H.id,H.t):[];wireDraft={a:end,pts:[],traceMode:currentCableShape(),color:ws[0]&&ws[0].color,gauge:ws[0]&&ws[0].gauge};if(isPenTool())ensurePenDraft();renderOv();return}
   if(end.d===wireDraft.a.d&&end.t===wireDraft.a.t) return;
   if(!wireDraft.fromBranch){
    wireCommitDepth++;try{pushUndo()}finally{wireCommitDepth--}
@@ -3977,6 +4016,15 @@ function wireClick(H,ps,p){
   const da=dev(wireDraft.a.d), db=dev(end.d);
   const color=draftColor(tType(db,end.t));
   const cid=(da.c&&circ(da.c)?da.c:null)||(db.c&&circ(db.c)?db.c:null);
+  // Al terminar en ortogonal, el último tramo también debe ser de 90°.
+  // Dejar punta usa un punto ya confirmado, cuya geometría no debe alterarse.
+  if(!isPenTool()&&!H.before&&(wireDraft.pts.length||wireDraft.pen||wireDraft.resume)){
+   const last=wireDraft.pts.length?{x:wireDraft.pts.at(-1)[0],y:wireDraft.pts.at(-1)[1]}:tpos(da,wireDraft.a.t),target=tpos(db,end.t);
+   if(wireDraft.pen){const h=wireDraft.handles.at(-1);h.out=[0,0];h.kind='corner';wireDraft.finishHandle=emptyPenHandle()}
+   if(Math.abs(last.x-target.x)>1e-8&&Math.abs(last.y-target.y)>1e-8){
+    const q=orthogonalPoint(last,target);wireDraft.pts.push([q.x,q.y]);if(wireDraft.pen)wireDraft.handles.push(emptyPenHandle());
+   }
+  }
   const w={id:uid(),a:wireDraft.a,b:end,pts:wireDraft.pts,color,gauge:wireDraft.gauge||(cid?circ(cid).gauge:settings.gauge),c:cid};
   const bend=draftBend();
   w.bend=Math.sign(bend);
@@ -3997,7 +4045,10 @@ function wireClick(H,ps,p){
    previous.c=previous.c||cid;
    state.devices=state.devices.filter(d=>d!==da);
   }else{
-   if(!w.pen&&!w.pts.length&&!bend&&!H.before)w.pts=wireRoute(w.a,end,0);
+   if(!w.pen&&!w.pts.length&&!bend&&!H.before){
+    const nodes=[tpos(da,w.a.t),...wireRoute(w.a,end,0).map(([x,y])=>({x,y})),tpos(db,end.t)];
+    w.pts=orthogonalIntermediate(nodes);
+   }
    else w.customRoute=true;
    state.wires.push(w);
   }
@@ -4010,7 +4061,17 @@ function wireClick(H,ps,p){
   changed(); return;
  }
  if(wireDraft){const a=dev(wireDraft.a.d);const P=wireDraft.pts;const last=P.length?{x:P[P.length-1][0],y:P[P.length-1][1]}:tpos(a,wireDraft.a.t);
-  const q=+$('#cableShape').value?[ps.x,ps.y]:Math.abs(ps.x-last.x)>Math.abs(ps.y-last.y)?[ps.x,last.y]:[last.x,ps.y]; if(q[0]!==last.x||q[1]!==last.y)P.push(q); renderOv(); return}
+  const pen=isPenTool(),point=pen?ps:orthogonalPoint(last,ps);
+  if(point.x!==last.x||point.y!==last.y){
+   if(pen)ensurePenDraft();
+   if(wireDraft.pen){
+    if(!pen){const h=wireDraft.handles.at(-1);h.out=[0,0];h.kind='corner'}
+    wireDraft.handles.push(emptyPenHandle());
+   }
+   P.push([point.x,point.y]);
+  }
+  renderOv();return
+ }
  toast('Haga clic sobre un borne (tornillo dorado, plateado o verde) para iniciar el cable.');
 }
 const wrapEl=$('#wrap');
@@ -4040,7 +4101,7 @@ let lastDown=null;
 svg.addEventListener('pointerdown',e=>{
  if(e.button!==0||(e.pointerType==='touch'&&!e.isPrimary))return;
  if(['parcel','plotrect'].includes(mode))return;
- if(mode==='wire'&&prefs.penWorkflow==='click'&&(isPenTool()||wireDraft?.pen))return;
+ if(mode==='wire'&&prefs.penWorkflow==='click'&&isPenTool())return;
  const t=performance.now(),L=lastDown,H=e.target.closest('[data-hit]')?.dataset;
  const node=H?H.hit+':'+H.id+':'+(H.i??H.node??'')+':'+(H.side||''):null;
  lastDown={t,x:e.clientX,y:e.clientY,node};
@@ -4145,7 +4206,7 @@ function validateControlSettings(raw){
  value.inputMode=raw.inputMode??'touchpad';if(!['mouse','touchpad'].includes(value.inputMode))throw new Error('Dispositivo de entrada no válido.');
  for(const key of ['zoomSensitivity','panSensitivity']){value[key]=raw[key]??1;if(!Number.isFinite(value[key])||value[key]<.25||value[key]>3)throw new Error('La sensibilidad debe estar entre 0,25 y 3.');}
  for(const key of ['reversePan','penSnap']){if(raw[key]!==undefined&&typeof raw[key]!=='boolean')throw new Error('Opción de entrada no válida: '+key);value[key]=raw[key]===true}
- value.cableShape=raw.cableShape??'pen';if(!['pen','0','1','-1'].includes(value.cableShape))throw new Error('Tipo de trazado no válido.');
+ value.cableShape=raw.cableShape??'pen';if(!['pen','0','1','-1'].includes(value.cableShape))throw new Error('Tipo de trazado no válido.');value.cableShape=normalizeCableShape(value.cableShape);
  value.penWorkflow=raw.penWorkflow??'drag';if(!['drag','click'].includes(value.penWorkflow))throw new Error('Forma de trazar cables no válida.');
  const shortcuts=raw.shortcuts??{};
  if(!shortcuts||typeof shortcuts!=='object'||Array.isArray(shortcuts))throw new Error('La lista de atajos no es válida.');
@@ -4268,7 +4329,7 @@ function initializeInputControls(){
  for(const key of ['zoomSensitivity','panSensitivity'])prefs[key]=Number.isFinite(+prefs[key])&&+prefs[key]>=.25&&+prefs[key]<=3?+prefs[key]:1;
  prefs.reversePan=prefs.reversePan===true;
  prefs.penWorkflow=prefs.penWorkflow==='click'?'click':'drag';
- if(!['pen','0','1','-1'].includes(prefs.cableShape))prefs.cableShape='pen';
+ prefs.cableShape=normalizeCableShape(prefs.cableShape);
  const profiles=[];
  for(const profile of (Array.isArray(prefs.inputProfiles)?prefs.inputProfiles:[]).slice(0,20)){try{const name=String(profile.name||'').trim().slice(0,48);if(name&&!profiles.some(p=>p.name.toLocaleLowerCase()===name.toLocaleLowerCase()))profiles.push({name,settings:validateControlSettings(profile.settings)})}catch{}}
  prefs.inputProfiles=profiles;
@@ -4312,7 +4373,7 @@ function refreshInputHints(){
  $('[data-mode="pan"]').title+=' · Espacio + arrastrar: mano temporal';
  $('#pvClose').title='Cerrar ('+shortcutText('pview')+')';
  $('[data-mode="wire"]').title+=' · Activar Bézier: '+shortcutText('pen');
- $('#cableShape').title='Trazado del cable · Bézier: '+shortcutText('pen');
+ $('#cableShape').title='Bézier (libre) u Ortogonal (90°) · Cambie sin perder el cable · Bézier: '+shortcutText('pen');
  const nav=navigationText()+' · Espacio + arrastrar: desplazar';
  let hint=HINTS[mode]||'';
  if(mode==='select')hint='Clic: seleccionar · Arrastrar: mover · Mayús + clic: varios · Flechas: mover fino · Clic derecho: menú · '+nav;
@@ -5710,18 +5771,26 @@ function propWire(B,w){
  h+=row('Color',Object.entries(COLORS).map(([k,c])=>`<span class="sw ${k===w.color?'on':''}" data-wc="${k}" title="${c.n}" style="background:${c.stripe?`repeating-linear-gradient(45deg,${c.c} 0 4px,${c.stripe} 4px 8px)`:c.c}"></span>`).join(' '));
  h+=row('Calibre',`<select id="wG">${GAUGES.map(g=>`<option ${g===w.gauge?'selected':''} value="${g}">${g} AWG (${AMP[g]} A)</option>`).join('')}</select>`);
  h+=row('Circuito',`<select id="wC">${circuitOptions(w.c)}</select>`);
- h+=row('Trazado','<select id="wShape">'+(w.controls&&!w.pen?'<option value="custom" disabled>Personalizado</option>':'')+$('#cableShape').innerHTML+'</select>');
+ h+=row('Trazado','<select id="wShape">'+$('#cableShape').innerHTML+'</select>');
  h+=row('Longitud en planta','<span id="wLength">'+f1(wireLen(w)/100)+' m</span>');
  h+=row('Desde',describeEnd(w.a))+row('Hasta',describeEnd(w.b));
  if(w.role) h+=row('Función',{fase:'Fase',neutro:'Neutro',tierra:'Tierra de protección',retorno:'Retorno (del interruptor a la luz)',viajero:'Viajero (entre conmutables)',spt:'Conductor de puesta a tierra'}[w.role]);
  h+=`<div class="btnrow"><button class="btn" id="wR">Ruta por los muros</button><button class="btn" id="wS">Línea recta</button><button class="btn danger" id="wD">Eliminar</button></div>`;
- h+=`<div class="note">En Seleccionar, mueva los puntos cuadrados y sus tiradores redondos. Pulse un rombo para insertar un punto sin cambiar la curva. Alt + arrastrar un tirador: independiente. Shift: ángulos de 45°.</div>`;
+ h+=`<div class="note">En Seleccionar, mueva los puntos cuadrados y sus tiradores redondos. Pulse un rombo para insertar un punto sin cambiar la curva. Alt o Ctrl + arrastrar un tirador: independiente. Shift: ángulos de 45°. Retirar tiradores convierte los tramos adyacentes en rectos.</div>`;
  h+=sharedRouteEditor(w)+wireNodeEditor(w);
  B.innerHTML=h;
  B.querySelectorAll('[data-wc]').forEach(el=>el.onclick=()=>upd(()=>{w.color=el.dataset.wc;w.fixedColor=true}));
- $('#wShape').value=w.pen||w.controls?.some(c=>c?.length===4)?'pen':w.controls?'custom':String(w.bend||0);
+ const shape=()=>w.pen||wireSegments(w).some(s=>s.control||(Math.abs(s.a.x-s.b.x)>1e-8&&Math.abs(s.a.y-s.b.y)>1e-8))?'pen':'0';
+ $('#wShape').value=shape();
  bindWireNodeEditor(w);bindSharedRouteEditor(w);
- $('#wShape').onchange=e=>upd(()=>{if(e.target.value==='pen')w.pen=true;else setWireBend(w,+e.target.value);w.customRoute=true});
+ $('#wShape').onchange=e=>{
+  if(!canEditWireGeometry(w)){$('#wShape').value=shape();return}
+  upd(()=>{
+   if(e.target.value==='pen'){normalizeEditableControls(w);w.pen=true}
+   else{const pts=orthogonalIntermediate(wireNodes(w));setWireBend(w,0);w.pts=pts}
+   w.customRoute=true;
+  });
+ };
  $('#wG').onchange=e=>upd(()=>w.gauge=e.target.value);
  $('#wC').onchange=e=>upd(()=>w.c=e.target.value||null);
  $('#wR').onclick=()=>upd(()=>rerouteWire(w));
@@ -8411,11 +8480,7 @@ new ResizeObserver(([entry])=>{
 $('#projName').onchange=e=>{const name=e.target.value;if(wireDraft)cancelWireDraft();state.name=name;changed()};
 bindOrientationControls();
 $('#leaveTip').onclick=leaveTip;
-$('#cableShape').onchange=()=>{
- const shape=$('#cableShape').value;
- if(wireDraft)cancelWireDraft();
- prefs.cableShape=shape;$('#cableShape').value=shape;markControlProfileCustom();savePrefs();syncPenUI();renderOv();
-};
+$('#cableShape').onchange=e=>setCableShape(e.target.value);
 $('#resumeCable').onclick=()=>setMode('wire');
 $('#penWorkflow').value=prefs.penWorkflow==='click'?'click':'drag';
 $('#penWorkflow').onchange=e=>setPenWorkflow(e.target.value);
@@ -8423,7 +8488,7 @@ $('#backPoint').onclick=penBackstep;
 $('#cancelCable').onclick=cancelWireDraft;
 $('#penSnap').checked=!!prefs.penSnap;
 $('#penSnap').onchange=e=>{prefs.penSnap=e.target.checked;markControlProfileCustom();savePrefs()};
-if(['pen','0','1','-1'].includes(prefs.cableShape))$('#cableShape').value=prefs.cableShape;
+$('#cableShape').value=normalizeCableShape(prefs.cableShape);
 
 $('#gaugeSel').onchange=e=>settings.gauge=e.target.value;
 $('#autoColor').onchange=e=>settings.autoColor=e.target.checked;
