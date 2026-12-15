@@ -851,6 +851,58 @@ prueba('2.9 · guardar, prolongar y derivar un cable curvo',async b=>{
  return p;
 });
 
+prueba('Curva · una sola manija ajusta la forma y el cambio se puede guardar y deshacer',async b=>{
+ const p=await abrir(b,{sample:false});
+ await p.evaluate(()=>{
+  state=newState();
+  const a=newDev('toma_doble',{x:100,y:100});
+  const b=newDev('toma_doble',{x:460,y:100});
+  state.wires.push({id:uid(),a:{d:a.id,t:'F'},b:{d:b.id,t:'F'},pts:[[360,100]],bend:1,color:'negro',gauge:'12'});
+  setMode('select');
+  sel=new Set(['w:'+state.wires[0].id]);
+  changed();
+  fitView();
+ });
+ const handle=p.locator('[data-hit="curve"]');
+ assert.equal(await handle.count(),1);
+ assert.equal(await p.locator('[data-hit="vtx"],[data-hit="vadd"]').count(),0);
+ const box=await handle.boundingBox(), x=box.x+box.width/2,y=box.y+box.height/2;
+ await p.mouse.move(x,y);
+ await p.mouse.down();
+ await p.mouse.move(x,y-100,{steps:5});
+ await p.mouse.up();
+ const result=await p.evaluate(()=>{
+  const w=state.wires[0],saved=sanitizeProject(JSON.parse(ser())).wires[0];
+  return {bend:w.bend,bow:w.bow,saved:saved.bow,pts:w.pts};
+ });
+ assert.equal(result.bend,-1);
+ assert.equal(result.saved,result.bow);
+ assert.deepEqual(result.pts,[[360,100]]);
+ await p.evaluate(()=>undo());
+ assert.equal(await p.evaluate(()=>wireBend(state.wires[0])),1);
+ return p;
+});
+
+prueba('Medidas · calcula expresiones en el editor y conserva el valor si la operación es inválida',async b=>{
+ const p=await abrir(b);
+ await p.evaluate(()=>{sel=new Set(['r:'+state.rooms[0].id]);sideTab='prop';renderSide()});
+ const width=p.locator('#rW'),length=p.locator('#rH');
+ await width.fill('(2,5 + 1,5) × 3 ÷ 2 - 1');
+ await width.press('Enter');
+ assert.equal(await width.inputValue(),'5');
+ await length.fill('7 / 2');
+ await length.press('Tab');
+ assert.equal(await p.evaluate(()=>state.rooms[0].h),350);
+ await width.fill('5/0');
+ await width.press('Enter');
+ assert.equal(await width.inputValue(),'5');
+ await width.fill('1 + Math.random()');
+ await width.press('Enter');
+ assert.equal(await p.evaluate(()=>state.rooms[0].w),500);
+ assert.deepEqual(await p.locator('#appIcon').evaluate(img=>[img.complete,img.naturalWidth]),[true,256]);
+ return p;
+});
+
 prueba('2.9 · revisar una punta con tensión y borrar el tramo pendiente',async b=>{
  const p=await abrir(b);
  const levels=await p.evaluate(()=>{

@@ -2,6 +2,11 @@
 
 Todas las versiones se pueden descargar en la sección **Releases** del repositorio.
 
+## v2.10.0 — Curvas ajustables y operaciones en medidas
+- Seleccione un cable curvo y arrastre el círculo azul para ajustar su forma. Use **Editar puntos de paso** para cambiar dobleces individuales.
+- Escriba sumas, restas, multiplicaciones y divisiones en los campos de medidas. Puede usar paréntesis y coma decimal. Confirme con Enter o al salir del campo.
+- El icono de Diseño Eléctrico aparece en la aplicación y en el ejecutable portátil. Para actualizar también el icono del ejecutable de Windows, use el instalador nuevo o el nuevo ZIP portátil.
+
 ## v2.9.0 — Cables curvos, puntas libres y espacios abiertos
 - Elija el sentido de la curva al cablear o cambie el trazado en Propiedades. Las mediciones y derivaciones siguen la curva.
 - Marque un punto y pulse **Dejar punta** o Enter. La punta se guarda con el proyecto y aparece en Revisión. Pulse el círculo con Cable para continuar.

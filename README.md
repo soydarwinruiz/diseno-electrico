@@ -16,6 +16,12 @@ El instalador no está firmado digitalmente. Puede comprobar el SHA-256 del arch
 
 ## Funciones
 
+### Curvas ajustables y operaciones en medidas en v2.10.0
+
+- Seleccione un cable curvo y arrastre su círculo azul para ajustar la curva. Use **Editar puntos de paso** si necesita mover o agregar un doblez.
+- En los campos de medidas puede escribir operaciones como `(2,5 + 1) / 2`. Confirme con **Enter** o salga del campo.
+- El icono aparece en la aplicación y en el ejecutable portátil. Para actualizar el icono del ejecutable de Windows, descargue la nueva versión del instalador o del ZIP portátil.
+
 ### Cableado y espacios abiertos en v2.9.0
 
 - En **Cable**, elija **Recto** o uno de los dos sentidos de curva. Marque los puntos de paso y termine en un borne. Para cambiar un cable existente, selecciónelo y elija **Propiedades → Trazado**.
@@ -163,6 +169,8 @@ El medidor acumula la potencia simulada a lo largo del tiempo y estima el costo 
 | `build.sh` | Compila el `.exe`, arma el ZIP y la huella SHA-256 (requiere Go y zip) |
 | `tests/` | Pruebas automáticas del programa (Playwright + Chromium) |
 | `launcher/main_test.go` | Pruebas del actualizador (`go test`) |
+
+El ejecutable de Windows incluye el recurso `launcher/icon_windows_amd64.syso`. Si cambia `installer/icon.ico`, regenere el recurso desde la raíz del repositorio con `go run github.com/akavel/rsrc@v0.10.2 -arch amd64 -ico installer/icon.ico -o launcher/icon_windows_amd64.syso`. Actualice también el SVG incrustado en el favicon del HTML si cambia el diseño.
 
 ## Aviso
 

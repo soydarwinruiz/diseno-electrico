@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>
-const APP_VERSION='2.9.0';
+const APP_VERSION='2.10.0';
 const versionProbe=parent!==window&&location.search.startsWith('?deProbe=');
 if(versionProbe){
  parent.postMessage({probe:location.search.slice(9),version:APP_VERSION},'*');
@@ -11,6 +11,7 @@ if(versionProbe){
 }
 </script>
 <title>Diseño Eléctrico Residencial · RETIE / NTC 2050</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%20256%20256%22%20width=%22256%22%20height=%22256%22%3E%3Cdefs%3E%3ClinearGradient%20id=%22navy%22%20x2=%22.78%22%20y2=%221%22%3E%3Cstop%20stop-color=%22%231c6093%22/%3E%3Cstop%20offset=%221%22%20stop-color=%22%230b213c%22/%3E%3C/linearGradient%3E%3ClinearGradient%20id=%22gold%22%20x2=%22.36%22%20y2=%221%22%3E%3Cstop%20stop-color=%22%23fff26b%22/%3E%3Cstop%20offset=%221%22%20stop-color=%22%23ffac18%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20x=%226%22%20y=%226%22%20width=%22244%22%20height=%22244%22%20rx=%2254%22%20fill=%22url%28%23navy%29%22/%3E%3Cg%20fill=%22none%22%20stroke=%22%2383daf8%22%20stroke-width=%2210%22%3E%3Cpath%20d=%22M45%20132V70Q45%2051%2064%2051H101M211%20124V186Q211%20205%20192%20205H155%22/%3E%3Ccircle%20cx=%2245%22%20cy=%22144%22%20r=%2212%22/%3E%3Ccircle%20cx=%22211%22%20cy=%22112%22%20r=%2212%22/%3E%3C/g%3E%3Cpath%20fill=%22url%28%23gold%29%22%20d=%22M147%2030H198L146%20106H189L80%20228L111%20148H69Z%22/%3E%3C/svg%3E">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{--bg:#eef1f5;--pn:#fff;--ln:#d6dce4;--ac:#1565c0;--tx:#1f2933;--mu:#64748b;--er:#c62828;--wa:#e08600;--ok:#2e7d32}
@@ -273,7 +274,7 @@ body:has(#modal.show) #updBar{display:none!important}
  #app{height:100dvh;grid-template-rows:auto auto minmax(0,1fr) auto;--left:246px;--right:370px}
  #menubar{background:var(--nav);padding:7px 12px;gap:5px;flex-wrap:nowrap}
  #menubar .brand{display:flex;align-items:center;gap:8px;letter-spacing:-.3px;margin-right:8px;font-size:16px}
- #menubar .brand svg{color:#ffca57;width:23px;height:23px}
+ #menubar .brand img{width:23px;height:23px}
  #menubar button,.tb,.panelBtn,.actionIcon{display:inline-flex;gap:6px;align-items:center;justify-content:center;min-height:32px;flex:none;border-radius:6px;font-weight:500}
  #menubar button{padding:5px 8px}
  #menubar #projName{min-width:65px;width:clamp(96px,14vw,260px);height:32px;border-radius:6px}
@@ -618,7 +619,7 @@ body:has(#modal.show) #updBar{display:none!important}
 
 <div id="app">
  <div id="menubar">
-  <button class="brand" title="Inicio y proyectos recientes"><span>Diseño Eléctrico</span><span id="appVer"></span></button>
+  <button class="brand" aria-label="Inicio y proyectos recientes" title="Inicio y proyectos recientes"><img id="appIcon" width="23" height="23" alt=""><span>Diseño Eléctrico</span><span id="appVer"></span></button>
   <div id="compactPanels">
    <button data-panel-target="palette" aria-controls="palette" aria-expanded="false">Componentes</button>
    <button data-panel-target="side" aria-controls="side" aria-expanded="false">Propiedades y revisión</button>
@@ -1083,7 +1084,12 @@ function sanitizeProject(o){
  s.walls=arr('walls').filter(w=>num(w,'x1','y1','x2','y2')).map(w=>({...w,id:typeof w.id==='string'&&w.id?w.id:uid()}));
  s.circuits=arr('circuits').filter(c=>typeof c.id==='string'&&c.id);
  s.wires=arr('wires').filter(w=>w.a&&w.b&&typeof w.a.d==='string'&&typeof w.b.d==='string'&&typeof w.a.t==='string'&&typeof w.b.t==='string');
- s.wires.forEach(w=>{if(w.bend!==1&&w.bend!==-1)delete w.bend;if(!Array.isArray(w.pts))w.pts=[];w.pts=w.pts.filter(p=>Array.isArray(p)&&p.length>=2)});
+ s.wires.forEach(w=>{
+  if(w.bend!==1&&w.bend!==-1)delete w.bend;
+  if(!w.bend||typeof w.bow!=='number'||w.bow<.02||w.bow>4)delete w.bow;
+  if(!Array.isArray(w.pts))w.pts=[];
+  w.pts=w.pts.filter(p=>Array.isArray(p)&&p.length>=2);
+ });
  if(s.panel&&(typeof s.panel!=='object'||Array.isArray(s.panel))) delete s.panel;
  if(s.colors&&(typeof s.colors!=='object'||Array.isArray(s.colors))) delete s.colors;
  if(s.info&&(typeof s.info!=='object'||Array.isArray(s.info))) delete s.info;
@@ -1156,9 +1162,17 @@ function w2local(d,p){const s=scaleOf(d),a=-(d.r||0)*Math.PI/180,dx=p.x-d.x,dy=p
 function tpos(d,k){const t=termsOf(d).find(t=>t.k===k);return t?local2w(d,t.x,t.y):{x:d.x,y:d.y}}
 function bbOf(d){const c=CAT[d.type]; if(d.type==='tablero'){const g=panelGeom(state.circuits);return[g.W+14,g.H+14]} if(c.furn) return [c.furn[0]+6,c.furn[1]+6]; if(d.type==='nota'){const fs=d.fs||14,L=String(d.text||'Nota').split('\n');return [Math.max(...L.map(l=>l.length))*fs*.56+20,L.length*fs*1.25+14]} if(c.arch) return [(d.w||c.dw||100)+6,d.type==='puerta'?(d.w||90)*2+6:d.type==='puerta_doble'?(d.w||140)+6:22]; return c.bb||[40,40]}
 // Cada tramo se muestrea una sola vez para dibujo, medición y derivaciones.
+const cableBow=L=>Math.min(.18*L,60);
+const wireBend=w=>(w.bend||0)*(w.bow??1);
+const draftBend=()=>{
+ const direction=+$('#cableShape').value;
+ const previous=wireDraft?.resume&&wireById(wireDraft.resume);
+ return direction===previous?.bend?wireBend(previous):direction;
+};
 function cablePoint(a,b,bend,t){
  const dx=b.x-a.x,dy=b.y-a.y;
- const offset=bend*4*t*(1-t)*Math.min(.18,60/(Math.hypot(dx,dy)||1));
+ const L=Math.hypot(dx,dy);
+ const offset=bend*4*t*(1-t)*cableBow(L)/(L||1);
  return {x:a.x+dx*t-dy*offset,y:a.y+dy*t+dx*offset};
 }
 function cablePath(points,bend){
@@ -1169,8 +1183,17 @@ function cablePath(points,bend){
  }
  return path;
 }
-function wirePts(w){return cablePath(wireNodes(w),w.bend)}
+function wirePts(w){return cablePath(wireNodes(w),wireBend(w))}
 function wireNodes(w){const a=dev(w.a.d),b=dev(w.b.d);return [tpos(a,w.a.t),...w.pts.map(p=>({x:p[0],y:p[1]})),tpos(b,w.b.t)]}
+function curveHandleSegment(w){
+ const points=wireNodes(w);
+ let segment=null;
+ for(let i=1;i<points.length;i++){
+  const a=points[i-1],b=points[i],length=dist(a,b);
+  if(length>(segment?.length||0))segment={a,b,length};
+ }
+ return segment;
+}
 function wireLen(w){const p=wirePts(w);let L=0;for(let i=1;i<p.length;i++)L+=dist(p[i-1],p[i]);return L}
 let RW=[];
 function roomWalls(){
@@ -1522,6 +1545,7 @@ function selBoxSVG(d){
  return `<rect x="${-w/2}" y="${-h/2}" width="${w}" height="${h}" fill="none" stroke="#1e88e5" stroke-width="${1.2/s}" stroke-dasharray="${4/s} ${3/s}" transform="translate(${d.x} ${d.y}) rotate(${d.r||0}) scale(${s})" style="pointer-events:none"/>`;
 }
 function handle(x,y,attrs,shape='rect'){const z=state.view.z,r=5/z;return shape==='rect'?`<rect ${attrs} x="${x-r}" y="${y-r}" width="${2*r}" height="${2*r}" fill="#fff" stroke="#1e88e5" stroke-width="${1.4/z}" style="cursor:pointer"/>`:`<circle ${attrs} cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="#1e88e5" stroke-width="${1.4/z}" style="cursor:pointer"/>`}
+let wirePointEdit=null;
 function renderOv(){
  $('#leaveTip').hidden=mode!=='wire';
  $('#leaveTip').disabled=!wireDraft?.pts.length;
@@ -1536,9 +1560,19 @@ function renderOv(){
   if(t==='l'){const w=state.walls.find(w=>w.id===id); if(w){s+=`<line x1="${w.x1}" y1="${w.y1}" x2="${w.x2}" y2="${w.y2}" stroke="#1e88e5" stroke-width="${w.th+4}" opacity=".35" style="pointer-events:none"/>`+
    handle(w.x1,w.y1,`data-hit="wh" data-id="${w.id}" data-i="0"`)+handle(w.x2,w.y2,`data-hit="wh" data-id="${w.id}" data-i="1"`)+
    `<text x="${(w.x1+w.x2)/2}" y="${(w.y1+w.y2)/2-w.th}" font-size="${11/z}" text-anchor="middle" fill="#1565c0" font-weight="700">${f1(Math.hypot(w.x2-w.x1,w.y2-w.y1)/100)} m</text>`}}
-  if(t==='w'&&sel.size===1&&mode==='select'){const w=wireById(id); if(w){const P=wireNodes(w);
-   for(let i=1;i<P.length;i++){const m=cablePoint(P[i-1],P[i],w.bend||0,.5); s+=`<circle data-hit="vadd" data-id="${w.id}" data-i="${i-1}" cx="${m.x}" cy="${m.y}" r="${3.5/z}" fill="#bbdefb" stroke="#1e88e5" stroke-width="${1/z}" style="cursor:copy"/>`}
-   w.pts.forEach((p,i)=>s+=handle(p[0],p[1],`data-hit="vtx" data-id="${w.id}" data-i="${i}"`,'circle'))}}
+  if(t==='w'&&sel.size===1&&mode==='select'){const w=wireById(id); if(w){
+   if(w.bend&&wirePointEdit!==id){
+    const segment=curveHandleSegment(w);
+    if(segment){
+     const m=cablePoint(segment.a,segment.b,wireBend(w),.5);
+     s+=`<circle data-hit="curve" data-id="${id}" cx="${m.x}" cy="${m.y}" r="${8/z}" fill="#bbdefb" stroke="#1565c0" stroke-width="${2/z}" style="cursor:grab"><title>Arrastre para ajustar la curva</title></circle>`;
+    }
+   }else{
+    const P=wireNodes(w);
+    for(let i=1;i<P.length;i++){const m=cablePoint(P[i-1],P[i],wireBend(w),.5); s+=`<circle data-hit="vadd" data-id="${w.id}" data-i="${i-1}" cx="${m.x}" cy="${m.y}" r="${3.5/z}" fill="#bbdefb" stroke="#1e88e5" stroke-width="${1/z}" style="cursor:copy"/>`}
+    w.pts.forEach((p,i)=>s+=handle(p[0],p[1],`data-hit="vtx" data-id="${w.id}" data-i="${i}"`,'circle'));
+   }
+  }}
  });
  let pv='';
  if(drag&&drag.t==='move'&&drag.guides){drag.guides.forEach(g=>{pv+=g.x!=null?`<line x1="${g.x}" y1="-5000" x2="${g.x}" y2="5000" stroke="#e91e63" stroke-width="${1.5/z}" stroke-dasharray="${6/z} ${4/z}"/>`:`<line x1="-5000" y1="${g.y}" x2="5000" y2="${g.y}" stroke="#e91e63" stroke-width="${1.5/z}" stroke-dasharray="${6/z} ${4/z}"/>`});
@@ -1553,7 +1587,7 @@ function renderOv(){
    (Math.abs(a.x-b.x)>1&&Math.abs(a.y-b.y)>1?`<text x="${mx}" y="${my+14/z}" font-size="${10/z}" fill="#d81b60" text-anchor="middle">↔ ${f1(Math.abs(b.x-a.x)/100)} m · ↕ ${f1(Math.abs(b.y-a.y)/100)} m</text>`:'')}
  if(mode==='wall'){const q=snapWall(mouseW,false);pv+=`<circle cx="${q.x}" cy="${q.y}" r="${4/z}" fill="#1e88e5"/>`}
  if(mode==='wire'&&wireDraft){const a=dev(wireDraft.a.d); const P=[tpos(a,wireDraft.a.t),...wireDraft.pts.map(p=>({x:p[0],y:p[1]}))]; const last=P[P.length-1]; const m=snapP(mouseW); const q=+$('#cableShape').value?m:Math.abs(m.x-last.x)>Math.abs(m.y-last.y)?{x:m.x,y:last.y}:{x:last.x,y:m.y}; P.push(q);
-  const preview=cablePath(P,+$('#cableShape').value);
+  const preview=cablePath(P,draftBend());
   const col=COLORS[draftColor()]||COLORS.negro; pv+=`<polyline points="${preview.map(p=>p.x+','+p.y).join(' ')}" fill="none" stroke="${col.o}" stroke-width="3.6" opacity=".6" stroke-linejoin="round"/><polyline points="${preview.map(p=>p.x+','+p.y).join(' ')}" fill="none" stroke="${col.c}" stroke-width="2.4" stroke-dasharray="6 3" stroke-linejoin="round"/>`}
  if(mode==='place'&&placeType){const ws=wallSnap(placeType,mouseW);const d={id:'ghost',type:placeType,x:ws?ws.x:snapP(mouseW).x,y:ws?ws.y:snapP(mouseW).y,r:ws?ws.r:placeRot,st:Array(CAT[placeType].sw||0).fill(false),w:CAT[placeType].dw||120};
   if(ws) pv+=`<line x1="${ws.wall.x1}" y1="${ws.wall.y1}" x2="${ws.wall.x2}" y2="${ws.wall.y2}" stroke="#42a5f5" stroke-width="${ws.wall.th+4}" opacity=".3"/>`;
@@ -1706,7 +1740,7 @@ function setMode(m){
  if(m!=='sim'&&m!=='meter')endSimulation();
  $('#mobileSim').classList.toggle('on',m==='sim');
  $('#mobileSim').setAttribute('aria-pressed',m==='sim');
- mode=m; wireDraft=null; wallDraft=null; if(m!=='measure') measure=null; if(m!=='calib') calib=null; if(m!=='meter'){meterP={r:null,b:null};const mm=document.getElementById('meterBox');if(mm)mm.style.display='none'} if(m!=='sim'&&m!=='meter') diagTarget=null;
+ mode=m; wireDraft=null; wallDraft=null; wirePointEdit=null; if(m!=='measure') measure=null; if(m!=='calib') calib=null; if(m!=='meter'){meterP={r:null,b:null};const mm=document.getElementById('meterBox');if(mm)mm.style.display='none'} if(m!=='sim'&&m!=='meter') diagTarget=null;
  if(m==='sim'&&getPanel()&&!pv.autoOpened&&!pv.open&&!desk.open){pv.autoOpened=true;setTimeout(()=>!desk.open&&toast('Consejo: pulse 🗄 Tablero (tecla T) para ver los tacos, el medidor y las corrientes mientras simula.'),50)}
  if(m!=='place') placeType=null;
  if(m==='room'&&!settings.roomType) settings.roomType='alcoba';
@@ -1829,7 +1863,7 @@ function startPlanAction(e){
  if(mode==='place') return placeAt(ps,p,e.altKey);
  if(mode==='wire') return wireClick(H,ps,p);
  if(mode==='calib'){if(!calib){calib={a:p};renderOv();return}
-  const L=dist(calib.a,p); if(L<5) return; const real=parseFloat((prompt('¿Cuánto mide en la realidad esa distancia? (en metros, por ejemplo 3,50)','')||'').replace(',','.'));
+  const L=dist(calib.a,p); if(L<5) return; const real=measureValue(prompt('¿Cuánto mide en la realidad esa distancia? (m, por ejemplo 3,50 + 0,25)',''));
   if(real>0&&state.bg){pushUndo();const f=real*100/L,a=calib.a,B=state.bg;B.x=a.x-(a.x-B.x)*f;B.y=a.y-(a.y-B.y)*f;B.w*=f;B.h*=f;B.cal=true;calib=null;setMode('select');changed();toast(`Imagen calibrada: esa medida ahora es ${f1(real)} m. Use «Mover imagen» para alinearla con sus espacios.`)}else{calib=null;renderOv()}return}
  if(mode==='bgmove'&&state.bg){drag={t:'bg',sx:p.x,sy:p.y,ox:state.bg.x,oy:state.bg.y,before:ser(),moved:false};return}
  if(mode==='measure'){const q=e.shiftKey?ps:snapRoom(p);if(!measure||measure.b)measure={a:q,b:null};else measure.b=q;renderOv();return}
@@ -1846,6 +1880,11 @@ function selectDown(e,H,p,ps){
    else if(r.y<w.b-1&&r.y+r.h>w.a+1){if(Math.abs(r.x-w.c)<.6)rooms.push([r,'l',{...r}]);else if(Math.abs(r.x+r.w-w.c)<.6)rooms.push([r,'r',{...r}])}});
   const devs=state.devices.filter(d=>{const C=CAT[d.type];if(!(WALLMOUNT.includes(d.type)||C.open))return false;const al=w.ax==='h'?d.x:d.y,pp=w.ax==='h'?d.y:d.x;return al>=w.a-5&&al<=w.b+5&&Math.abs(pp-w.c)<(C.open?6:45)}).map(d=>[d,d.x,d.y]);
   sel.clear(); drag={t:'edge',w,rooms,devs,start:ps,before:ser(),moved:false}; render(); renderSide(); return}
+ if(H.hit==='curve'){
+  const w=wireById(H.id),segment=curveHandleSegment(w);
+  if(segment)drag={t:'curve',w:H.id,start:p,segment,bend:wireBend(w),before:ser()};
+  return;
+ }
  if(H.hit==='vtx'){drag={t:'vtx',w:H.id,i:+H.i,before:ser()};return}
  if(H.hit==='vadd'){const before=ser(),w=wireById(H.id);w.pts.splice(+H.i,0,[ps.x,ps.y]);drag={t:'vtx',w:H.id,i:+H.i,before,moved:true};render();return}
  if(H.hit==='rh'){drag={t:'rh',id:H.id,c:+H.c,before:ser()};return}
@@ -1853,6 +1892,7 @@ function selectDown(e,H,p,ps){
  let key=null;
  if(['dev','term','brk'].includes(H.hit)) key='d:'+H.id; else if(H.hit==='wire') key='w:'+H.id; else if(H.hit==='wall') key='l:'+H.id; else if(H.hit==='room') key='r:'+H.id;
  if(key){
+  if(key!=='w:'+wirePointEdit)wirePointEdit=null;
   if(e.shiftKey||e.ctrlKey){sel.has(key)?sel.delete(key):sel.add(key)} else if(!sel.has(key)) sel=new Set([key]);
   drag={t:'move',start:ps,raw:p,orig:capture(),before:ser(),moved:false};
   sideTab='prop'; render(); renderSide(); return;
@@ -1913,6 +1953,18 @@ window.addEventListener('pointermove',e=>{
    for(const id in o.w){const w=wireById(id);w.pts=o.w[id].map(q=>[q[0]+dx,q[1]+dy])}
    render(); return}
   case 'bg': {state.bg.x=Math.round(drag.ox+p.x-drag.sx);state.bg.y=Math.round(drag.oy+p.y-drag.sy);drag.moved=true;render();return}
+  case 'curve': {
+   const {a,b,length}=drag.segment,dx=p.x-drag.start.x,dy=p.y-drag.start.y;
+   if(!drag.moved&&Math.hypot(dx,dy)*state.view.z<2)return;
+   const bend=drag.bend+((b.x-a.x)*dy-(b.y-a.y)*dx)/(length*cableBow(length));
+   const w=wireById(drag.w);
+   w.bend=Math.sign(bend)||w.bend;
+   w.bow=clamp(Math.abs(bend),.02,4);
+   w.customRoute=true;
+   drag.moved=true;
+   render();
+   return;
+  }
   case 'vtx': {const w=wireById(drag.w); w.pts[drag.i]=[ps.x,ps.y];w.customRoute=true; drag.moved=true; render(); return}
   case 'rh': {const r=state.rooms.find(r=>r.id===drag.id); const x2=r.x+r.w,y2=r.y+r.h; let [ax,ay,bx,by]=[r.x,r.y,x2,y2];
    const q=e.altKey?ps:snapRoom(p,r), c=drag.c;
@@ -1932,7 +1984,7 @@ window.addEventListener('pointerup',e=>{
  if(finishTouch(e))return;
  if(!drag) return; const d=drag; drag=null;
  if(d.t==='mom'){const x=dev(d.id);if(x){x.st[0]=false;changed()}return}
- if(['move','vtx','rh','wh','edge','bg'].includes(d.t)&&d.moved){undoS.push(d.before);redoS=[];changed();
+ if(['move','curve','vtx','rh','wh','edge','bg'].includes(d.t)&&d.moved){undoS.push(d.before);redoS=[];changed();
   if(d.t==='move'&&d.overlap) toast('El espacio quedó encima de otro. Muévalo hasta que se pegue al borde (aparece una línea guía) o use Ctrl+Z.',true);
   else if(d.t==='move'&&d.guides&&d.guides.length&&Object.keys(d.orig.r).length) toast('Espacio anclado ✔ Los muros compartidos se unieron.');
   return}
@@ -2106,7 +2158,10 @@ function wireClick(H,ps,p){
    state.wires.push(w);
   }
   const result=previous||w;
-  result.bend=previous&&(previous.bend||0)!==bend?0:bend;
+  if(previous&&(previous.bend||0)!==bend){
+   result.bend=0;
+   delete result.bow;
+  }else result.bend=bend;
   wireDraft=null;
   sel=new Set(['w:'+result.id]);
   changed(); return;
@@ -2285,7 +2340,7 @@ function ctxMenu(e,H,p){
   }
   const w=key[0]==='w'&&wireById(key.slice(2));
   if(w) items.push({t:'⑂ Derivar un cable desde aquí',f:()=>startBranch(w,p)});
-  if(w) items.push({t:'↳ Ruta por los muros',f:()=>upd(()=>rerouteWire(w))},{t:'↺ Rehacer todas las rutas por los muros',f:rerouteAll},{t:'／ Línea recta',f:()=>upd(()=>{w.pts=[];w.bend=0;w.customRoute=true})});
+  if(w) items.push({t:'↳ Ruta por los muros',f:()=>upd(()=>rerouteWire(w))},{t:'↺ Rehacer todas las rutas por los muros',f:rerouteAll},{t:'／ Línea recta',f:()=>upd(()=>straightenWire(w))});
   const r=key[0]==='r'&&state.rooms.find(x=>x.id===key.slice(2));
   if(r) items.push({t:'🧱 Muros automáticos',f:()=>{sideTab='prop';renderSide();upd(()=>r.autoWalls=true)}},{t:'🔌 Tomas automáticas',f:()=>{pushUndo();const n=undoS.length;autoOutlets(r);undoS.length=n;changed()}},{t:'💡 Luz con interruptor',f:()=>{pushUndo();const n=undoS.length;lightWithSwitch(r);undoS.length=n;changed()}},{t:'⚙ Cablear este espacio',f:()=>autoWireAll(r)});
   items.push({sep:1},{t:'🗑 Eliminar',k:'Supr',f:delSel});
@@ -2496,7 +2551,8 @@ function route(A,B,off){
  const M=Math.round((A.y+(B.y-A.y)/2+off)/2.5)*2.5;
  return [[A.x,M],[B.x,M]];
 }
-function rerouteWire(w){w.bend=0;w.pts=wireRoute(w.a,w.b,OFF[w.role]||0);delete w.customRoute}
+function straightenWire(w){w.pts=[];w.bend=0;delete w.bow;w.customRoute=true}
+function rerouteWire(w){w.bend=0;delete w.bow;w.pts=wireRoute(w.a,w.b,OFF[w.role]||0);delete w.customRoute}
 function rerouteAll(){pushUndo();state.wires.forEach(rerouteWire);changed();toast('Todos los cables se volvieron a trazar por los muros.')}
 function defaultCircuits(){
  ['iluminacion','tomas','cocina','cocina','lavanderia','bano'].forEach(k=>addCircuit(k));
@@ -2971,7 +3027,7 @@ function materials(){
   for(const w of state.wires.filter(w=>w.bend)){
    const nodes=wireNodes(w);
    for(let i=1;i<nodes.length;i++){
-    const mid=cablePoint(nodes[i-1],nodes[i],w.bend,.5);
+    const mid=cablePoint(nodes[i-1],nodes[i],wireBend(w),.5);
     arcs.add([mid.x,mid.y].map(v=>Math.round(v/10)).join(','));
    }
   }
@@ -2989,6 +3045,60 @@ const row=(l,h)=>`<div class="row"><label>${l}</label><div>${h}</div></div>`;
 function circuitOptions(cur,allowNone=true){return (allowNone?`<option value="">— sin circuito —</option>`:'')+state.circuits.map((c,i)=>`<option value="${c.id}" ${c.id===cur?'selected':''}>C${i+1} · ${esc(c.name)} (${c.breaker} A)</option>`).join('')}
 function bindSide(map){Object.entries(map).forEach(([sel_,fn])=>document.querySelectorAll('#sideBody '+sel_).forEach(el=>el.addEventListener(el.tagName==='BUTTON'||el.classList.contains('iss')?'click':'change',e=>fn(el,e))))}
 function upd(fn){pushUndo();fn();changed()}
+// Las medidas admiten expresiones aritméticas sin interpretar código JavaScript.
+function measureValue(text){
+ if(!text||text.length>120)return NaN;
+ const expr=text.replace(/,/g,'.').replace(/[×xX]/g,'*').replace(/÷/g,'/').replace(/−/g,'-');
+ const tokens=expr.match(/(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?|[()+*/-]/gi)||[];
+ if(tokens.join('')!==expr.replace(/\s/g,''))return NaN;
+ let i=0;
+ function factor(){
+  const token=tokens[i++];
+  if(token==='+')return factor();
+  if(token==='-')return -factor();
+  if(token==='('){
+   const value=sum();
+   return tokens[i++]===')'?value:NaN;
+  }
+  const value=Number(token);
+  return Number.isFinite(value)?value:NaN;
+ }
+ function product(){
+  let value=factor();
+  while(tokens[i]==='*'||tokens[i]==='/'){
+   const op=tokens[i++],next=factor();
+   value=op==='*'?value*next:next===0?NaN:value/next;
+  }
+  return value;
+ }
+ function sum(){
+  let value=product();
+  while(tokens[i]==='+'||tokens[i]==='-'){
+   const op=tokens[i++],next=product();
+   value=op==='+'?value+next:value-next;
+  }
+  return value;
+ }
+ const value=sum();
+ return i===tokens.length&&Number.isFinite(value)?Number(value.toPrecision(15)):NaN;
+}
+function measureField(id,label,value){
+ return `<input id="${id}" aria-label="${label}" maxlength="120" title="Puede escribir operaciones como (2,5 + 1) / 2" value="${esc(value??'')}">`;
+}
+function bindMeasure(id,apply,positive=true){
+ const input=$('#'+id);
+ input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();input.blur()}};
+ input.onchange=()=>{
+  const value=measureValue(input.value);
+  if(!Number.isFinite(value*100)||(positive&&value<=0)){
+   input.value=input.defaultValue;
+   toast(positive?'Ingrese una medida positiva. Puede usar +, −, × y ÷.':'Revise la operación. Puede usar +, −, × y ÷.',true);
+   return;
+  }
+  input.value=String(value);
+  if(value!==Number(input.defaultValue))upd(()=>apply(value));
+ };
+}
 function renderSide(){
  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===sideTab));
  const iss=check(); const nE=iss.filter(i=>i.l==='error').length; $('#badge').textContent=nE||'';
@@ -3055,7 +3165,7 @@ function sideProp(B,nE){
  const INF=state.info||{};
  h+=`<h4>Datos para el rótulo de los planos</h4>`+[['dir','Dirección'],['prop','Propietario'],['dis','Diseñó'],['mat','Matrícula profesional'],['ciu','Ciudad']].map(([k,l])=>row(l,`<input data-inf="${k}" value="${esc(INF[k]||'')}">`)).join('');
  h+=`<h4>Plano base (imagen de fondo)</h4><div class="note">Puede cargar una foto o escaneo del plano arquitectónico y dibujar encima. También puede dibujar los muros con 🧱 y los espacios con ⬚.</div>`;
- if(state.bg) h+=row('Ancho real (m)',`<input id="bgW" type="number" step=".1" value="${f1(state.bg.w/100).replace(',','.')}">`)+row('Opacidad',`<input id="bgO" type="range" min=".1" max="1" step=".05" value="${state.bg.op}">`)+row('Posición x / y (m)',`<div style="display:flex;gap:4px"><input id="bgX" type="number" step=".1" value="${state.bg.x/100}"><input id="bgY" type="number" step=".1" value="${state.bg.y/100}"></div>`);
+ if(state.bg) h+=row('Ancho real (m)',measureField('bgW','Ancho real (m)',state.bg.w/100))+row('Opacidad',`<input id="bgO" type="range" min=".1" max="1" step=".05" value="${state.bg.op}">`)+row('Posición x / y (m)',`<div style="display:flex;gap:4px">${measureField('bgX','Posición x (m)',state.bg.x/100)}${measureField('bgY','Posición y (m)',state.bg.y/100)}</div>`);
  h+=`<div class="btnrow"><button class="btn" id="bgLoad">🖼 ${state.bg?'Cambiar':'Cargar'} imagen</button>${state.bg?'<button class="btn pri" id="bgCal">📏 Calibrar con 2 puntos</button><button class="btn" id="bgMove">✋ Mover imagen</button><button class="btn danger" id="bgDel">Quitar imagen</button>':''}</div>`+(state.bg?`<div class="note">${state.bg.cal?'✔ Escala calibrada.':'⚠ Escala aproximada: use <b>Calibrar con 2 puntos</b> sobre una cota conocida del plano para que las medidas sean exactas.'}</div>`:'');
  h+=`<h4>Colores para la conexión automática</h4>`+['faseA','faseB','retorno','viajero'].map(k=>row({faseA:'Fase A',faseB:'Fase B',retorno:'Retornos',viajero:'Viajeros'}[k],`<select data-colk="${k}">${Object.entries(COLORS).filter(([c])=>!NEU_COL.includes(c)&&!GND_COL.includes(c)).map(([c,o])=>`<option value="${c}" ${state.colors[k]===c?'selected':''}>${o.n}</option>`).join('')}</select>`)).join('');
  h+=`<div class="note">Suministro ${supply().label}. Los colores de proyecto se aplican al cableado automático. Compruebe su identificación con el RETIE aplicable y el operador de red.</div>`;
@@ -3074,9 +3184,9 @@ function sideProp(B,nE){
  $('#pSnap').onchange=e=>{settings.snap=+e.target.value};
  $('#bgLoad').onclick=()=>$('#imgIn').click();
  if(state.bg){$('#bgDel').onclick=()=>upd(()=>state.bg=null); $('#bgCal').onclick=()=>{calib=null;setMode('calib')}; $('#bgMove').onclick=()=>setMode('bgmove');
-  $('#bgW').onchange=e=>upd(()=>{const r=state.bg.h/state.bg.w;state.bg.w=+e.target.value*100;state.bg.h=state.bg.w*r});
+  bindMeasure('bgW',value=>{const r=state.bg.h/state.bg.w;state.bg.w=value*100;state.bg.h=state.bg.w*r});
   $('#bgO').oninput=e=>{state.bg.op=+e.target.value;render()}; $('#bgO').onchange=()=>saveLocal();
-  $('#bgX').onchange=e=>upd(()=>state.bg.x=+e.target.value*100); $('#bgY').onchange=e=>upd(()=>state.bg.y=+e.target.value*100)}
+  bindMeasure('bgX',value=>state.bg.x=value*100,false); bindMeasure('bgY',value=>state.bg.y=value*100,false)}
  B.querySelectorAll('[data-colk]').forEach(el=>el.onchange=()=>upd(()=>{
   state.colors[el.dataset.colk]=el.value;
   for(const w of state.wires){
@@ -3094,11 +3204,11 @@ function propDevice(B,d){
  const C=CAT[d.type]; let h=`<h3>${thumb(d.type,46)} ${esc(C.n)}</h3>`;
  if(C.arch){
   if(d.type==='nota') h+=`<label style="color:var(--mu)">Texto</label><textarea id="dTxt" rows="4" style="width:100%;border:1px solid #c9d1db;border-radius:4px;padding:5px;font:inherit">${esc(d.text||'')}</textarea>`+row('Tamaño',`<div class="rchips">${[10,14,20,28].map(f=>`<button data-fs="${f}" class="${f==(d.fs||14)?'on':''}">${f}</button>`).join('')}</div>`);
-  if(C.open) h+=row('Ancho',`<div class="rchips">${C.ws.map(w=>`<button data-dw="${w}" class="${w==d.w?'on':''}">${w} cm</button>`).join('')}</div>`)+row('Otro ancho (cm)',`<input id="dW" type="number" value="${d.w}">`);
+  if(C.open) h+=row('Ancho',`<div class="rchips">${C.ws.map(w=>`<button data-dw="${w}" class="${w==d.w?'on':''}">${w} cm</button>`).join('')}</div>`)+row('Otro ancho (cm)',measureField('dW','Otro ancho (cm)',d.w));
   if(C.furn) h+=row('Tamaño',`${C.furn[0]} × ${C.furn[1]} cm`);
   h+=`<div class="btnrow">${d.type==='puerta'?'<button class="btn" id="dFlip">⇋ Invertir bisagra</button>':''}${C.open&&d.type!=='ventana'?'<button class="btn" id="dSide">⇅ Abrir hacia el otro lado</button>':''}<button class="btn" id="dRot">⟳ Rotar 90°</button><button class="btn" id="dDup">⧉ Duplicar</button><button class="btn danger" id="dDel">Eliminar</button></div>`;
   h+=`<div class="note">${C.open?'Las puertas y ventanas se pegan solas al muro más cercano. La puerta abre hacia el lado donde está el ratón al colocarla.':'Los muebles se pegan al muro con su respaldo (Alt para ubicarlos libremente). Sirven de referencia para ubicar tomacorrientes y luces.'}</div>`;
-  B.innerHTML=h; if($('#dTxt'))$('#dTxt').onchange=e=>upd(()=>d.text=e.target.value); B.querySelectorAll('[data-fs]').forEach(b=>b.onclick=()=>upd(()=>d.fs=+b.dataset.fs)); if($('#dW'))$('#dW').onchange=e=>upd(()=>d.w=+e.target.value); B.querySelectorAll('[data-dw]').forEach(b=>b.onclick=()=>upd(()=>d.w=+b.dataset.dw));
+  B.innerHTML=h; if($('#dTxt'))$('#dTxt').onchange=e=>upd(()=>d.text=e.target.value); B.querySelectorAll('[data-fs]').forEach(b=>b.onclick=()=>upd(()=>d.fs=+b.dataset.fs)); if(C.open)bindMeasure('dW',value=>d.w=value); B.querySelectorAll('[data-dw]').forEach(b=>b.onclick=()=>upd(()=>d.w=+b.dataset.dw));
   if($('#dFlip'))$('#dFlip').onclick=()=>upd(()=>d.flip=!d.flip); if($('#dSide'))$('#dSide').onclick=()=>upd(()=>{d.r=(d.r+180)%360;d.flip=!d.flip});
   $('#dRot').onclick=rotSel; $('#dDel').onclick=delSel; $('#dDup').onclick=duplicate; return;
  }
@@ -3134,22 +3244,29 @@ function propWire(B,w){
  h+=row('Desde',describeEnd(w.a))+row('Hasta',describeEnd(w.b));
  if(w.role) h+=row('Función',{fase:'Fase',neutro:'Neutro',tierra:'Tierra de protección',retorno:'Retorno (del interruptor a la luz)',viajero:'Viajero (entre conmutables)',spt:'Conductor de puesta a tierra'}[w.role]);
  h+=`<div class="btnrow"><button class="btn" id="wR">Ruta por los muros</button><button class="btn" id="wS">Línea recta</button><button class="btn danger" id="wD">Eliminar</button></div>`;
- h+=`<div class="note">Arrastre los puntos blancos para mover los dobleces; arrastre los puntos azules (centro de cada tramo) para crear un doblez nuevo; doble clic en un doblez lo borra.</div>`;
+ if(w.bend)h+=`<button class="btn" id="wPoints" aria-pressed="${wirePointEdit===w.id}">${wirePointEdit===w.id?'Ocultar':'Editar'} puntos de paso</button><div class="note">Arrastre el círculo azul para ajustar la curva. Active «Editar puntos de paso» si necesita mover o agregar un doblez.</div>`;
+ else h+=`<div class="note">Arrastre los puntos blancos para mover los dobleces o los azules para agregar uno. Haga doble clic en un doblez para borrarlo.</div>`;
  B.innerHTML=h;
  B.querySelectorAll('[data-wc]').forEach(el=>el.onclick=()=>upd(()=>{w.color=el.dataset.wc;w.fixedColor=true}));
  $('#wShape').value=String(w.bend||0);
- $('#wShape').onchange=e=>upd(()=>{w.bend=+e.target.value;w.customRoute=true});
+ $('#wShape').onchange=e=>upd(()=>{w.bend=+e.target.value;w.customRoute=true;wirePointEdit=null;if(!w.bend)delete w.bow});
+ if($('#wPoints'))$('#wPoints').onclick=e=>{
+  wirePointEdit=wirePointEdit===w.id?null:w.id;
+  e.currentTarget.setAttribute('aria-pressed',String(wirePointEdit===w.id));
+  e.currentTarget.textContent=wirePointEdit===w.id?'Ocultar puntos de paso':'Editar puntos de paso';
+  renderOv();
+ };
  $('#wG').onchange=e=>upd(()=>w.gauge=e.target.value);
  $('#wC').onchange=e=>upd(()=>w.c=e.target.value||null);
  $('#wR').onclick=()=>upd(()=>rerouteWire(w));
- $('#wS').onclick=()=>upd(()=>{w.pts=[];w.bend=0;w.customRoute=true});
+ $('#wS').onclick=()=>upd(()=>straightenWire(w));
  $('#wD').onclick=delSel;
 }
 function propRoom(B,r){
  const ds=devsIn(r);
  let h=`<h3>⬚ Espacio</h3>`+row('Nombre',`<input id="rN" value="${esc(r.name)}">`)+
   `<div style="margin:6px 0 8px"><label style="color:var(--mu)">Tipo de espacio</label><div class="rchips" style="margin-top:4px">${Object.entries(ROOMT).map(([k,v])=>`<button data-rt="${k}" class="${k===r.type?'on':''}">${v.split(' /')[0]}</button>`).join('')}</div></div>`+
-  row('Ancho (m)',`<input id="rW" type="number" step=".05" value="${r.w/100}">`)+row('Largo (m)',`<input id="rH" type="number" step=".05" value="${r.h/100}">`)+
+  row('Ancho (m)',measureField('rW','Ancho (m)',r.w/100))+row('Largo (m)',measureField('rH','Largo (m)',r.h/100))+
   row('Área',f1(r.w*r.h/1e4)+' m²')+row('Perímetro',f1(2*(r.w+r.h)/100)+' m')+
   row('Contiene',`${ds.filter(isLight).length} luces · ${ds.filter(isOutlet).length} tomas · ${ds.filter(d=>SWITCHES.includes(d.type)&&d.type!=='int_toma').length} interruptores`);
  h+=`<div class="btnrow"><label style="display:flex;align-items:center;gap:6px;width:100%"><input type="checkbox" id="rAW" ${r.autoWalls!==false?'checked':''}> Muros automáticos alrededor de este espacio</label></div>`;
@@ -3164,8 +3281,8 @@ function propRoom(B,r){
  B.innerHTML=h;
  $('#rN').onchange=e=>upd(()=>r.name=e.target.value);
  B.querySelectorAll('[data-rt]').forEach(b=>b.onclick=()=>upd(()=>{const v=b.dataset.rt,old=ROOMT[r.type].split(' /')[0];if(/^Espacio \d+$/.test(r.name)||r.name===old)r.name=ROOMT[v].split(' /')[0];r.type=v}));
- $('#rW').onchange=e=>upd(()=>r.w=Math.max(20,+e.target.value*100));
- $('#rH').onchange=e=>upd(()=>r.h=Math.max(20,+e.target.value*100));
+ bindMeasure('rW',value=>r.w=Math.max(20,value*100));
+ bindMeasure('rH',value=>r.h=Math.max(20,value*100));
  $('#rD').onclick=delSel; $('#rAuto').onclick=()=>autoWireAll(r);
  $('#rTomas').onclick=()=>{pushUndo();const n=undoS.length;autoOutlets(r);undoS.length=n;changed()};
  $('#rLuz').onclick=()=>{pushUndo();const n=undoS.length;lightWithSwitch(r);undoS.length=n;changed()};
@@ -3180,8 +3297,8 @@ function propRoom(B,r){
  const _rw=()=>upd(()=>{const P=[[r.x,r.y],[r.x+r.w,r.y],[r.x+r.w,r.y+r.h],[r.x,r.y+r.h]];for(let i=0;i<4;i++){const a=P[i],b=P[(i+1)%4];if(!state.walls.some(w=>(w.x1===a[0]&&w.y1===a[1]&&w.x2===b[0]&&w.y2===b[1])||(w.x1===b[0]&&w.y1===b[1]&&w.x2===a[0]&&w.y2===a[1])))state.walls.push({id:uid(),x1:a[0],y1:a[1],x2:b[0],y2:b[1],th:12})}});
 }
 function propWall(B,w){
- B.innerHTML=`<h3>🧱 Muro</h3>`+row('Longitud',f1(Math.hypot(w.x2-w.x1,w.y2-w.y1)/100)+' m')+row('Espesor (cm)',`<input id="lT" type="number" value="${w.th}">`)+`<div class="btnrow"><button class="btn danger" id="lD">Eliminar</button></div><div class="note">Arrastre los cuadritos de los extremos para cambiar su longitud.</div>`;
- $('#lT').onchange=e=>upd(()=>w.th=+e.target.value); $('#lD').onclick=delSel;
+ B.innerHTML=`<h3>🧱 Muro</h3>`+row('Longitud',f1(Math.hypot(w.x2-w.x1,w.y2-w.y1)/100)+' m')+row('Espesor (cm)',measureField('lT','Espesor (cm)',w.th))+`<div class="btnrow"><button class="btn danger" id="lD">Eliminar</button></div><div class="note">Arrastre los cuadritos de los extremos para cambiar su longitud.</div>`;
+ bindMeasure('lT',value=>w.th=value); $('#lD').onclick=delSel;
 }
 function panelDetails(){
  const P=PNL();
@@ -3527,14 +3644,16 @@ $('#fileIn').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new Fil
 $('#bkIn').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(!confirm('¿Restaurar el respaldo? Los proyectos del respaldo se agregan a 📂 Mis proyectos; si alguno ya existe, se restaura como una copia independiente.'))return;
  f.text().then(restoreBackup).then(r=>{toast(`Respaldo restaurado: ${r.n} proyecto${r.n==1?'':'s'}${r.copies?' · '+r.copies+' como copia':''}${r.bad?' · '+r.bad+' elementos no se recuperaron':''}`);if($('#modal').classList.contains('show'))openLib(false)}).catch(err=>toast('No se pudo restaurar: '+err.message,true))};
 $('#imgIn').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const img=new Image();img.onload=()=>{
- const wm=parseFloat((prompt('¿Cuál es el ANCHO aproximado que representa la imagen, en metros? (Después podrá calibrarla exacto con 2 puntos.)','12')||'12').replace(',','.'))||12;
+ const width=measureValue(prompt('¿Cuál es el ANCHO aproximado que representa la imagen, en metros? Puede escribir una operación.','12'));
+ const wm=width>0&&Number.isFinite(width*100)?width:12;
  const data=shrinkImage(img),id=uid();BGI[id]=data;const kb=Math.round(data.length*.75/1024);
  idbDo('put',data,id).then(()=>{upd(()=>state.bg={img:id,x:0,y:0,w:wm*100,h:wm*100*img.height/img.width,op:.5});fitView();toast(`Imagen cargada (${kb} KB, reducida para que el proyecto no se llene).`)})
   .catch(()=>{upd(()=>state.bg={src:data,x:0,y:0,w:wm*100,h:wm*100*img.height/img.width,op:.5});fitView()})};img.onerror=()=>toast('No se pudo leer esa imagen. Use JPG o PNG.',true);img.src=r.result};r.readAsDataURL(f);e.target.value=''};
 function bounds(){
  let x1=1e9,y1=1e9,x2=-1e9,y2=-1e9; const add=(x,y,m=0)=>{x1=Math.min(x1,x-m);y1=Math.min(y1,y-m);x2=Math.max(x2,x+m);y2=Math.max(y2,y+m)};
  state.rooms.forEach(r=>{add(r.x,r.y,95);add(r.x+r.w,r.y+r.h,20)}); state.walls.forEach(w=>{add(w.x1,w.y1,10);add(w.x2,w.y2,10)});
- state.devices.forEach(d=>{const [w,h]=bbOf(d);add(d.x,d.y,Math.max(w,h)/2*scaleOf(d)+12)}); state.wires.forEach(w=>w.pts.forEach(p=>add(p[0],p[1])));
+ state.devices.forEach(d=>{const [w,h]=bbOf(d);add(d.x,d.y,Math.max(w,h)/2*scaleOf(d)+12)});
+ state.wires.forEach(w=>wirePts(w).forEach(p=>add(p.x,p.y)));
  if(state.bg){add(state.bg.x,state.bg.y);add(state.bg.x+state.bg.w,state.bg.y+state.bg.h)}
  if(x1>x2) return {x:0,y:0,w:1000,h:700};
  return {x:x1-30,y:y1-30,w:x2-x1+60,h:y2-y1+60};
@@ -5442,7 +5561,7 @@ function toolButton(selector,name,label,show=true){
  el.innerHTML=icon(name)+(show?'<span>'+label+'</span>':'');
 }
 $('.brand').onclick=()=>welcome(true);
-$('.brand').insertAdjacentHTML('afterbegin',icon('bolt'));
+$('#appIcon').src=document.querySelector('link[rel=icon]').href;
 for(const [key,label] of Object.entries({select:'Seleccionar',pan:'Desplazar',wall:'Muro',room:'Espacio',wire:'Cable',measure:'Medir',sim:'Simular',meter:'Multímetro'}))
  toolButton('[data-mode="'+key+'"]',key,label,key!=='pan');
 for(const [key,label] of Object.entries({undo:'Deshacer',redo:'Rehacer',rot:'Rotar',dup:'Duplicar',del:'Eliminar',v3d:'3D',pview:'Tablero',auto:'Conectar'}))
