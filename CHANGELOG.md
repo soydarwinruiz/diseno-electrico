@@ -2,6 +2,13 @@
 
 Todas las versiones se pueden descargar en la sección **Releases** del repositorio.
 
+## v2.15.4 — Orientación del plano y herramientas de edición
+- Corrija la orientación de toda la casa desde la brújula: arrástrela o indique los grados; el norte permanece fijo.
+- Rote los elementos seleccionados con el control Rotar elemento, independiente de la orientación general del plano.
+- Incorpora controles de construcción y predios, capas visibles y bloqueables, edición de rutas y trazado Bézier con anclas y tiradores.
+- Incorpora ajustes de entrada y perfiles de controles y atajos.
+- Actualización acumulada del HTML de la aplicación desde v2.10.0, suministrado por el propietario.
+
 ## v2.10.0 — Curvas ajustables y operaciones en medidas
 - Seleccione un cable curvo y arrastre el círculo azul para ajustar su forma. Use **Editar puntos de paso** para cambiar dobleces individuales.
 - Escriba sumas, restas, multiplicaciones y divisiones en los campos de medidas. Puede usar paréntesis y coma decimal. Confirme con Enter o al salir del campo.
