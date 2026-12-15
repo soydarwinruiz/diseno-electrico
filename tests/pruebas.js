@@ -972,8 +972,11 @@ prueba('Orientación · norte fijo, geometría intacta, giro individual y reaper
  assert.equal(await p.evaluate(()=>viewRotation()),90);
  const device=await p.evaluate(()=>{
   const d=state.devices.find(d=>d.type==='bombillo');
-  sel=new Set(['d:'+d.id]);renderSide();return {id:d.id,r:d.r};
+  // La selección real del plano llama tanto a render como a renderSide.
+  // Render actualiza los botones de la barra (incluido Rotar).
+  setMode('select');sel=new Set(['d:'+d.id]);render();renderSide();return {id:d.id,r:d.r||0};
  });
+ assert.ok(await p.locator('[data-a=rot]').isEnabled(),'El botón Rotar debe habilitarse al seleccionar un elemento editable');
  await p.click('[data-a=rot]');await p.fill('#rotateAmount','45');await p.click('#confirmRotate');
  assert.equal(await p.evaluate(id=>dev(id).r,device.id),(device.r+45)%360);
  assert.equal(await p.evaluate(()=>viewRotation()),90);
