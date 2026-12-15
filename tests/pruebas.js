@@ -189,7 +189,7 @@ prueba('Actualizaciones de Windows · progreso, más tarde y protección del pro
  assert.equal(await p.locator('#updBar a, #updBar img').count(),0);
  await p.click('#ubL');
  assert.equal(await p.isVisible('#updBar'),false);
- await p.evaluate(()=>{help();Storage.prototype.setItem=()=>{throw Error('cuota')}});
+ await p.evaluate(()=>{state.name='Cambios sin guardar durante la descarga';help();Storage.prototype.setItem=()=>{throw Error('cuota')}});
  await p.click('#hUpd');
  assert.match(await p.innerText('#toast'),/No se pudo guardar/);
  assert.ok(!p.url().includes('actualizado='));
@@ -200,13 +200,15 @@ prueba('Actualizaciones de Windows · guardar, aplicar en la misma ventana y rec
  const p=await updatePage(b,true,()=>({phase:'ready',version:'99.1.2',auto:true}));
  await simulatedDownload(p);
  await p.waitForSelector('#ubApply');
- const id=await p.evaluate(()=>{state.name='Vivienda Santander';state.view={x:102,y:122,z:0.83};return state.pid});
+ const id=await p.evaluate(()=>{state.name='Vivienda Santander';state.view={x:102,y:122,z:0.83,rotation:35};state.northAngle=325;return state.pid});
  await p.click('#ubApply');
  await p.waitForFunction(()=>typeof APP_VERSION!=='undefined'&&APP_VERSION==='99.1.2'&&typeof state==='object',null,{timeout:5500});
  assert.deepEqual(await p.evaluate(()=>[state.pid,state.name]),[id,'Vivienda Santander']);
  await p.waitForTimeout(850);
  assert.match(await p.innerText('#toast'),/actualizado a v99.1.2/);
- assert.deepEqual(await p.evaluate(()=>state.view),{x:102,y:122,z:0.83});
+ assert.deepEqual(await p.evaluate(()=>state.view),{x:102,y:122,z:0.83,rotation:35});
+ assert.equal(await p.evaluate(()=>projectNorthAngle()),325);
+ assert.equal(await p.locator('#compassGraphic [data-compass-angle]').getAttribute('data-compass-angle'),'0');
  assert.equal(await p.isVisible('#updBar'),false);
  return p;
 });
@@ -217,6 +219,8 @@ prueba('Actualizaciones de Windows · lanzador anterior reconoce el archivo loca
  assert.equal(await p.evaluate(()=>diskVersion()),await p.evaluate(()=>APP_VERSION));
  await simulatedDownload(p);
  await p.evaluate(()=>checkUpdate(true));
+ assert.equal(await p.innerText('#ubApply'),'Actualizar ahora');
+ await p.evaluate(()=>{state.name='Cambio pendiente';refreshUpdateSaveAction()});
  assert.equal(await p.innerText('#ubApply'),'Guardar y actualizar');
  assert.equal(await p.locator('#updBar a').count(),0);
  return p;
@@ -851,41 +855,45 @@ prueba('2.9 · guardar, prolongar y derivar un cable curvo',async b=>{
  return p;
 });
 
-prueba('Curva · una sola manija ajusta la forma y el cambio se puede guardar y deshacer',async b=>{
+prueba('Curva · cada tramo Bézier se ajusta sin alterar los demás; guardar y deshacer',async b=>{
  const p=await abrir(b,{sample:false});
- await p.evaluate(()=>{
+ const before=await p.evaluate(()=>{
   state=newState();
   const a=newDev('toma_doble',{x:100,y:100});
   const b=newDev('toma_doble',{x:460,y:100});
   state.wires.push({id:uid(),a:{d:a.id,t:'F'},b:{d:b.id,t:'F'},pts:[[360,100]],bend:1,color:'negro',gauge:'12'});
   setMode('select');
   sel=new Set(['w:'+state.wires[0].id]);
-  changed();
-  fitView();
+  changed();fitView();
+  const w=state.wires[0],segments=editableSegments(w);
+  return {first:segmentPoint(segments[0],.5),second:segments[1].control,pts:w.pts};
  });
- const handle=p.locator('[data-hit="curve"]');
- assert.equal(await handle.count(),1);
- assert.equal(await p.locator('[data-hit="vtx"],[data-hit="vadd"]').count(),0);
- const box=await handle.boundingBox(), x=box.x+box.width/2,y=box.y+box.height/2;
- await p.mouse.move(x,y);
- await p.mouse.down();
- await p.mouse.move(x,y-100,{steps:5});
- await p.mouse.up();
+ assert.equal(await p.locator('[data-hit="curve"]').count(),2);
+ assert.equal(await p.locator('[data-hit="vtx"]').count(),1);
+ const handle=p.locator('[data-hit="curve"][data-i="0"]');
+ const box=await handle.boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2;
+ await p.mouse.move(x,y);await p.mouse.down();await p.mouse.move(x,y-100,{steps:5});await p.mouse.up();
  const result=await p.evaluate(()=>{
   const w=state.wires[0],saved=sanitizeProject(JSON.parse(ser())).wires[0];
-  return {bend:w.bend,bow:w.bow,saved:saved.bow,pts:w.pts};
+  return {first:segmentPoint(editableSegments(w)[0],.5),second:w.controls[1],controls:w.controls,saved:saved.controls,pts:w.pts};
  });
- assert.equal(result.bend,-1);
- assert.equal(result.saved,result.bow);
- assert.deepEqual(result.pts,[[360,100]]);
+ assert.ok(Math.abs(result.first.y-before.first.y)>5);
+ assert.equal(result.controls[0].length,4);
+ assert.deepEqual(result.second,before.second);
+ assert.deepEqual(result.controls,result.saved);
+ assert.deepEqual(result.pts,before.pts);
  await p.evaluate(()=>undo());
  assert.equal(await p.evaluate(()=>wireBend(state.wires[0])),1);
+ assert.equal(await p.evaluate(()=>state.wires[0].controls),undefined);
  return p;
 });
 
 prueba('Medidas · calcula expresiones en el editor y conserva el valor si la operación es inválida',async b=>{
- const p=await abrir(b);
- await p.evaluate(()=>{sel=new Set(['r:'+state.rooms[0].id]);sideTab='prop';renderSide()});
+ const p=await abrir(b,{sample:false});
+ await p.evaluate(()=>{
+  state=newState();state.rooms=[{id:'testroom',name:'Espacio de prueba',type:'alcoba',x:0,y:0,w:520,h:520}];
+  setMode('select');sel=new Set(['r:testroom']);sideTab='prop';changed();
+ });
  const width=p.locator('#rW'),length=p.locator('#rH');
  await width.fill('(2,5 + 1,5) × 3 ÷ 2 - 1');
  await width.press('Enter');
@@ -899,6 +907,12 @@ prueba('Medidas · calcula expresiones en el editor y conserva el valor si la op
  await width.fill('1 + Math.random()');
  await width.press('Enter');
  assert.equal(await p.evaluate(()=>state.rooms[0].w),500);
+ assert.equal(await width.inputValue(),'5');
+ await p.evaluate(()=>{state.devices.push({id:uid(),type:'puerta',x:400,y:0,r:0,w:90,st:[]});changed()});
+ await width.fill('3');await width.press('Enter');
+ assert.equal(await p.evaluate(()=>state.rooms[0].w),500);
+ assert.equal(await width.inputValue(),'5');
+ assert.match(await p.innerText('#toast'),/abertura fuera del muro/);
  assert.deepEqual(await p.locator('#appIcon').evaluate(img=>[img.complete,img.naturalWidth]),[true,256]);
  return p;
 });
@@ -935,12 +949,47 @@ prueba('2.9 · abrir y restaurar solo el tramo compartido de una pared',async b=
  assert.deepEqual(await wall(),[[0,300],[300,500]]);
  await p.uncheck('[data-room-side="1"]');
  assert.deepEqual(await wall(),[[300,500]]);
- await p.evaluate(()=>{adoptState(JSON.parse(ser()));renderSide()});
+ await p.evaluate(()=>{adoptState(JSON.parse(ser()));sel=new Set(['r:a']);sideTab='prop';renderSide()});
  assert.deepEqual(await wall(),[[300,500]]);
  await p.check('[data-room-side="1"]');
  assert.deepEqual(await wall(),[[0,300],[300,500]]);
  await p.evaluate(()=>undo());
  assert.deepEqual(await wall(),[[300,500]]);
+ return p;
+});
+
+prueba('Orientación · norte fijo, geometría intacta, giro individual y reapertura',async b=>{
+ const p=await abrir(b);
+ const before=await p.evaluate(()=>JSON.stringify([state.rooms,state.walls,state.devices,state.wires]));
+ await p.click('#northSettings');await p.fill('#projectOrientation','90');await p.click('#applyProjectOrientation');
+ assert.equal(await p.evaluate(()=>viewRotation()),90);
+ assert.equal(await p.evaluate(()=>projectNorthAngle()),270);
+ assert.equal(await p.evaluate(()=>JSON.stringify([state.rooms,state.walls,state.devices,state.wires])),before);
+ assert.equal(await p.locator('#compassGraphic [data-compass-angle]').getAttribute('data-compass-angle'),'0');
+ await p.evaluate(()=>undo());
+ assert.equal(await p.evaluate(()=>viewRotation()),0);
+ await p.evaluate(()=>redo());
+ assert.equal(await p.evaluate(()=>viewRotation()),90);
+ const device=await p.evaluate(()=>{
+  const d=state.devices.find(d=>d.type==='bombillo');
+  sel=new Set(['d:'+d.id]);renderSide();return {id:d.id,r:d.r};
+ });
+ await p.click('[data-a=rot]');await p.fill('#rotateAmount','45');await p.click('#confirmRotate');
+ assert.equal(await p.evaluate(id=>dev(id).r,device.id),(device.r+45)%360);
+ assert.equal(await p.evaluate(()=>viewRotation()),90);
+ await p.evaluate(()=>saveLocal());await p.reload();
+ await p.waitForFunction(()=>typeof state==='object'&&viewRotation()===90);
+ assert.equal(await p.evaluate(()=>projectNorthAngle()),270);
+ assert.equal(await p.locator('#compassGraphic [data-compass-angle]').getAttribute('data-compass-angle'),'0');
+ return p;
+});
+prueba('Actualizaciones · no recargar si no se puede conservar la sesión',async b=>{
+ const p=await updatePage(b,true,()=>({phase:'ready',version:'99.1.2',auto:true}));
+ await p.waitForSelector('#ubApply');
+ await p.evaluate(()=>{const proto=Storage.prototype,write=proto.setItem;proto.setItem=function(k,v){if(this===sessionStorage)throw Error('sesión no disponible');return write.call(this,k,v)}});
+ await p.click('#ubApply');
+ assert.match(await p.innerText('#toast'),/No se pudo conservar la sesión/);
+ assert.ok(!p.url().includes('actualizado='));
  return p;
 });
 

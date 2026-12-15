@@ -8,6 +8,8 @@ Todas las versiones se pueden descargar en la sección **Releases** del reposito
 - Incorpora controles de construcción y predios, capas visibles y bloqueables, edición de rutas y trazado Bézier con anclas y tiradores.
 - Incorpora ajustes de entrada y perfiles de controles y atajos.
 - Actualización acumulada del HTML de la aplicación desde v2.10.0, suministrado por el propietario.
+- Conserva la orientación al reabrir y deshacer; evita recargar si no se puede conservar la sesión. Corrige la edición de medidas rechazadas y compacta las herramientas en pantallas pequeñas.
+- Actualiza las pruebas de compatibilidad y añade comprobaciones de recuperación, orientación, rotación independiente y protección del proyecto.
 
 ## v2.10.0 — Curvas ajustables y operaciones en medidas
 - Seleccione un cable curvo y arrastre el círculo azul para ajustar su forma. Use **Editar puntos de paso** para cambiar dobleces individuales.

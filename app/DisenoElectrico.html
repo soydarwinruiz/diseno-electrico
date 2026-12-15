@@ -684,6 +684,14 @@ body:has(#modal.show) #updBar{display:none!important}
 #openingForm .btn,#wallGeometryForm .btn{margin:5px 0 8px}
 @media(max-width:900px){.constructionPanel :is(input:not([type=checkbox]),select,.btn){min-height:40px}}
 .constructionPanel .parcelCheck{flex-direction:row;align-items:center;gap:6px}
+/* Mantener un lienzo amplio en pantallas táctiles sin ocultar herramientas. */
+#toolStrip{display:contents}
+@media screen and (max-width:880px){
+ #toolStrip{display:flex;align-items:center;flex:0 0 100%;min-width:0;max-width:100%;gap:8px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:thin;padding:2px 1px}
+ #app #toolbar #toolStrip .grp{flex:0 0 auto;flex-wrap:nowrap;max-width:none;min-width:max-content}
+ #toolbar #toolStrip #swatches{flex-wrap:nowrap;max-width:none}
+ #toolbar #toolStrip .tb{white-space:nowrap}
+}
 </style>
 </head>
 <body>
@@ -745,6 +753,7 @@ body:has(#modal.show) #updBar{display:none!important}
    <button data-tool-group="wiring" aria-pressed="false">Cableado</button>
    <button data-tool-group="simulation" aria-pressed="false">Simulación</button>
   </nav>
+  <div id="toolStrip" aria-label="Herramientas del editor">
   <div class="grp toolbarCommon">
    <button class="tb" data-mode="select" title="Seleccionar y mover (V)">🖱<span class="lb"> Seleccionar</span></button>
    <button class="tb" data-mode="pan" title="Desplazar la vista (también: Espacio + arrastrar)">✋</button>
@@ -787,6 +796,7 @@ body:has(#modal.show) #updBar{display:none!important}
    <button class="tb" data-a="del" title="Eliminar (Supr)">🗑</button>
   </div>
   <div class="grp" data-tool-area="wiring simulation"><label title="Atenúa todo lo que no pertenece al circuito elegido">Ver: <select id="viewC"></select></label></div>
+  </div>
  </div>
  <div id="palette"></div>
  <div id="wrap">
@@ -1218,7 +1228,12 @@ function fixState({stash=true}={}){
  for(const k of Object.keys(d0)) if(state[k]===undefined) state[k]=d0[k];
  state.colors={...d0.colors,...state.colors};
  state.northAngle=normalizedBearing(state.northAngle);
- if(state.view.rotation===undefined)state.view.rotation=0;else state.view.rotation=normalizedViewRotation(state.view.rotation);
+ // La corrección geográfica se guarda en northAngle, también al abrir y deshacer.
+ const savedRotation=normalizedViewRotation(-state.northAngle);
+ if(viewRotation(state.view)!==savedRotation){
+  const box=$('#cv').getBoundingClientRect(),pivot={x:box.width/2,y:box.height/2};
+  state.view=viewForAnchor(screenToWorld(pivot,state.view),pivot,{...state.view,rotation:savedRotation});
+ }else state.view.rotation=savedRotation;
  state.devices.forEach(d=>{const c=CAT[d.type]; if(c&&c.sw&&(!d.st||d.st.length!==c.sw)) d.st=Array(c.sw).fill(false); if(d.r==null)d.r=0});
  state.devices=state.devices.filter(d=>CAT[d.type]);
  state.circuits.forEach(c=>{if(c.on==null)c.on=true;bkOf(c)});
@@ -5805,8 +5820,18 @@ function propRoom(B,r){
  const _rw=()=>upd(()=>{const P=[[r.x,r.y],[r.x+r.w,r.y],[r.x+r.w,r.y+r.h],[r.x,r.y+r.h]];for(let i=0;i<4;i++){const a=P[i],b=P[(i+1)%4];if(!state.walls.some(w=>(w.x1===a[0]&&w.y1===a[1]&&w.x2===b[0]&&w.y2===b[1])||(w.x1===b[0]&&w.y1===b[1]&&w.x2===a[0]&&w.y2===a[1])))state.walls.push({id:uid(),x1:a[0],y1:a[1],x2:b[0],y2:b[1],th:12})}});
 }
 function bindConstructionRoomField(id,r,key,unit){
- const input=$('#'+id);input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();input.blur()}};
- input.onchange=()=>{try{const values={w:r.w,h:r.h,th:r.th??15,height:r.height??WALL_HEIGHT,[key]:constructionMeasure(input.value,unit,key==='th'?'Grosor':key==='height'?'Altura':'Medida',key==='th'?.5:20,key==='th'?1000:key==='height'?10000:100000)};applyConstructionRoom(r,values)}catch(e){constructionNotice(e.message,true)}};
+ const input=$('#'+id);
+ const previous=()=>r[key]??(key==='th'?15:WALL_HEIGHT);
+ const restoreValue=()=>{input.value=String(previous()/(unit==='cm'?1:100))};
+ input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();input.blur()}};
+ input.onchange=()=>{
+  try{
+   const value=constructionMeasure(input.value,unit,key==='th'?'Grosor':key==='height'?'Altura':'Medida',key==='th'?.5:20,key==='th'?1000:key==='height'?10000:100000);
+   if(value===previous()){restoreValue();return}
+   const values={w:r.w,h:r.h,th:r.th??15,height:r.height??WALL_HEIGHT,[key]:value};
+   if(!applyConstructionRoom(r,values))restoreValue();
+  }catch(e){restoreValue();constructionNotice(e.message,true)}
+ };
 }
 function propWall(B,w){
  const g=constructionWallGeometry(w);
@@ -6662,7 +6687,8 @@ function saveBeforeUpdate(){
 function applyUpdate(){
  if(!saveBeforeUpdate())return;
  const blank=updateProjectContent(projectForStorage())===blankUpdateContent;
- try{sessionStorage.setItem('disenoElectrico.resume',JSON.stringify({pid:state.pid,version:updateState.version,view:state.view,blank}))}catch{}
+ try{sessionStorage.setItem('disenoElectrico.resume',JSON.stringify({pid:state.pid,version:updateState.version,view:state.view,blank}))}
+ catch{toast('No se pudo conservar la sesión para actualizar. Su proyecto sigue abierto; libere espacio y vuelva a intentarlo.',true);return}
  const url=new URL(location.href);
  url.searchParams.set('actualizado',updateState.version);
  url.searchParams.set('auto',String(autoUpdates()));
@@ -6677,7 +6703,7 @@ function readUpdateResume(){
 }
 function restoreUpdateView(previous){
  if(!previous?.view||previous.pid!==state.pid)return false;
- const {x,y,z,rotation=0}=previous.view;
+ const {x,y,z,rotation=normalizedViewRotation(-projectNorthAngle())}=previous.view;
  if(![x,y,z,rotation].every(Number.isFinite)||z<=0||Math.abs(rotation)>1e8)return false;
  state.view={x,y,z,rotation:normalizedViewRotation(rotation)};applyView();return true;
 }
