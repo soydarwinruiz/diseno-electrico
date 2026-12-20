@@ -2,6 +2,14 @@
 
 Todas las versiones se pueden descargar en la sección **Releases** del repositorio.
 
+## v2.17.0 — Alturas de instalación y recorridos verticales
+- Configure el nivel de canalización (techo, predeterminado, o piso), cotas de montaje y alturas automáticas por componente y espacio desde Proyecto. Los puntos existentes usan valores de referencia editables y los techos de cada espacio conservan las dimensiones previas.
+- Edite uno o varios puntos desde Propiedades, con referencias para tomas, interruptores, mesones, televisor y aire acondicionado; restaure la altura automática cuando lo necesite.
+- Vista de elevación de muros con edición numérica, alturas en 3D y visualización opcional de recorridos de conductores. Las cotas de planta conservan su orientación.
+- El cálculo de cables, caída de tensión, tubería y presupuesto incorpora las bajantes y subidas, agrupando conductores de una misma caja y separando las entradas del tablero por circuito. Se estiman recorridos en un plano de canalización común; no representan un trazado constructivo certificado.
+- Validación de alturas, exportación CSV y tabla en informes PDF. Los proyectos anteriores se abren sin alterar sus coordenadas horizontales; las estimaciones se recalculan con la nueva geometría.
+- Se añaden pruebas de montaje, edición, persistencia, elevación y cálculo. Las alturas son referencias de diseño, no requisitos normativos universales.
+
 ## v2.16.0 — Inspector contextual y espacio de trabajo
 - Propiedades responde a la herramienta activa o al elemento seleccionado. Cable muestra trazado, calibre, color, tiradores y acciones; Construcción muestra las medidas originales sin duplicar controles; Medir presenta el resultado en vivo.
 - Nueva pestaña Proyecto: resumen de elementos, automatización, versiones, rótulo, imagen y colores en secciones plegables.

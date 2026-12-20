@@ -1122,6 +1122,61 @@ prueba('Inspector · controles de cable sincronizados y herramientas de construc
  return p;
 });
 
+prueba('Alturas 2.17 · bajantes compartidas, cálculo real, cambio de ruta y persistencia',async b=>{
+ const p=await abrir(b,{sample:false});
+ const r=await p.evaluate(()=>{
+  state=newState();state.installation={plane:270,mode:'ceiling',labels:true,defaults:{}};
+  state.rooms=[{id:'r',name:'Sala',type:'sala',x:0,y:0,w:600,h:400,height:270}];
+  const a={id:'a',type:'toma_doble',x:100,y:100,mountZ:30},d={id:'b',type:'toma_doble',x:400,y:100,mountZ:120};
+  state.devices=[a,d];state.wires=['F','N','T'].map((t,i)=>({id:'w'+i,a:{d:'a',t},b:{d:'b',t},pts:[],gauge:'12',color:['negro','blanco','verde'][i]}));
+  const w=state.wires[0],plan=wireLen(w)/100,total=installedWireLength(w),runs=verticalRuns().map(x=>[x.len,x.ws.length,x.pipe]);
+  const m=materials(),t=installedTubing();
+  const saved=sanitizeProject(JSON.parse(ser()));state.installation.mode='floor';
+  const floor=installedWireLength(w);
+  return {plan,total,runs,floor,saved:saved.devices[0].mountZ,config:saved.installation,materials:m.cab,tube:t['½"']};
+ });
+ assert.ok(Math.abs(r.total-r.plan-3.9)<1e-7);
+ assert.deepEqual(r.runs,[[2.4,3,'½"'],[1.5,3,'½"']]);
+ assert.ok(Math.abs(r.floor-r.plan-1.5)<1e-7);
+ assert.equal(r.saved,30);assert.equal(r.config.plane,270);
+ assert.equal(r.materials['12 AWG Negro'],Math.ceil(r.total*1.1));
+ assert.ok(r.tube>=3.9);
+ return p;
+});
+prueba('Alturas 2.17 · inspector individual, múltiple y deshacer',async b=>{
+ const p=await abrir(b);
+ const ids=await p.evaluate(()=>{const ds=state.devices.filter(d=>d.type==='toma_doble').slice(0,2);setMode('select');sel=new Set(['d:'+ds[0].id]);render();renderSide();return ds.map(d=>d.id)});
+ await p.selectOption('#mountPreset','1.50');await p.click('#mountApply');
+ assert.equal(await p.evaluate(id=>dev(id).mountZ,ids[0]),150);
+ await p.evaluate(ids=>{sel=new Set(ids.map(id=>'d:'+id));render();renderSide()},ids);
+ await p.fill('#mountEdit','0,65');await p.click('#mountApply');
+ assert.deepEqual(await p.evaluate(ids=>ids.map(id=>dev(id).mountZ),ids),[65,65]);
+ await p.evaluate(()=>undo());
+ assert.equal(await p.evaluate(id=>dev(id).mountZ,ids[0]),150);
+ await p.evaluate(ids=>{sel=new Set(ids.map(id=>'d:'+id));render();renderSide()},ids);
+ await p.fill('#mountEdit','999');await p.click('#mountApply');
+ assert.equal(await p.evaluate(id=>dev(id).mountZ,ids[0]),150);
+ return p;
+});
+prueba('Alturas 2.17 · techo individual, elevación y exportación',async b=>{
+ const p=await abrir(b,{sample:false});
+ await p.evaluate(()=>{
+  state=newState();state.pid=uid();state.rooms=[{id:'r',name:'Sala',type:'sala',x:0,y:0,w:400,h:300,height:270}];
+  newDev('toma_doble',{x:100,y:15});newDev('bombillo',{x:200,y:150});
+  changed();setMode('select');sel=new Set(['r:r']);render();renderSide();
+ });
+ await p.fill('#roomCeiling','2,6');await p.press('#roomCeiling','Tab');
+ assert.equal(await p.evaluate(()=>mountZ(state.devices.find(d=>d.type==='bombillo'))),260);
+ await p.evaluate(()=>openElevation(state.devices.find(d=>d.type==='toma_doble')));
+ await p.fill('[data-elevation-height="0"]','0.7');await p.click('[data-elevation-apply="0"]');
+ assert.equal(await p.evaluate(()=>state.devices.find(d=>d.type==='toma_doble').mountZ),70);
+ await p.click('#closeElevation');
+ await p.evaluate(()=>{state.installation={plane:270,mode:'ceiling',labels:true,defaults:{}};changed();window.print=()=>{};printDoc()});
+ assert.match(await p.locator('#print').innerText(),/Alturas de instalación/);
+ assert.match(await p.evaluate(()=>exportSVG(false)),/Z 0,70 m/);
+ return p;
+});
+
 // ---------------------------------------------------------------- ejecutar
 (async()=>{
  const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>
-const APP_VERSION='2.16.0';
+const APP_VERSION='2.17.0';
 const versionProbe=parent!==window&&location.search.startsWith('?deProbe=');
 if(versionProbe){
  parent.postMessage({probe:location.search.slice(9),version:APP_VERSION},'*');
@@ -844,7 +844,7 @@ body:has(#modal.show) #updBar{display:none!important}
   <div id="penGuide" hidden><b>✒ Cable · Bézier</b><span id="penGuideText"></span></div>
   <div id="reviewBar" hidden><span role="status"></span><button class="btn" id="editIssue">Editar</button><button class="btn" id="returnReview">Volver a revisión</button></div>
   <div id="meterBox" style="display:none"></div>
-  <div id="v3d"><div class="v3bar"><b>🧊 Vista 3D</b><button data-v3="orbit" class="on">🔄 Girar</button><button data-v3="walk">🚶 Caminar</button><button data-v3="fit" title="Centrar la casa y recuperar el ángulo inicial">Centrar</button><button data-v3="night">🌙 Noche</button><button data-v3="low">▭ Muros bajos</button><span id="v3hint"></span><button data-v3="close">✕ Volver al plano</button></div>
+  <div id="v3d"><div class="v3bar"><b>🧊 Vista 3D</b><button data-v3="orbit" class="on">🔄 Girar</button><button data-v3="walk">🚶 Caminar</button><button data-v3="fit" title="Centrar la casa y recuperar el ángulo inicial">Centrar</button><button data-v3="night">🌙 Noche</button><button data-v3="low">▭ Muros bajos</button><button data-v3="wires" title="Mostrar recorridos estimados de conductores">Cables</button><span id="v3hint"></span><button data-v3="close">✕ Volver al plano</button></div>
    <div id="v3c"></div><div id="v3cross">+</div><div id="v3start"></div></div>
   <div id="retoBar" style="display:none"></div>
   <div id="pview"><div class="pvh" id="pvHead"><b>🗄 Tablero de distribución</b>
@@ -1350,6 +1350,7 @@ function projectIntegrityProblems(o){
   if(!object(o.layers))problems.push('la configuración de capas no es válida');
   else for(const [name,layer] of Object.entries(o.layers))if(!object(layer)||['visible','locked'].some(k=>layer[k]!==undefined&&typeof layer[k]!=='boolean'))problems.push('capa '+name+': visibilidad o bloqueo no válido');
  }
+ validateInstallation(o,problems);
  validateParcels(o,problems);
  if(typeof validateRoutesIntegrity==='function')validateRoutesIntegrity(o,problems);
  if(typeof validateConstructionDimensions==='function')validateConstructionDimensions(o,problems);
@@ -2372,7 +2373,7 @@ function refreshWireNodeEditor(w){
  const value=(id,x)=>{const input=$(id);if(input)input.value=String(Math.round(x*100)/100)};
  value('#wNodeX',p.x/100);value('#wNodeY',p.y/100);$('#wNodeKind').value=getAnchorKind(w,n,geometry);
  for(const side of ['in','out']){value('#wHandle'+side+'L',Math.hypot(...h[side]));value('#wHandle'+side+'A',Math.atan2(h[side][1],h[side][0])*180/Math.PI)}
- if($('#wLength'))$('#wLength').textContent=f1(wireLen(w)/100)+' m';
+ if($('#wLength'))$('#wLength').textContent=f1(wireLen(w)/100)+' m';if($('#wInstalledLength'))$('#wInstalledLength').textContent=f1(installedWireLength(w))+' m';
  const route=routeOfWire(w);if(route&&$('#routeSummary'))$('#routeSummary').textContent=routeSummaryText(route);
 }
 function updateWireNodeEditor(w,fn){
@@ -2871,6 +2872,7 @@ function worldSVG(o){
    `<text x="${q.x}" y="${q.y+3}" font-size="13" text-anchor="middle">${ap.i}</text><text x="${q.x}" y="${q.y+11}" font-size="5.5" text-anchor="middle" fill="${on?'#e65100':'#78909c'}" font-weight="700" font-family="Segoe UI,Arial">${on?ap.w+' W':'sin energía'}</text></g>`,.22)});
  elec.forEach(d=>s+=G(dimD(d),termsSVG(d,o),.22));
  if(o.labels) elec.forEach(d=>s+=G(dimD(d),tagSVG(d),.25));
+ if(installation().labels)elec.filter(mountable).forEach(d=>{const x=d.x,y=d.y+Math.max(...bbOf(d))*scaleOf(d)/2+12;s+=`<g data-room-plate data-cx="${x}" data-cy="${y}" style="pointer-events:none"><rect x="${x-20}" y="${y-9}" width="40" height="12" rx="3" fill="#fff" stroke="#94a3b8"/><text x="${x}" y="${y}" text-anchor="middle" font-size="8" fill="#12355f">Z ${elevationText(mountZ(d))}</text></g>`});
  return s;
 }
 // Keep annotations legible when the plan is rotated. This is a view-only
@@ -5361,11 +5363,13 @@ function check(){
    if(c&&!ts.has('t')&&w.role!=='spt'&&+w.gauge>+c.gauge) E(`Cable ${w.gauge} AWG en ${cName(c.id)} que exige mínimo ${c.gauge} AWG.`,ref);
   });
  } else W('Diseño incompleto. Aún no hay cables. Use la herramienta 〰 Cable o seleccione aparatos y pulse ⚙ Conexión automática.');
- const failed=conduits().filter(run=>!run.pipe);
+ const failed=installedRuns().filter(run=>!run.pipe);
  if(failed.length){
   const first=failed[0];
   E('Capacidad de canalización insuficiente o calibre sin datos. Tramos pendientes: '+failed.length+'. El primer tramo agrupa '+first.ws.length+' conductores. Revise el recorrido y el catálogo antes de cotizar.','w:'+first.ws[0].id);
  }
+ for(const d of state.devices.filter(mountable))if(mountZ(d)>ceilingZ(d))W('Altura de montaje superior al techo del espacio: '+elevationText(mountZ(d))+' / '+elevationText(ceilingZ(d)),'d:'+d.id);
+ for(const r of state.rooms)if(r.ceilingZ!==undefined&&r.ceilingZ>(r.height??WALL_HEIGHT))W('Techo superior a los muros del espacio. Verifique la geometría.','r:'+r.id);
  const order={error:0,warn:1,info:2}; out.sort((a,b)=>order[a.l]-order[b.l]);
  return out;
 }
@@ -5386,7 +5390,7 @@ function vdrops(){
   adj.get(a).push({to:b,length,wire});
   adj.get(b).push({to:a,length,wire});
  }
- for(const w of state.wires)add(w.a.d+':'+w.a.t,w.b.d+':'+w.b.t,wireLen(w)/100,w);
+ for(const w of state.wires)add(w.a.d+':'+w.a.t,w.b.d+':'+w.b.t,installedWireLength(w),w);
  for(const d of state.devices)for(const [a,b] of ALLPAIRS[d.type]||[])add(d.id+':'+a,d.id+':'+b,0);
  function paths(terminal){
   const root=panel.id+':'+terminal,queue=[root],paths=new Map([[root,{length:0,ohms:0}]]);
@@ -5412,12 +5416,12 @@ function vdrops(){
    const p=d.id+':',a=phase.get(p+(pair?'F1':d.type==='int_toma'?'L':'F'));
    const b=back.get(p+(pair?'F2':'N'));
    if(!a||!b||!a.length||!b.length)continue;
-   const L=Math.max(a.length,b.length)+2.5;
+   const L=Math.max(a.length,b.length);
    if(farthest&&farthest.L>=L)continue;
    const route=[];
    for(let step=a;step;step=step.prev)if(step.wire)route.unshift(step.wire.id);
    for(let step=b;step;step=step.prev)if(step.wire)route.push(step.wire.id);
-   const R=a.ohms+b.ohms+5*OHM_KM[c.gauge]/1000;
+   const R=a.ohms+b.ohms;
    farthest={L,vd:R*I/V*100,route,farthest:d.id};
   }
   if(farthest&&Number.isFinite(farthest.vd))out[c.id]=farthest;
@@ -5452,7 +5456,7 @@ function pipeFor(ws){
  return PIPES.find(([,a])=>a*fill>=area)?.[0]??null;
 }
 function pipeWarning(){
- const failed=conduits().filter(run=>!run.pipe);
+ const failed=installedRuns().filter(run=>!run.pipe);
  return failed.length?'Presupuesto parcial. Tramos de canalización sin dimensionar y excluidos de la cantidad de tubo: '+failed.length+'. Revise la ocupación y los calibres.':'';
 }
 function pipeNotice(){
@@ -5588,13 +5592,9 @@ function materials(){
  const devs={}, boxes={}, brk={}, cab={};
  state.devices.forEach(d=>{const C=CAT[d.type];if(C.arch||d.type==='punta')return;const nm=d.type==='tablero'?panelDesc():C.n;devs[nm]=(devs[nm]||0)+1;if(C.box)boxes[C.box]=(boxes[C.box]||0)+1});
  state.circuits.forEach(c=>{const k=protectionLabel(c);brk[k]=(brk[k]||0)+1}); brk[`Totalizador ${mainPoles()} ${state.mainA} A`]=1;
- const hOf=d=>{const h=CAT[d.type].h||'';if(/Techo/.test(h))return 2.4;const m=h.match(/([\d,]+)\s*m/);return m?parseFloat(m[1].replace(',','.')):1.2};
- state.wires.forEach(w=>{const da=dev(w.a.d),db=dev(w.b.d);
-  const drop=d=>d.type==='punta'?0:d.type==='tablero'?1.0:d.type==='varilla'?0.5:Math.max(.3,2.4-hOf(d)+.3);
-  const L=wireLen(w)/100+drop(da)+drop(db); const k=`${w.gauge} AWG ${COLORS[w.color].n}`; cab[k]=(cab[k]||0)+L});
+ state.wires.forEach(w=>{const L=installedWireLength(w),k=`${w.gauge} AWG ${COLORS[w.color].n}`;cab[k]=(cab[k]||0)+L});
  Object.keys(cab).forEach(k=>cab[k]=Math.ceil(cab[k]*1.1));
- const tub={}; if(state.wires.length){const runs=conduits();runs.forEach(r=>{if(r.pipe)tub[r.pipe]=(tub[r.pipe]||0)+r.len});
-  const drops=state.devices.filter(d=>isElec(d)||isComm(d)).reduce((s,d)=>s+(/Techo/.test(CAT[d.type].h||'')?0.3:2.0),0); tub['½"']=(tub['½"']||0)+drops;
+ const tub=installedTubing(); if(state.wires.length){const runs=conduits();
   // Los puntos de muestreo de una curva no son accesorios de tubería.
   const ends=[];
   runs.filter(r=>r.straight).forEach(r=>[r.a,r.b].forEach(t=>ends.push({ax:r.ax,p:conduitPoint(r,t)})));
@@ -5837,7 +5837,7 @@ function sideProp(B,nE){
   if(ds.length){h+=row('Asignar circuito',`<select id="mC">${circuitOptions('')}</select>`)}
   h+=`<div class="btnrow"><button class="btn pri" id="mAuto">⚙ Conexión automática</button><button class="btn" id="mRot">⟳ Rotar</button><button class="btn danger" id="mDel">Eliminar</button></div>`;
   h+=`<div class="note"><b>Conexión automática</b> según lo seleccionado:<br>• Luces + 1 interruptor sencillo/doble/triple → control desde un sitio.<br>• Luces + 2 conmutables → control desde 2 sitios (escalera).<br>• Luces + 2 conmutables + cruces → control desde 3 o más sitios.<br>• Tomacorrientes → se encadenan fase, neutro y tierra desde el tablero.<br>• Varilla → se une a la tierra del tablero.</div>`;
-  B.innerHTML=h;
+  B.innerHTML=h; appendMountPanel(B,ds);
   $('#mAuto').onclick=()=>autoConnect(ds.map(d=>d.id)); $('#mRot').onclick=rotSel; $('#mDel').onclick=delSel;
   if($('#mC')) $('#mC').onchange=e=>assignDevices(ds,e.target.value||null);
   return;
@@ -5889,7 +5889,7 @@ function sideProject(B,nE){
   h+=inspectorSection('firstSteps','Primeros pasos',true)+`<ul class="steps">${steps.map((st,i)=>`<li class="${st[0]?'done':''}"><span class="ck">${st[0]?'✔':i+1}</span><b>${st[1]}</b><button class="btn" data-step="${i}">${st[2]}</button></li>`).join('')}</ul></details>`;
  }
  h+='<div class="inspectorFooter"><button class="inspectorLink" id="firstStepsToggle">'+(prefs.showFirstSteps===true?'Ocultar primeros pasos':'Mostrar primeros pasos')+'</button><button class="inspectorLink" id="insHelp">Ayuda</button></div>';
- B.innerHTML=h;
+ B.innerHTML=h; appendInstallationPanel(B);
  B.querySelectorAll('[data-inspector-section]').forEach(el=>el.ontoggle=()=>{
   if(!el.isConnected)return;
   const key=el.dataset.inspectorSection;
@@ -5943,7 +5943,7 @@ function propDevice(B,d){
  if(isElec(d)) h+=row('Circuito',`<select id="dC">${circuitOptions(d.c)}</select>`);
  if(C.va!=null) h+=row('Potencia (VA)',`<input id="dVA" type="number" value="${d.va}">`);
  if(d.type==='toma_gfci') h+=row('Prueba GFCI',`<button class="btn" id="gTest">TEST</button> <button class="btn" id="gReset" style="background:#c62828;color:#fff">RESET</button> ${d.gt?'<b style="color:#c62828">disparado</b>':'<span style="color:#2e7d32">normal</span>'}`);
- if(C.h) h+=row('Altura de montaje',esc(C.h));
+ if(C.h&&!mountable(d)) h+=row('Altura de montaje',esc(C.h));
  if(C.box) h+=row('Caja',esc(C.box));
  const r=roomOf(d); if(r) h+=row('Ubicado en',esc(r.name)+' ('+ROOMT[r.type]+')');
  if(C.sw) h+=row('Estado de teclas',`<div style="display:flex;gap:12px;flex-wrap:wrap">`+d.st.map((v,i)=>`<label style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap"><input type="checkbox" style="width:auto" data-st="${i}" ${v?'checked':''}> ${C.sw>1?'Tecla '+(i+1):'Encendido'}</label>`).join('')+`</div>`);
@@ -5951,7 +5951,7 @@ function propDevice(B,d){
  h+=`<h4>Bornes <small style="font-weight:400;color:var(--mu)">(qué significa cada uno)</small></h4><table class="t"><tr><th>Borne</th><th>Tipo</th><th>Cables</th></tr>`+termsOf(d).map(t=>{const n=wiresAt(d.id,t.k).length,inf=termInfo(d,t.k);return (inf&&d.type!=='tablero'?`<tr><td colspan="3" style="background:#f8fafc;color:#475569;font-size:11px;border-bottom:0"><b>${t.k}:</b> ${esc(inf)}</td></tr>`:'')+`<tr><td>${d.type==='tablero'&&/^C/.test(t.k)?'Taco '+cName(t.k.slice(1,-1))+(t.k.endsWith('b')?' (polo 2)':''):t.k}</td><td>${{f:'Fase / retorno (latón)',n:'Neutro (plateado)',t:'Tierra (verde)',c:'Común (negro)',j:'Empalme'}[t.t]}</td><td class="n">${n}</td></tr>`}).join('')+`</table>`;
  if(C.note) h+=`<div class="note">${C.note}</div>`;
  const gid=GUIDE_FOR[d.type]; if(gid) h+=`<div class="btnrow"><button class="btn pri" id="dGuide">📖 Ver guía: ${esc(GUIDES.find(g=>g.id===gid).t)}</button></div>`;
- B.innerHTML=h; if($('#dGuide')) $('#dGuide').onclick=()=>openLearn('guias',gid);
+ B.innerHTML=h; appendMountPanel(B,[d]); if($('#dGuide')) $('#dGuide').onclick=()=>openLearn('guias',gid);
  $('#dL').onchange=e=>upd(()=>d.label=e.target.value);
  if($('#dC')) $('#dC').onchange=e=>assignDevices([d],e.target.value||null);
  if($('#dVA')) $('#dVA').onchange=e=>upd(()=>d.va=+e.target.value);
@@ -5967,7 +5967,7 @@ function propWire(B,w){
  h+=row('Calibre',`<select id="wG">${GAUGES.map(g=>`<option ${g===w.gauge?'selected':''} value="${g}">${g} AWG (${AMP[g]} A)</option>`).join('')}</select>`);
  h+=row('Circuito',`<select id="wC">${circuitOptions(w.c)}</select>`);
  h+=row('Trazado','<select id="wShape">'+$('#cableShape').innerHTML+'</select>');
- h+=row('Longitud en planta','<span id="wLength">'+f1(wireLen(w)/100)+' m</span>');
+ h+=row('Longitud en planta','<span id="wLength">'+f1(wireLen(w)/100)+' m</span>')+row('Longitud instalada','<span id="wInstalledLength">'+f1(installedWireLength(w))+' m</span>');
  h+=row('Desde',describeEnd(w.a))+row('Hasta',describeEnd(w.b));
  if(w.role) h+=row('Función',{fase:'Fase',neutro:'Neutro',tierra:'Tierra de protección',retorno:'Retorno (del interruptor a la luz)',viajero:'Viajero (entre conmutables)',spt:'Conductor de puesta a tierra'}[w.role]);
  h+=`<div class="btnrow"><button class="btn" id="wR">Ruta por los muros</button><button class="btn" id="wS">Línea recta</button><button class="btn danger" id="wD">Eliminar</button></div>`;
@@ -6066,6 +6066,9 @@ function propRoom(B,r){
  h+=`<div class="btnrow"><button class="btn" id="rTomas">🔌 Tomas automáticas</button><button class="btn" id="rLuz">💡 Luz con interruptor</button><button class="btn" id="rAuto">⚙ Cablear este espacio</button><button class="btn danger" id="rD">Eliminar</button></div>`;
  h+=`<div class="note">${{bano:'Baño: tomas con GFCI, circuito de 20 A propio, luz con interruptor fuera de la zona de la ducha.',cocina:'Cocina: mínimo 2 circuitos de 20 A para pequeños artefactos; tomas del mesón con GFCI.',lavadero:'Lavadero: circuito de 20 A exclusivo y toma con GFCI.',exterior:'Exterior: tomas con GFCI y tapa a prueba de intemperie.',garaje:'Garaje: tomas con GFCI.'}[r.type]||'Espacio habitable: ningún punto de pared a más de 1,80 m de un tomacorriente y al menos una salida de iluminación controlada por interruptor.'}</div>`;
  B.innerHTML=h;
+ const ceiling=document.createElement('div');ceiling.className='note';ceiling.innerHTML=row('Techo (m)',heightField('roomCeiling',r.ceilingZ??r.height??WALL_HEIGHT))+'<button class="btn" id="roomCeilingReset">Usar altura del muro</button>';B.prepend(ceiling);
+ $('#roomCeiling').onchange=()=>{try{const v=readHeight('roomCeiling',20);upd(()=>r.ceilingZ=v)}catch(e){toast(e.message,true);renderSide()}};
+ $('#roomCeilingReset').onclick=()=>upd(()=>delete r.ceilingZ);
  $('#rN').onchange=e=>upd(()=>r.name=e.target.value);
  B.querySelectorAll('[data-rt]').forEach(b=>b.onclick=()=>upd(()=>{const v=b.dataset.rt,old=ROOMT[r.type].split(' /')[0];if(/^Espacio \d+$/.test(r.name)||r.name===old)r.name=ROOMT[v].split(' /')[0];r.type=v}));
  bindConstructionRoomField('rW',r,'w','m');bindConstructionRoomField('rH',r,'h','m');bindConstructionRoomField('rTh',r,'th','cm');bindConstructionRoomField('rHeight',r,'height','m');
@@ -6101,7 +6104,7 @@ function propWall(B,w){
  const g=constructionWallGeometry(w);
  B.innerHTML=`<h3>🧱 Muro</h3><form id="wallGeometryForm">`+row('Longitud (m)',measureField('lLength','Longitud del muro (m)',g.L/100))+row('Ángulo (°)',measureField('lAngle','Ángulo del muro (grados)',((g.angle%360)+360)%360))+row('Grosor (cm)',measureField('lT','Grosor del muro (cm)',w.th))+row('Altura (m)',measureField('lHeight','Altura del muro (m)',(w.height??WALL_HEIGHT)/100))+`<button class="btn pri">Aplicar medidas</button></form>`+wallCutEditor(w,false)+`<div class="btnrow"><button class="btn danger" id="lD">Eliminar</button></div><div class="note">El primer extremo permanece fijo. Las aberturas se trasladan con el muro y deben seguir cabiendo en él. 0°: derecha del modelo; 90°: abajo.</div>`;
  $('#wallGeometryForm').onsubmit=e=>{e.preventDefault();try{applyConstructionWall(w,{length:constructionMeasure($('#lLength').value,'m','Longitud',1,100000),angle:constructionAngle($('#lAngle').value),th:constructionMeasure($('#lT').value,'cm','Grosor',.5,1000),height:constructionMeasure($('#lHeight').value,'m','Altura',10,10000)})}catch(error){constructionNotice(error.message,true)}};
- bindWallCuts(w,false);$('#lD').onclick=delSel;
+ bindWallCuts(w,false);$('#lD').onclick=delSel; const elevation=document.createElement('button');elevation.className='btn';elevation.textContent='Ver elevación';elevation.onclick=()=>openElevation(null,elevationWalls().find(x=>x.id===w.id)||w);B.append(elevation);
 }
 function panelDetails(){
  const P=PNL();
@@ -6352,7 +6355,7 @@ function budgetRows(){
  Object.entries(M.boxes).forEach(([k,v])=>add('Cajas',k,v,'und'));
  Object.entries(M.brk).forEach(([k,v])=>add('Protecciones',k,v,'und'));
  const cab={}; Object.entries(M.cab).forEach(([k,v])=>{const g=k.split(' ')[0];cab[g]=(cab[g]||0)+v}); Object.entries(cab).forEach(([g,v])=>add('Cable',`Cable ${g} AWG THHN (todos los colores)`,v,'m'));
- if(state.wires.length){const tub={};conduits().forEach(r=>{if(r.pipe)tub[r.pipe]=(tub[r.pipe]||0)+r.len});tub['½"']=(tub['½"']||0)+state.devices.filter(d=>isElec(d)||isComm(d)).reduce((s,d)=>s+(/Techo/.test(CAT[d.type].h||'')?0.3:2.0),0);
+ if(state.wires.length){const tub=installedTubing();
   Object.entries(tub).forEach(([k,m])=>add('Tubería',`Tubo PVC ${k} x 3 m`,Math.ceil(m*1.1/3),'tubo'));
   Object.entries(M.tub).forEach(([k,v])=>{if(/Curvas|Adaptadores/.test(k))add('Tubería',k.replace(' (aprox.)',''),v,'und')})}
  const salidas=state.devices.filter(d=>isElec(d)||isComm(d)).length;
@@ -6624,7 +6627,7 @@ function printDoc(){
   const cells=row=>row?`<td>${esc(row[0])}</td><td class="n">${esc(String(row[1]))}</td>`:'<td></td><td></td>';
   return '<table class="t"><thead><tr><th>Descripción</th><th>Cantidad</th><th>Descripción</th><th>Cantidad</th></tr></thead><tbody>'+
    rows.slice(0,half).map((r,i)=>'<tr>'+cells(r)+cells(rows[i+half])+'</tr>').join('')+'</tbody></table>';
- })()}</section>
+ })()}${heightReport()}</section>
  <section class="pg">${header(4,'Revisión automática')}
  <div class="reportSummary"><span>Errores · ${count('error')}</span><span>Advertencias · ${count('warn')}</span><span>Notas · ${count('info')}</span></div>
  ${iss.map(i=>`<article class="reportFinding ${i.l}"><b>${levels[i.l]} · ${esc(location(i))}</b>${esc(i.m)}</article>`).join('')||'<p>Sin observaciones en las verificaciones automáticas.</p>'}
@@ -7539,7 +7542,106 @@ const CEIL=['bombillo','led','ventilador','extractor'];
 const FURN_H={cama2:.5,cama1:.5,sofa:.8,mesa:.75,inodoro:.42,lavamanos:.85,plato_ducha:.04,estufa:.9,nevera:1.8,lavadora:.9,meson:.9};
 const FURN_C={cama2:0xdbe7f5,cama1:0xe3eedc,sofa:0x90a4ae,mesa:0xbcaaa4,inodoro:0xffffff,lavamanos:0xffffff,plato_ducha:0xd7f0fb,estufa:0xcfd8dc,nevera:0xeceff1,lavadora:0xf5f7f9,meson:0xd7ccc8};
 const v3m=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.85,metalness:0,...o});
-function v3Sig(){return JSON.stringify([state.parcels,state.rooms,state.walls,state.devices.map(d=>[d.id,d.type,d.x,d.y,d.r,d.w,d.height,d.sill,d.flip]),V3.low])}
+// Alturas en centímetros desde piso terminado; plano de canalización común.
+// La planta sigue siendo 2D; se estiman tramos verticales ortogonales a sus extremos.
+function installation(){return state.installation||{plane:240,mode:'ceiling',labels:false,defaults:{}}}
+function mountable(d){return !!d&&Object.hasOwn(MOUNT,d.type)||!!d&&CEIL.includes(d.type)}
+function ceilingZ(d){const r=roomOf(d);return r?(r.ceilingZ??r.height??WALL_HEIGHT):installation().plane}
+function mountDefault(d){
+ const H=installation(),r=roomOf(d),key=d.type+'_'+(r?.type||'');
+ if(Object.hasOwn(H.defaults,key))return H.defaults[key];
+ if(Object.hasOwn(H.defaults,d.type))return H.defaults[d.type];
+ if(CEIL.includes(d.type))return ceilingZ(d);
+ if(d.type==='toma_doble'&&['cocina','lavadero'].includes(r?.type))return 120;
+ if(d.type==='toma_doble'&&r?.type==='bano')return 110;
+ if(d.type==='toma_gfci'&&['cocina','lavadero'].includes(r?.type))return 120;
+ if(SWITCHES.includes(d.type)&&!['sensor_mov','fotocelda','int_toma'].includes(d.type))return 110;
+ return (MOUNT[d.type]??0)*100;
+}
+function routeZ(){return installation().mode==='floor'?0:installation().plane}
+function mountZ(d){return d?.mountZ??(mountable(d)?mountDefault(d):routeZ())}
+function verticalLength(d){return Math.abs(routeZ()-mountZ(d))/100}
+function installedWireLength(w){return wireLen(w)/100+verticalLength(dev(w.a.d))+verticalLength(dev(w.b.d))}
+function verticalRuns(){
+ const groups=new Map();
+ for(const w of state.wires)for(const end of [w.a,w.b]){
+  const d=dev(end.d);if(!d)continue;
+  const len=verticalLength(d);if(len<1e-7)continue;
+  // Separate panel penetrations by circuit; other connections share device drop.
+  const key=d.id+'|'+(d.type==='tablero'?(w.c||dev(w.a.d===d.id?w.b.d:w.a.d)?.c||'general'):'');
+  if(!groups.has(key))groups.set(key,{d,len,ws:[]});
+  groups.get(key).ws.push(w);
+ }
+ return [...groups.values()].map(r=>({...r,pipe:pipeFor(r.ws)}));
+}
+function installedRuns(){return [...conduits(),...verticalRuns()]}
+function installedTubing(){const t={};for(const r of installedRuns())if(r.pipe)t[r.pipe]=(t[r.pipe]||0)+r.len;return t}
+function validateInstallation(p,problems){
+ const num=(n,min=0)=>typeof n==='number'&&Number.isFinite(n)&&n>=min&&n<=10000;
+ const H=p.installation;
+ if(H!==undefined&&(!H||typeof H!=='object'||Array.isArray(H)||!num(H.plane,20)||!['ceiling','floor'].includes(H.mode)||typeof H.labels!=='boolean'||!H.defaults||typeof H.defaults!=='object'||Array.isArray(H.defaults)||Object.entries(H.defaults).some(([k,v])=>!Object.keys(CAT).some(t=>k===t||k.startsWith(t+'_')&&Object.hasOwn(ROOMT,k.slice(t.length+1)))||!num(v))))problems.push('Configuración de alturas no válida');
+ for(const d of Array.isArray(p.devices)?p.devices:[])if(d&&d.mountZ!==undefined&&!num(d.mountZ))problems.push('Altura de montaje no válida: '+d.id);
+ for(const r of Array.isArray(p.rooms)?p.rooms:[])if(r&&r.ceilingZ!==undefined&&!num(r.ceilingZ,20))problems.push('Altura de techo no válida: '+r.id);
+}
+function elevationText(z){return (z/100).toFixed(2).replace('.',',')+' m'}
+function heightField(id,v){return '<input id="'+id+'" inputmode="decimal" value="'+(v/100).toFixed(2)+'" aria-label="Altura en metros">'}
+function readHeight(id,min=0){return constructionMeasure($('#'+id).value,'m','Altura',min,10000)}
+function setMountHeight(ds,value){
+ const targets=ds.filter(d=>mountable(d)&&canEditKey('d:'+d.id));
+ if(!targets.length)return false;
+ if(value!==undefined&&targets.some(d=>value>ceilingZ(d))){toast('La altura supera el techo de uno o más elementos.',true);return false}
+ upd(()=>targets.forEach(d=>{if(value===undefined)delete d.mountZ;else d.mountZ=value}));return true;
+}
+function appendMountPanel(B,ds){
+ const targets=ds.filter(d=>mountable(d)&&canEditKey('d:'+d.id));if(!targets.length)return;
+ const a=targets[0],same=targets.every(d=>mountZ(d)===mountZ(a));
+ const section=document.createElement('section');section.className='note';section.innerHTML='<h4 style="margin-top:0">Altura de instalación</h4>'+row('Altura (m)',heightField('mountEdit',mountZ(a)))+row('Referencia','<select id="mountPreset"><option value="">Elegir referencia</option><option value="0.30">Toma general / nevera · 0,30 m</option><option value="1.10">Interruptor / baño · 1,10 m</option><option value="1.20">Cocina / lavadero · 1,20 m</option><option value="1.50">TV · 1,50 m</option><option value="2.20">Aire acondicionado · 2,20 m</option></select>')+(same?'':'<p>Alturas diferentes. Aplicar asigna el mismo valor a la selección editable.</p>')+(targets.length===1?row('Techo',elevationText(ceilingZ(a)))+row('Tramo vertical',elevationText(verticalLength(a)*100)):'')+'<div class="btnrow"><button class="btn pri" id="mountApply">Aplicar</button><button class="btn" id="mountReset">Restaurar automática</button>'+ (targets.length===1?'<button class="btn" id="mountElevation">Elevación</button>':'')+'</div>';
+ B.prepend(section);
+ $('#mountPreset').onchange=e=>{if(e.target.value)$('#mountEdit').value=e.target.value};
+ $('#mountApply').onclick=()=>{try{setMountHeight(targets,readHeight('mountEdit'))}catch(e){toast(e.message,true)}};
+ $('#mountReset').onclick=()=>setMountHeight(targets,undefined);
+ if($('#mountElevation'))$('#mountElevation').onclick=()=>openElevation(a);
+}
+function appendInstallationPanel(B){
+ const H=installation(),section=document.createElement('details');section.className='note';section.id='installationSettings';
+ section.innerHTML='<summary><b>Alturas y canalización</b></summary>'+row('Nivel de ruta (m)',heightField('installPlane',H.plane))+row('Canalización','<select id="installMode"><option value="ceiling">Por techo</option><option value="floor">Por piso</option></select>')+'<label><input type="checkbox" id="installLabels" '+(H.labels?'checked':'')+'> Mostrar cotas de altura en el plano</label><p>Nivel común de ruta; los techos de cada espacio pueden ser distintos. Valores orientativos, no exigencias normativas.</p><h4>Alturas automáticas</h4>'+row('Componente','<select id="installType">'+Object.keys(MOUNT).concat(CEIL).map(t=>'<option value="'+t+'">'+esc(CAT[t].n)+'</option>').join('')+'</select>')+row('Espacio','<select id="installRoom"><option value="">Todos</option>'+Object.entries(ROOMT).map(([k,v])=>'<option value="'+k+'">'+esc(v)+'</option>').join('')+'</select>')+row('Altura (m)',heightField('installDefault',30))+'<div class="btnrow"><button class="btn" id="installSaveDefault">Guardar altura</button><button class="btn" id="installResetDefault">Restaurar</button><button class="btn" id="installElevation">Elevaciones</button><button class="btn" id="installCSV">CSV alturas</button></div>';
+ B.insertBefore(section,B.querySelector('.inspectorFooter'));
+ section.open=!!prefs.installationOpen;
+ section.ontoggle=()=>{if(section.isConnected){prefs.installationOpen=section.open;savePrefs()}};
+ const edit=fn=>upd(()=>{state.installation={...H,defaults:{...H.defaults}};fn(state.installation)});
+ $('#installMode').value=H.mode;$('#installMode').onchange=e=>edit(x=>x.mode=e.target.value);
+ $('#installPlane').onchange=()=>{try{const value=readHeight('installPlane',20);edit(x=>x.plane=value)}catch(e){toast(e.message,true);$('#installPlane').value=H.plane/100}};
+ $('#installLabels').onchange=e=>edit(x=>x.labels=e.target.checked);
+ const key=()=>$('#installType').value+($('#installRoom').value?'_'+$('#installRoom').value:'');
+ const sync=()=>{const t=$('#installType').value,r=$('#installRoom').value;const room=state.rooms.find(x=>x.type===r);const fake={type:t,x:room?room.x+room.w/2:Infinity,y:room?room.y+room.h/2:Infinity};$('#installDefault').value=((H.defaults[key()]??mountDefault(fake))/100).toFixed(2)};
+ sync();$('#installType').onchange=sync;$('#installRoom').onchange=sync;
+ $('#installSaveDefault').onclick=()=>{try{const k=key(),v=readHeight('installDefault');edit(x=>x.defaults[k]=v)}catch(e){toast(e.message,true)}};
+ $('#installResetDefault').onclick=()=>{const k=key();edit(x=>delete x.defaults[k])};
+ $('#installElevation').onclick=()=>openElevation();$('#installCSV').onclick=exportHeights;
+}
+function elevationWalls(){return allWalls().filter(w=>Math.hypot(w.x2-w.x1,w.y2-w.y1)>1)}
+function wallProjection(d,w){const dx=w.x2-w.x1,dy=w.y2-w.y1,L=Math.hypot(dx,dy),a=((d.x-w.x1)*dx+(d.y-w.y1)*dy)/L;return {a,dist:Math.abs((d.x-w.x1)*dy-(d.y-w.y1)*dx)/L,L}}
+function elevationDevices(w){return state.devices.filter(d=>mountable(d)&&!CEIL.includes(d.type)&&d.type!=='varilla').map(d=>({d,...wallProjection(d,w)})).filter(p=>p.a>=0&&p.a<=p.L&&p.dist<=55)}
+function openElevation(device,wall){
+ const walls=elevationWalls();if(!walls.length){toast('Dibuje un muro para ver su elevación.',true);return}
+ let index=wall?walls.indexOf(wall):device?walls.reduce((best,w,i)=>{const p=wallProjection(device,w),b=wallProjection(device,walls[best]);return p.dist+Math.max(0,-p.a,p.a-p.L)<b.dist+Math.max(0,-b.a,b.a-b.L)?i:best},0):0;
+ if(index<0)index=0;
+ const box=$('#modalBox');
+ function draw(){
+  const w=walls[index],L=Math.hypot(w.x2-w.x1,w.y2-w.y1),H=w.height??WALL_HEIGHT,ds=elevationDevices(w),scale=Math.min(540/L,280/H),W=L*scale,h=H*scale;
+  const svg='<svg viewBox="0 0 620 350" style="width:100%;max-height:340px;background:#f8fafc" aria-label="Elevación del muro"><rect x="40" y="'+(310-h)+'" width="'+W+'" height="'+h+'" fill="#e8edf2" stroke="#64748b"/><path d="M40 310H'+(40+W)+'" stroke="#334155" stroke-width="3"/>'+ds.map(({d,a},i)=>{const x=40+a*scale,y=310-mountZ(d)*scale;return '<g><title>'+esc(devLabel(d))+'</title><path d="M'+x+' 310V'+y+'" stroke="#94a3b8" stroke-dasharray="3 3"/><rect x="'+(x-6)+'" y="'+(y-6)+'" width="12" height="12" fill="#1264ac"/><text x="'+x+'" y="'+(y-10)+'" text-anchor="middle" font-size="10" fill="#12355f">'+(i+1)+' · '+elevationText(mountZ(d))+'</text></g>'}).join('')+'<text x="40" y="330" font-size="12" fill="#334155">Piso terminado · '+elevationText(L)+' de ancho · '+elevationText(H)+' de alto</text></svg>';
+  box.innerHTML='<h2>Elevación del muro</h2><label>Muro <select id="elevationWall">'+walls.map((w,i)=>'<option value="'+i+'" '+(i===index?'selected':'')+'>Muro '+(i+1)+' · '+elevationText(Math.hypot(w.x2-w.x1,w.y2-w.y1))+'</option>').join('')+'</select></label>'+svg+'<p>Proyección de puntos cercanos al muro. Edite las alturas desde la tabla.</p><table class="t"><tr><th>Punto</th><th>Altura (m)</th><th></th></tr>'+ds.map(({d},i)=>'<tr><td>'+ (i+1)+'. '+esc(devLabel(d))+'</td><td><input aria-label="Altura punto '+(i+1)+'" data-elevation-height="'+i+'" value="'+(mountZ(d)/100).toFixed(2)+'" '+(!canEditKey('d:'+d.id)?'disabled':'')+'></td><td><button class="btn" data-elevation-apply="'+i+'" '+(!canEditKey('d:'+d.id)?'disabled':'')+'>Aplicar</button></td></tr>').join('')+'</table><button class="btn pri" id="closeElevation">Cerrar</button>';
+  $('#elevationWall').onchange=e=>{index=+e.target.value;draw()};
+  box.querySelectorAll('[data-elevation-apply]').forEach(b=>b.onclick=()=>{const i=+b.dataset.elevationApply;try{const v=constructionMeasure(box.querySelector('[data-elevation-height="'+i+'"]').value,'m','Altura',0,10000);if(v>H){toast('La altura supera el muro.',true);return}if(setMountHeight([ds[i].d],v))draw()}catch(e){toast(e.message,true)}});
+  $('#closeElevation').onclick=closeModal;
+ }
+ draw();showModal();
+}
+function heightRows(){return state.devices.filter(mountable).map(d=>[devLabel(d),roomOf(d)?.name||'—',cName(d.c),elevationText(mountZ(d)),elevationText(ceilingZ(d)),elevationText(verticalLength(d)*100)])}
+function heightReport(){return '<h3>Alturas de instalación</h3><p>Ruta '+(installation().mode==='floor'?'por piso':'por techo a '+elevationText(routeZ()))+'. Longitudes estimadas hasta el nivel de ruta.</p><table class="t"><thead><tr>'+['Componente','Espacio','Circuito','Altura','Techo','Vertical'].map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+heightRows().map(r=>'<tr>'+r.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}
+function exportHeights(){const q=s=>'"'+String(s).replace(/"/g,'""').replace(/^[=+@-]/,"'$&")+'"';download(new Blob(['\ufeff'+[['Componente','Espacio','Circuito','Altura','Techo','Vertical'],...heightRows()].map(r=>r.map(q).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}),'alturas.csv')}
+
+function v3Sig(){return JSON.stringify([installation(),state.parcels,state.rooms,state.walls,state.devices.map(d=>[d.id,d.type,d.x,d.y,d.r,d.w,d.height,d.sill,d.flip,d.mountZ]),V3.low,V3.wiresVisible,V3.wiresVisible?state.wires:null,V3.wiresVisible?state.routes:null])}
 function v3Open(){
  if(!window.THREE) return toast('La vista 3D no está disponible en este equipo.',true);
  if(!state.rooms.length&&!state.walls.length&&!state.parcels?.length) return toast('Primero dibuje los espacios del plano (pestaña 🏠 Plano).',true);
@@ -7581,7 +7683,7 @@ function v3Build(){
  const g=new THREE.Mesh(new THREE.PlaneGeometry(400,400),v3m(0xc5d1b8)); g.rotation.x=-Math.PI/2; g.position.set(cx,-.01,cz); S.add(g);
  addParcels3D(S);
  V3.ceil=new THREE.Group(); V3.ceil.visible=V3.mode==='walk'; S.add(V3.ceil);
- state.rooms.forEach(r=>{const cp=new THREE.Mesh(new THREE.PlaneGeometry(r.w/100,r.h/100),v3m(0xf7f5f0,{side:THREE.DoubleSide}));cp.rotation.x=Math.PI/2;cp.position.set((r.x+r.w/2)/100,(r.height??WALL_HEIGHT)/100,(r.y+r.h/2)/100);V3.ceil.add(cp)});
+ state.rooms.forEach(r=>{const cp=new THREE.Mesh(new THREE.PlaneGeometry(r.w/100,r.h/100),v3m(0xf7f5f0,{side:THREE.DoubleSide}));cp.rotation.x=Math.PI/2;cp.position.set((r.x+r.w/2)/100,(r.ceilingZ??r.height??WALL_HEIGHT)/100,(r.y+r.h/2)/100);V3.ceil.add(cp)});
  state.rooms.forEach(r=>{const c=new THREE.Color(ROOMC[r.type]||'#f5f5f5').multiplyScalar(.93);const f=new THREE.Mesh(new THREE.PlaneGeometry(r.w/100,r.h/100),v3m(c));f.rotation.x=-Math.PI/2;f.position.set((r.x+r.w/2)/100,.002,(r.y+r.h/2)/100);S.add(f)});
  // Las piezas sólidas comparten las dimensiones y cortes de la vista 2D.
  const displayHeight=V3.low?100:Infinity,wallM=v3m(0xf1ece2),glassM=v3m(0x9fd3f5,{transparent:true,opacity:.35,roughness:.1}),opens=state.devices.filter(d=>CAT[d.type].open);
@@ -7603,7 +7705,7 @@ function v3Build(){
  // aparatos eléctricos
  const white=v3m(0xf7f7f5,{roughness:.5}), dark=v3m(0x263238), brass=v3m(0xc9a227,{metalness:.6,roughness:.4});
  state.devices.forEach(d=>{const C=CAT[d.type]; if(C.arch||d.type==='punta') return;
-  if(CEIL.includes(d.type)){const x=d.x/100,z=d.y/100,ceiling=(V3.low?100:(roomOf(d)?.height??WALL_HEIGHT))/100,gr=new THREE.Group();gr.position.set(x,ceiling-.02,z);S.add(gr);
+  if(CEIL.includes(d.type)){const x=d.x/100,z=d.y/100,ceiling=mountZ(d)/100,gr=new THREE.Group();gr.position.set(x,ceiling-.02,z);S.add(gr);
    let glow;
    if(d.type==='bombillo'){gr.add(v3Box(.12,.03,.12,white,0,0,0));const sock=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,.08,12),v3m(0xb0bec5));sock.position.y=-.05;gr.add(sock);glow=new THREE.Mesh(new THREE.SphereGeometry(.065,20,14),v3m(0xf5f5f0,{emissive:0xffd27a,emissiveIntensity:0,roughness:.2}));glow.position.y=-.14;gr.add(glow)}
    else if(d.type==='led'){glow=new THREE.Mesh(new THREE.CylinderGeometry(.2,.2,.03,28),v3m(0xf7f9fb,{emissive:0xfff3d6,emissiveIntensity:0}));glow.position.y=-.015;gr.add(glow)}
@@ -7613,7 +7715,7 @@ function v3Build(){
    else {glow=v3Box(.3,.02,.3,v3m(0xeceff1,{emissive:0xffffff,emissiveIntensity:0}),0,-.01,0);gr.add(glow);const bl=new THREE.Group();bl.position.y=-.025;[0,1,2,3].forEach(i=>bl.add(v3Box(.12,.005,.04,v3m(0x90caf9),.07*Math.cos(i*1.57),0,.07*Math.sin(i*1.57),-i*1.57)));gr.add(bl);V3.fans.push({g:bl,id:d.id})}
    let light=null; if(d.type!=='extractor'){light=new THREE.PointLight(0xffd9a0,0,9,2);light.position.set(x,ceiling-.25,z);S.add(light)}
    V3.lamps.push({id:d.id,glow,light});return}
-  const h=MOUNT[d.type]; if(h==null) return;
+  if(!mountable(d))return;const h=mountZ(d)/100;
   const F=v3WallFace(d), gr=new THREE.Group(); gr.position.set(F.x,h,F.z); gr.lookAt(F.x+F.fx,h,F.z+F.fz); S.add(gr);
   let pw=.085,ph=.125;
   if(d.type==='tablero'){pw=.38;ph=.52} if(d.type==='int_toma'){ph=.15} if(d.type==='ducha'){pw=.16;ph=.16} if(d.type==='transformador'){pw=.12;ph=.12} if(d.type==='varilla'){pw=.04;ph=.1}
@@ -7629,6 +7731,15 @@ function v3Build(){
    const light=new THREE.PointLight(0xffd9a0,0,7,2);const wp=new THREE.Vector3(0,0,.25);gr.localToWorld(wp);light.position.copy(wp);S.add(light);V3.lamps.push({id:d.id,glow:lamp,light})}
   if(d.type==='timbre'||d.type==='timbre12') V3.lamps.push({id:d.id,glow:plate,light:null});
  });
+ if(V3.wiresVisible){
+  for(const w of state.wires){
+   const pts=wirePts(w);if(!pts.length)continue;
+   const y=routeZ()/100,first=pts[0],last=pts.at(-1),a=dev(w.a.d),b=dev(w.b.d);
+   const points=[new THREE.Vector3(first.x/100,mountZ(a)/100,first.y/100),...pts.map(p=>new THREE.Vector3(p.x/100,y,p.y/100)),new THREE.Vector3(last.x/100,mountZ(b)/100,last.y/100)];
+   const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),new THREE.LineBasicMaterial({color:COLORS[w.color].c,depthTest:false,transparent:true,opacity:.8}));
+   line.renderOrder=5;S.add(line);
+  }
+ }
  V3.orbit.t=new THREE.Vector3(cx,.8,cz); V3.orbit.dist=Math.max(8,Math.max(b.w,b.h)/100*1.25);
  v3Sim(); v3Sky();
 }
@@ -7761,6 +7872,7 @@ function v3Bind(){
   if(a==='fit'){v3SetMode('orbit');v3Fit()}
   if(a==='close')v3Close(); if(a==='orbit'||a==='walk')v3SetMode(a);
   if(a==='night'){V3.night=!V3.night;v3Sky();v3Sim()}
+  if(a==='wires'){V3.wiresVisible=!V3.wiresVisible;b.classList.toggle('on',V3.wiresVisible);v3Build()}
   if(a==='low'){V3.low=!V3.low;b.classList.toggle('on',V3.low);if(V3.mode==='walk')v3SetMode('orbit');v3Build()}});
 }
 
