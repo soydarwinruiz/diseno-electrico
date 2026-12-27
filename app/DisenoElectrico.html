@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>
-const APP_VERSION='2.17.0';
+const APP_VERSION='2.18.0';
 const versionProbe=parent!==window&&location.search.startsWith('?deProbe=');
 if(versionProbe){
  parent.postMessage({probe:location.search.slice(9),version:APP_VERSION},'*');
@@ -962,6 +962,8 @@ function setBk(c,bk){c.bk=bk;const t=BKT[bk];if(!t.dif)delete c.sensitivity;c.po
 const PNL=()=>{if(!state.panel)state.panel={style:'metal',slots:12};return state.panel};
 const panelDesc=()=>{const P=PNL();return `Tablero ${PSTYLES[P.style].n[0].toLowerCase()+PSTYLES[P.style].n.slice(1)} de ${P.slots} ${P.style==='riel'?'módulos':'espacios'}`};
 const KINDS={
+ aire120:{n:'Aire acondicionado 120 V',br:20,g:'12',p:1},
+ aire240:{n:'Aire acondicionado 208/240 V',br:20,g:'12',p:2},
  iluminacion:{n:'Iluminación',br:15,g:'14',p:1},
  tomas:{n:'Tomas generales',br:20,g:'12',p:1},
  cocina:{n:'Cocina – pequeños artefactos',br:20,g:'12',p:1},
@@ -1072,13 +1074,13 @@ const DRAW={
 
 // Tablero de distribución (dibujo dinámico según los circuitos)
 function panelGeom(cs){
- const cols=[]; cs.forEach((c,i)=>{cols.push({c,i,p:'a'}); if(c.poles==2) cols.push({c,i,p:'b'})});
+ const cols=[]; cs.forEach((c,i)=>{const index=state.circuits.indexOf(c);if(index>=0)i=index;cols.push({c,i,p:'a'}); if(c.poles==2) cols.push({c,i,p:'b'})});
  const real=cs===state.circuits, L=real?panelLayout():null, nE=L?Math.max(0,Math.min(42,Math.floor(L.total-L.used))):0;
  const TS=12, nC=cols.length, W=Math.max(100,(nC+nE+2)*TS+30), H=80, x0=-W/2+14+TS/2, iN=nC+nE, iT=nC+nE+1;
  return {cols,TS,W,H,nC,nE,iN,iT,L,tx:j=>x0+j*TS+(j>=iN?8:0)};
 }
 DRAW.tablero=(d,on,cs)=>{
- cs=cs||state.circuits; const g=panelGeom(cs),{W,H,TS,nC}=g, sty=PNL().style;
+ cs=cs||(subPanels().length?boardCircuits(d):state.circuits); const g=panelGeom(cs),{W,H,TS,nC}=g, sty=PNL().style;
  const box=['metal','superficie'].includes(sty)?'url(#gMetal)':'#f2f2ee', inner=['metal','superficie'].includes(sty)?'#3a4148':'#fdfdfb', tc=['metal','superficie'].includes(sty)?'#e8edf2':'#37474f';
  let s=`<rect x="${-W/2+2}" y="${-H/2+2.5}" width="${W}" height="${H}" rx="3" fill="rgba(0,0,0,.2)"/>`+
   `<rect x="${-W/2}" y="${-H/2}" width="${W}" height="${H}" rx="3" fill="${box}" stroke="#5f6770" stroke-width=".8"/>`+
@@ -1107,8 +1109,160 @@ DRAW.tablero=(d,on,cs)=>{
 // =====================================================================
 //  Catálogo de aparatos
 // =====================================================================
+DRAW.subtablero=(d,on)=>{const g=panelGeom(boardCircuits(d));return `<rect x='${-g.W/2}' y='-40' width='${g.W}' height='80' rx='5' fill='#d8e8fb' stroke='#25538a'/><text x='0' y='-25' font-size='9' text-anchor='middle' fill='#153b69'>SUBTABLERO</text>`+g.cols.map((r,i)=>`<g data-hit='brk' data-id='${d.id}' data-c='${r.c.id}'><rect x='${g.tx(i)-4}' y='-12' width='8' height='28' rx='2' fill='${r.c.on&&!r.c.tripped?'#1e3a5f':'#94a3b8'}'/></g>`).join('')};
+DRAW.aire120=DRAW.aire240=(d,on)=>`<rect x='-22' y='-12' width='44' height='24' rx='4' fill='#ecf3f9' stroke='#476582'/><path d='M-17 5H17M-17 8H17' stroke='#64748b'/><circle cx='15' cy='-5' r='2' fill='${on?'#16a34a':'#94a3b8'}'/><text text-anchor='middle' y='1' font-size='9' fill='#264761'>A/C</text>`;
 const T=(k,x,y,t)=>({k,x,y,t});  // t: f=fase(latón) n=neutro(plateado) t=tierra(verde) c=común(negro) j=empalme
+// RETIE 2026 · modelo de distribución residencial (alimentadores radiales directos).
+const isDistribution=d=>!!d&&['tablero','subtablero'].includes(d.type);
+const isAir=d=>!!d&&['aire120','aire240'].includes(d.type);
+function circuitPanel(c){return c?.boardId?dev(c.boardId):getPanel()}
+function boardCircuits(d){return state.circuits.filter(c=>circuitPanel(c)?.id===d.id)}
+function boardName(d){return d?.label|| (d?.type==='subtablero'?'Subtablero '+(state.devices.filter(x=>x.type==='subtablero').indexOf(d)+1):'Tablero principal')}
+function subPanels(){return state.devices.filter(d=>d.type==='subtablero')}
+function feederCfg(d){return d.feeder||{breaker:0,gauge:'12',busA:0,slots:12,on:false}}
+function feederLength(d){
+ const f=feederCfg(d),p=getPanel();
+ if(!p)return null;
+ return f.lengthM??((Math.abs(d.x-p.x)+Math.abs(d.y-p.y))/100+verticalLength(d)+verticalLength(p));
+}
+function lineLoads(rows){
+ let A=0,B=0,AB=0;
+ for(const {c,I} of rows){if(I==null)continue;if(c.poles===2)AB+=I;else if(c.fase==='B')B+=I;else A+=I}
+ // Suma aritmética conservadora por línea; no presupone factores de demanda.
+ return {A:A+AB,B:B+AB};
+}
+function feederStats(d,rows=loadTable().rows){
+ const f=feederCfg(d),loads=lineLoads(rows.filter(r=>r.c.boardId===d.id)),I=Math.max(loads.A,loads.B),L=feederLength(d);
+ const amp=Math.min(AMP[f.gauge]??0,f.ampacity??Infinity),r=L==null?null:L*OHM_KM[f.gauge]/1000;
+ // Cota conservadora fase+retorno para ramales 120 V. Para bipolar, 2R I / V.
+ const dv=r==null?null:2*r*I, pct=dv==null?null:dv/120*100;
+ return {I,L,amp,dv,pct,loads,f};
+}
+function feederPowered(d){const f=feederCfg(d);return !!getPanel()&&f.on===true&&f.breaker>0&&f.busA>0}
+function serviceDrop(){
+ const p=PNL(),L=p.serviceLength,g=p.serviceGauge;
+ if(!(L>0)||!Object.hasOwn(OHM_KM,g))return null;
+ const loads=lineLoads(loadTable().rows),I=Math.max(loads.A,loads.B),volts=2*L*OHM_KM[g]*I/1000;
+ return {L,I,volts,pct:volts/120*100};
+}
+function branchAmp(c){return Math.min(AMP[c.gauge]??0,c.ampacity??Infinity)}
+function designCurrent(d,V){return V?(d.va||0)/V:0}
+function boardCapacity(d){const count=boardCircuits(d).reduce((n,c)=>n+(c.poles===2?2:c.bk==='tandem'?.5:1),0)+(d.type==='tablero'?subPanels().length*(supply().ll?2:1):0);return {count,slots:d.type==='tablero'?PNL().slots:feederCfg(d).slots}}
+function validateDistribution(o,problems){
+ const ds=Array.isArray(o.devices)?o.devices:[],cs=Array.isArray(o.circuits)?o.circuits:[];
+ const positive=(x,allowZero=true)=>typeof x==='number'&&Number.isFinite(x)&&x>=(allowZero?0:0.001)&&x<=1000000;
+ if(o.panel?.serviceLength!==undefined&&!positive(o.panel.serviceLength,false))problems.push('Longitud de acometida incorrecta');
+ if(o.panel?.serviceGauge!==undefined&&!Object.hasOwn(AMP,o.panel.serviceGauge))problems.push('Calibre de acometida incorrecto');
+ for(const c of cs)if(c&&typeof c==='object'){
+  if(c.boardId!==undefined&&!ds.some(d=>d?.id===c.boardId&&d.type==='subtablero'))problems.push('Circuito con subtablero inexistente: '+c.id);
+  if(c.ampacity!==undefined&&!positive(c.ampacity,false))problems.push('Ampacidad no válida: '+c.id);
+ }
+ for(const d of ds){if(!d||typeof d!=='object')continue;
+  if(isAir(d))for(const k of ['inputW','pf','mca','mocp','btu'])if(d[k]!==undefined&&(!positive(d[k])||k==='pf'&&(d[k]<=0||d[k]>1)))problems.push('Dato de placa incorrecto: '+d.id+' '+k);
+  if(d.type==='subtablero'&&d.feeder!==undefined){
+   const f=d.feeder;if(!f||typeof f!=='object'||!positive(f.breaker)||!positive(f.busA)||!Object.hasOwn(AMP,f.gauge)||!Number.isInteger(f.slots)||f.slots<1||f.slots>120||typeof f.on!=='boolean'||f.lengthM!=null&&!positive(f.lengthM,false)||f.ampacity!==undefined&&!positive(f.ampacity,false)||f.groundGauge!==undefined&&!Object.hasOwn(AMP,f.groundGauge))problems.push('Alimentador no válido: '+d.id);
+  }
+ }
+}
+function feederFindings(E,W,I){
+ const sd=serviceDrop();
+ if(sd&&sd.pct>3)E('Caída de tensión estimada en acometida '+dropPercent(sd.pct)+' % supera 3 %. [RETIE Libro 3, Título 26 f]');
+ else if(!sd)I('Acometida: pendiente longitud y calibre para estimar caída (límite 3 %).');
+
+ for(const d of subPanels()){
+  const {f,I:amps,amp,L,pct}=feederStats(d),ref='d:'+d.id,n=boardName(d),cap=boardCapacity(d);
+  if(!getPanel())E(n+': falta tablero principal.',ref);
+  if(!f.breaker||!f.busA)W(n+': indique protección del alimentador y capacidad del barraje; sin esos datos no se habilita la simulación.',ref);
+  if(f.breaker>amp)E(n+': protección del alimentador supera ampacidad orientativa/corregida del conductor.',ref);
+  if(f.busA&&f.breaker>f.busA)E(n+': protección supera barraje.',ref);
+  if(f.breaker&&amps>f.breaker)E(n+': corriente de diseño por línea '+f1(amps)+' A supera protección '+f.breaker+' A.',ref);
+  if(amps>amp)E(n+': corriente de diseño supera capacidad del conductor del alimentador.',ref);
+  if(cap.count>cap.slots)E(n+': faltan espacios para las protecciones ramales.',ref);
+  if(!f.lengthM)I(n+': distancia de alimentador estimada en planta más bajantes; confirme longitud real y ruta.',ref);
+  if(!f.groundGauge)W(n+': conductor de protección y tubería del alimentador pendientes de dimensionar; presupuesto parcial.',ref);
+  if(!f.ampacity)I(n+': falta ampacidad corregida por temperatura, agrupamiento y terminales.',ref);
+  if(pct>5)E(n+': alimentador por sí solo supera 5 % de caída estimada a carga plena.',ref);
+  I(n+': alimentador radial desde tablero principal, neutro y protección separados. Verificar unión equipotencial, Icc, coordinación, placa y conductor de protección. [RETIE Libro 3, 3.17.8 y 3.27.3]',ref);
+ }
+ for(const d of state.devices.filter(isAir)){
+  const ref='d:'+d.id,c=circ(d.c),V=c?branchVoltage(c):null;
+  if(!(d.va>0))W('Aire acondicionado: falta potencia aparente o datos eléctricos de placa. BTU/h no equivale a consumo eléctrico.',ref);
+  if(!d.mca||!d.mocp)W('Aire acondicionado: registrar MCA (ampacidad mínima) y MOCP (máxima protección) de placa; dimensionamiento pendiente. [NTC 2050 art. 440]',ref);
+  if(c){
+   const cap=branchAmp(c);
+   if(d.mca>Math.min(cap,...state.wires.filter(w=>w.c===c.id&&w.role!=='tierra'&&w.role!=='spt').map(w=>AMP[w.gauge]??0)))E('Aire acondicionado: MCA de placa '+d.mca+' A supera capacidad del conductor '+cap+' A.',ref);
+   if(d.mocp&&c.breaker>d.mocp)E('Aire acondicionado: breaker '+c.breaker+' A supera MOCP de placa '+d.mocp+' A.',ref);
+   if(V&&designCurrent(d,V)>c.breaker)E('Aire acondicionado: corriente de carga supera el breaker seleccionado.',ref);
+   if(c.poles!==(d.type==='aire240'?2:1))E('Aire acondicionado: número de polos no coincide con tensión de placa seleccionada.',ref);
+   if(d.type==='aire240'&&V===208)W('Aire acondicionado: confirmar compatibilidad específica con 208 V.',ref);
+   if(state.devices.filter(x=>x.c===c.id&&isElec(x)).length>1)W('Aire acondicionado: comparte circuito con otra carga; comprobar circuito requerido y placa.',ref);
+  }
+ }
+}
+function setCircuitBoard(c,id){
+ if(id=== (c.boardId||''))return;
+ if(state.wires.some(w=>w.c===c.id||[w.a,w.b].some(e=>e.t==='C'+c.id+'a'||e.t==='C'+c.id+'b'))){toast('Para trasladar un circuito, primero retire su cableado y vuelva a conectarlo al tablero destino.',true);renderSide();return}
+ upd(()=>{if(id)c.boardId=id;else delete c.boardId;c.slot=null});
+}
+function appendDistributionPanel(B){
+ const section=document.createElement('section');section.className='note';section.innerHTML='<h4>Distribución</h4><p>Tablero principal y subtableros radiales. La vista interactiva de tacos es consolidada; los bornes en planta corresponden al tablero asignado.</p>'+subPanels().map(d=>{const s=feederStats(d);return '<p><b>'+esc(boardName(d))+'</b> · '+f1(s.I)+' A · '+(s.L==null?'—':f1(s.L)+' m')+' · ΔV '+(s.pct==null?'—':dropPercent(s.pct)+' %')+'</p>'}).join('')+'<button class="btn" id="addSubPanel">Colocar subtablero</button>';
+ B.prepend(section);
+ const service=document.createElement('section');service.className='note';const p=PNL(),sd=serviceDrop();
+ service.innerHTML='<h4>Acometida · caída independiente</h4>'+row('Longitud (m)','<input id="serviceLength" type="number" min=".01" max="100000" step="any" value="'+(p.serviceLength??'')+'">')+row('Calibre Cu','<select id="serviceGauge"><option value="">Sin dato</option>'+GAUGES.filter(g=>g!=='18').map(g=>'<option '+(p.serviceGauge===g?'selected':'')+' value="'+g+'">'+g+' AWG</option>').join('')+'</select>')+'<p>'+ (sd?dropPercent(sd.pct)+' % · '+f1(sd.volts)+' V · '+f1(sd.I)+' A (estimación conservadora por línea)':'Pendiente de datos')+' · límite RETIE 3 %. No se suma al límite separado de 5 %.</p>';
+ section.append(service);
+ service.querySelector('#serviceLength').onchange=e=>{const x=e.target;if(x.value&&!x.checkValidity()){x.reportValidity();return}upd(()=>{if(x.value)p.serviceLength=+x.value;else delete p.serviceLength})};
+ service.querySelector('#serviceGauge').onchange=e=>upd(()=>{if(e.target.value)p.serviceGauge=e.target.value;else delete p.serviceGauge});
+ $('#addSubPanel').onclick=()=>{placeType='subtablero';setMode('place');showCompactPanel('')};
+ for(const c of state.circuits){
+  const el=B.querySelector('[data-ci="'+c.id+'"][data-f="kind"]');if(!el)continue;
+  const label=document.createElement('label');label.textContent='Tablero';const select=document.createElement('select');select.setAttribute('aria-label','Tablero de '+cName(c.id));select.add(new Option('Principal',''));for(const d of subPanels())select.add(new Option(boardName(d),d.id));select.value=c.boardId||'';select.onchange=()=>setCircuitBoard(c,select.value);label.append(select);el.parentElement.after(label);
+  const l=document.createElement('label');l.textContent='Ampacidad corregida (A)';const inp=document.createElement('input');inp.type='number';inp.min='.1';inp.max='1000';inp.step='any';inp.placeholder='Por verificar';inp.value=c.ampacity??'';inp.onchange=()=>{if(inp.value!==''&&!inp.checkValidity()){inp.reportValidity();return}upd(()=>{if(inp.value==='')delete c.ampacity;else c.ampacity=+inp.value})};l.append(inp);label.after(l);
+ }
+}
+function appendSubpanelProperties(B,d){
+ const f=feederCfg(d),stats=feederStats(d),section=document.createElement('section');section.className='note';
+ const field=(key,label,value,min=0,max=1000)=>row(label,'<input data-feeder="'+key+'" type="number" min="'+min+'" max="'+max+'" step="any" value="'+(value??'')+'">');
+ section.innerHTML='<h4>Alimentador desde tablero principal</h4>'+field('breaker','Breaker (A)',f.breaker)+field('busA','Barraje (A)',f.busA)+row('Calibre Cu','<select data-feeder="gauge">'+GAUGES.filter(g=>g!=='18').map(g=>'<option value="'+g+'" '+(g===f.gauge?'selected':'')+'>'+g+' AWG</option>').join('')+'</select>')+row('Protección (PE), Cu','<select data-feeder="groundGauge"><option value="">Por verificar</option>'+GAUGES.filter(g=>g!=='18').map(g=>'<option value="'+g+'" '+(g===f.groundGauge?'selected':'')+'>'+g+' AWG</option>').join('')+'</select>')+field('ampacity','Ampacidad corregida (A)',f.ampacity,.1)+field('slots','Espacios',f.slots,1,120)+field('lengthM','Longitud real (m)',f.lengthM,.01,100000)+'<label><input type="checkbox" data-feeder="on" '+(f.on?'checked':'')+'> Alimentador conectado (simulación ideal)</label><p>Longitud '+(stats.L==null?'—':f1(stats.L)+' m')+' · carga máx. por línea '+f1(stats.I)+' A · caída estimada '+(stats.pct==null?'—':dropPercent(stats.pct)+' %')+'. Neutro y tierra separados; verificación por profesional.</p><button class="btn" id="subCircuits">Configurar circuitos</button>';
+ B.prepend(section);
+ section.querySelectorAll('[data-feeder]').forEach(el=>el.onchange=()=>{if(el.type==='number'&&el.value!==''&&(!el.checkValidity()||el.dataset.feeder==='slots'&&!Number.isInteger(+el.value))){toast('Dato de alimentador inválido.',true);renderSide();return}const k=el.dataset.feeder;upd(()=>{d.feeder={...f};if(el.value===''&&['lengthM','ampacity','groundGauge'].includes(k))delete d.feeder[k];else d.feeder[k]=el.type==='checkbox'?el.checked:el.tagName==='SELECT'?el.value:+el.value})});
+ $('#subCircuits').onclick=()=>{sideTab='panel';renderSide()};
+}
+function appendAirProperties(B,d){
+ const section=document.createElement('section');section.className='note';
+ section.innerHTML='<h4>Datos eléctricos de placa</h4>'+[['btu','Capacidad térmica (BTU/h)',0],['inputW','Consumo activo (W)',0],['pf','Factor de potencia',0.01],['mca','MCA (A)',0],['mocp','MOCP (A)',0]].map(([k,l,min])=>row(l,'<input type="number" step="any" min="'+min+'" '+(k==='pf'?'max="1"':'max="1000000"')+' data-air="'+k+'" value="'+(d[k]??'')+'">')).join('')+'<p>Potencia aparente (VA) editable arriba. Si se indican W y factor de potencia, se calcula VA = W / FP. Sin placa no se certifica la selección. Tensión: '+(d.type==='aire240'?'208/240 V (confirmar placa)':'120 V')+'.</p>';
+ B.prepend(section);
+ section.querySelectorAll('[data-air]').forEach(el=>el.onchange=()=>{if(el.value!==''&&!el.checkValidity()){el.reportValidity();return}upd(()=>{const k=el.dataset.air;
+ if(el.value==='')delete d[k];else d[k]=+el.value;
+ if(d.inputW>0&&d.pf>0)d.va=d.inputW/d.pf;
+ })});
+}
+function distributionSVG(){
+ const boards=[getPanel(),...subPanels()].filter(Boolean),W=1000,H=100+boards.length*110;
+ const t=(x,y,z,size=12)=>`<text x="${x}" y="${y}" font-size="${size}" fill="#193a5f">${esc(String(z))}</text>`;
+ let s=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="#fff"/>`+t(20,25,'Distribución radial · '+supply().label,17)+t(20,48,'Red → medidor → totalizador '+state.mainA+' A → principal');
+ boards.forEach((d,i)=>{const y=70+i*110,f=d.type==='subtablero'?feederStats(d):null; s+=`<rect x="20" y="${y}" width="960" height="94" rx="7" fill="#eff5fa" stroke="#90a4ae"/>`+t(35,y+20,boardName(d),15)+t(35,y+39,f?'Desde principal · '+f.f.breaker+' A · '+f.f.gauge+' AWG · '+(f.L==null?'—':f1(f.L)+' m'):'Barraje principal');const cs=boardCircuits(d);s+=t(35,y+63,cs.map(c=>cName(c.id)+' '+c.breaker+' A').join('  |  ').slice(0,155));});
+ return s+'</svg>';
+}
+function distributionReport(){
+ if(!subPanels().length)return '';
+ return '<h3>Alimentadores y subtableros</h3><table class="t"><tr><th>Destino</th><th>Protección</th><th>Calibre Cu</th><th>Longitud</th><th>Corriente máx.</th><th>ΔV estimada (120 V)</th><th>Ramales</th></tr>'+subPanels().map(d=>{const s=feederStats(d);return '<tr><td>'+esc(boardName(d))+'</td><td>'+s.f.breaker+' A</td><td>'+s.f.gauge+' AWG</td><td>'+(s.L==null?'—':f1(s.L)+' m')+'</td><td>'+f1(s.I)+' A</td><td>'+(s.pct==null?'—':dropPercent(s.pct)+' %')+'</td><td>'+boardCircuits(d).map(c=>cName(c.id)).join(', ')+'</td></tr>'}).join('')+'</table><p>Longitud y caída estimadas: alimentadores radiales, conductor de retorno del mismo calibre, suma conservadora por línea.</p>';
+}
+function retieLesson(){
+ return '<div class="gc"><h2>Normativa colombiana · RETIE 2026</h2><p>Resolución 40284 del 23 de junio de 2026. El RETIE tiene cuatro libros; esta aplicación es una herramienta de apoyo y no emite certificados.</p><a target="_blank" rel="noopener" href="https://www.minenergia.gov.co/es/misional/energia-electrica-2/reglamentos-tecnicos/reglamento-t%C3%A9cnico-de-instalaciones-el%C3%A9ctricas-retie/">Consultar texto oficial y libros</a><h3>Libro 3 · instalaciones</h3>'+[
+ ['Diseño','Título 3: según el alcance del diseño, documentar cargas, regulación, protecciones, canalizaciones y diagramas.'],
+ ['Tableros','Artículo 3.17.8: rotulado, capacidad, espacios de trabajo, conexión equipotencial, condiciones del fabricante.'],
+ ['Conductores','Artículo 3.17.13 h: coordinar capacidad de corriente y temperatura de terminales. NTC 2050 segunda actualización, arts. 110 y 310.'],
+ ['Caída de tensión','Título 26 f: acometida ≤ 3 %; alimentadores + ramales ≤ 5 % a carga plena de diseño. Un objetivo de 3 % para el ramal es una referencia de diseño, no sustituye el límite acumulado.'],
+ ['Protecciones','Artículo 3.27.3: protección contra sobrecorriente para alimentadores y ramales; coordinación con conductores, equipos e Icc.'],
+ ['Instalaciones básicas','Artículo 3.28.1: remite a NTC 2050 segunda actualización, arts. 110, 210, 215, 220, 225, 230, 240 y 250. Aire acondicionado: revisar además art. 440 y datos de placa.'],
+ ['Evaluación','Libro 4: requisitos de evaluación de conformidad; verificar aplicabilidad, documentación, productos, inspección y profesional competente.']
+ ].map(([t,x])=>'<article class="note"><b>'+esc(t)+'</b><p>'+esc(x)+'</p></article>').join('')+'<h3>Ejercicio: caída por distancia</h3><p>Modelo resistivo aproximado: ΔV = I × R de ida y retorno. Al duplicar la longitud y mantener corriente y sección, se duplica la caída. A mayor sección disminuye la resistencia. El programa incluye las bajantes, pero no reemplaza cálculos de impedancia, temperatura o cortocircuito.</p></div>';
+}
+
 const CAT={
+ subtablero:{n:'Subtablero de distribución',g:'Tablero y especiales',h:'Según diseño',bb:[46,50],note:'Alimentador radial directo desde el principal. Configure protección, calibre, barraje y circuitos.'},
+ aire120:{n:'Aire acondicionado 120 V',g:'Tablero y especiales',kind:'toma',va:0,h:'2,20 m (referencia)',box:'Caja de conexión',bb:[44,28],terms:[T('F',-12,18,'f'),T('N',0,18,'n'),T('T',12,18,'t')]},
+ aire240:{n:'Aire acondicionado 208/240 V',g:'Tablero y especiales',kind:'t220',va:0,h:'2,20 m (referencia)',box:'Caja de conexión',bb:[44,28],terms:[T('F1',-12,18,'f'),T('F2',0,18,'f'),T('T',12,18,'t')]},
  bombillo:{n:'Bombillo',g:'Iluminación',kind:'luz',va:100,h:'Techo',box:'Caja octagonal',bb:[30,40],terms:[T('F',-8,21,'f'),T('N',8,21,'n')],note:'El interruptor siempre debe cortar la FASE (borne de latón F); el neutro (blanco) va directo al casquillo exterior.'},
  led:{n:'Panel / plafón LED',g:'Iluminación',kind:'luz',va:24,h:'Techo',box:'Caja octagonal',bb:[36,36],terms:[T('F',-8,21,'f'),T('N',8,21,'n')]},
  aplique:{n:'Aplique de pared',g:'Iluminación',kind:'luz',va:60,h:'1,80 m',box:'Caja octagonal',bb:[30,36],terms:[T('F',-8,21,'f'),T('N',8,21,'n')]},
@@ -1159,8 +1313,8 @@ const CAT={
 const SWITCHES=['int_sencillo','int_doble','int_triple','int_conmutable','int_cruce','pulsador','int_toma','dimmer','sensor_mov','fotocelda'];
 const isLight=d=>CAT[d.type].kind==='luz';
 const isComm=d=>!!CAT[d.type].comm;
-const isOutlet=d=>CAT[d.type].kind==='toma';
-const isElec=d=>{const C=CAT[d.type];return !C.arch&&!C.comm&&C.kind!=='bt'&&!['tablero','empalme','varilla','derivacion','punta'].includes(d.type)};
+const isOutlet=d=>CAT[d.type].kind==='toma'&&!isAir(d);
+const isElec=d=>{const C=CAT[d.type];return !C.arch&&!C.comm&&C.kind!=='bt'&&!['tablero','subtablero','empalme','varilla','derivacion','punta'].includes(d.type)};
 
 // =====================================================================
 //  Estado
@@ -1338,7 +1492,7 @@ function projectIntegrityProblems(o){
   for(const side of ['a','b']){
    const ref=w[side],d=object(ref)&&maps.devices.get(ref.d);
    if(!d){problems.push('cable '+w.id+': extremo '+side+' apunta a un aparato inexistente');continue}
-   const valid=d.type==='tablero'?boardTerms.has(ref.t):(CAT[d.type]?.terms||[]).some(t=>t.k===ref.t);
+   const valid=isDistribution(d)?(['N','T'].includes(ref.t)||[...maps.circuits.values()].some(c=>(c.boardId||'')===(d.type==='subtablero'?d.id:'')&&(ref.t==='C'+c.id+'a'||c.poles===2&&ref.t==='C'+c.id+'b'))):(CAT[d.type]?.terms||[]).some(t=>t.k===ref.t);
    if(!valid)problems.push('cable '+w.id+': borne «'+ref.t+'» inexistente en '+ref.d);
   }
   if(w.c!=null&&w.c!==''&&!maps.circuits.has(w.c))problems.push('cable '+w.id+': circuito inexistente «'+w.c+'»');
@@ -1350,7 +1504,7 @@ function projectIntegrityProblems(o){
   if(!object(o.layers))problems.push('la configuración de capas no es válida');
   else for(const [name,layer] of Object.entries(o.layers))if(!object(layer)||['visible','locked'].some(k=>layer[k]!==undefined&&typeof layer[k]!=='boolean'))problems.push('capa '+name+': visibilidad o bloqueo no válido');
  }
- validateInstallation(o,problems);
+ validateInstallation(o,problems);validateDistribution(o,problems);
  validateParcels(o,problems);
  if(typeof validateRoutesIntegrity==='function')validateRoutesIntegrity(o,problems);
  if(typeof validateConstructionDimensions==='function')validateConstructionDimensions(o,problems);
@@ -1521,8 +1675,8 @@ function loadLocal(){try{const cur=localStorage.getItem('disenoElectrico.cur'),s
 // =====================================================================
 function termsOf(d){
  const c=CAT[d.type]; if(!c) return [];
- if(d.type==='tablero'){
-  const g=panelGeom(state.circuits);
+ if(isDistribution(d)){
+  const g=panelGeom(subPanels().length?boardCircuits(d):state.circuits);
   const out=g.cols.map((r,j)=>({...T('C'+r.c.id+r.p,g.tx(j),g.H/2+7,'f'),lb:''}));
   out.push({...T('N',g.tx(g.iN),g.H/2+7,'n'),lb:'N'},{...T('T',g.tx(g.iT),g.H/2+7,'t'),lb:'T'}); return out;
  }
@@ -1533,7 +1687,7 @@ const scaleOf=d=>CAT[d.type].arch?1:state.iconScale;
 function local2w(d,x,y){const s=scaleOf(d),a=(d.r||0)*Math.PI/180;x*=s;y*=s;return{x:d.x+x*Math.cos(a)-y*Math.sin(a),y:d.y+x*Math.sin(a)+y*Math.cos(a)}}
 function w2local(d,p){const s=scaleOf(d),a=-(d.r||0)*Math.PI/180,dx=p.x-d.x,dy=p.y-d.y;return{x:(dx*Math.cos(a)-dy*Math.sin(a))/s,y:(dx*Math.sin(a)+dy*Math.cos(a))/s}}
 function tpos(d,k){const t=termsOf(d).find(t=>t.k===k);return t?local2w(d,t.x,t.y):{x:d.x,y:d.y}}
-function bbOf(d){const c=CAT[d.type]; if(d.type==='tablero'){const g=panelGeom(state.circuits);return[g.W+14,g.H+14]} if(c.furn) return [c.furn[0]+6,c.furn[1]+6]; if(d.type==='nota'){const fs=d.fs||14,L=String(d.text||'Nota').split('\n');return [Math.max(...L.map(l=>l.length))*fs*.56+20,L.length*fs*1.25+14]} if(c.arch) return [(d.w||c.dw||100)+6,d.type==='puerta'?(d.w||90)*2+6:d.type==='puerta_doble'?(d.w||140)+6:22]; return c.bb||[40,40]}
+function bbOf(d){const c=CAT[d.type]; if(isDistribution(d)){const g=panelGeom(subPanels().length?boardCircuits(d):state.circuits);return[g.W+14,g.H+14]} if(c.furn) return [c.furn[0]+6,c.furn[1]+6]; if(d.type==='nota'){const fs=d.fs||14,L=String(d.text||'Nota').split('\n');return [Math.max(...L.map(l=>l.length))*fs*.56+20,L.length*fs*1.25+14]} if(c.arch) return [(d.w||c.dw||100)+6,d.type==='puerta'?(d.w||90)*2+6:d.type==='puerta_doble'?(d.w||140)+6:22]; return c.bb||[40,40]}
 // Cada tramo se muestrea una sola vez para dibujo, medición y derivaciones.
 // Controles antiguos: [u,v] en el eje del tramo. Pluma: [dx1,dy1,dx2,dy2]
 // en centímetros respecto a cada extremo. Cada tirador sigue a su propia ancla.
@@ -2646,6 +2800,7 @@ class UF{constructor(){this.p=new Map()}f(x){if(!this.p.has(x))this.p.set(x,x);l
 function buildNet(withSwitches){
  const uf=new UF();
  state.wires.forEach(w=>uf.u(w.a.d+':'+w.a.t,w.b.d+':'+w.b.t));
+ const main=getPanel();if(main)for(const d of subPanels())if(feederCfg(d).breaker>0&&feederCfg(d).busA>0){uf.u(main.id+':N',d.id+':N');uf.u(main.id+':T',d.id+':T')}
  if(withSwitches) state.devices.forEach(d=>internal(d).forEach(([a,b])=>uf.u(d.id+':'+a,d.id+':'+b)));
  return uf;
 }
@@ -2694,12 +2849,12 @@ function simulate(lines=gridLines()){
   const pot=new Map();
   const add=(k,p,src)=>{const r=uf.f(k);if(!pot.has(r))pot.set(r,{p:new Set(),src:new Set()});const o=pot.get(r);o.p.add(p);if(src)o.src.add(src)};
   if(panel){
-   if(state.mainOn!==false) state.circuits.forEach(c=>{if(!c.on||trips.has(c.id))return;
+   if(state.mainOn!==false) state.circuits.forEach(c=>{if(!c.on||trips.has(c.id))return;const source=circuitPanel(c);if(!source||source.type==='subtablero'&&!feederPowered(source))return;
     if(c.poles==2){
      if(!supply().ll)return;
-     if(lines.A)add(panel.id+':C'+c.id+'a','L1',c.id);
-     if(lines.B)add(panel.id+':C'+c.id+'b','L2',c.id);
-    }else if(hasFeed(c,lines))add(panel.id+':C'+c.id+'a',c.fase==='B'?'L2':'L1',c.id)});
+     if(lines.A)add(source.id+':C'+c.id+'a','L1',c.id);
+     if(lines.B)add(source.id+':C'+c.id+'b','L2',c.id);
+    }else if(hasFeed(c,lines))add(source.id+':C'+c.id+'a',c.fase==='B'?'L2':'L1',c.id)});
    add(panel.id+':N','N'); add(panel.id+':T','T');
   }
   let trip=new Set(), kind='';
@@ -2709,21 +2864,22 @@ function simulate(lines=gridLines()){
   const SRC=(d,k)=>{const o=pot.get(uf.f(d.id+':'+k));return o?[...o.src]:[]};
   const res={dev:{},live:new Map(),msgs,trips,amps:{},A:0,B:0,nA:0,nB:0,W:0};
   let lineLoad=0;
-  const addLoad=(d,W,V,srcs)=>{const cid=srcs[0];if(!cid||!W)return;const c=circ(cid);const I=W/V;res.amps[cid]=(res.amps[cid]||0)+I;
-   if(c.poles==2){lineLoad+=I}else if(c.fase==='B'){res.B+=I;res.nB+=I}else{res.A+=I;res.nA+=I} res.W+=W; res.dev[d.id].w=W};
+  const addLoad=(d,W,V,srcs,realW=W)=>{const cid=srcs[0];if(!cid||!W)return;const c=circ(cid);const I=W/V;res.amps[cid]=(res.amps[cid]||0)+I;
+   if(c.poles==2){lineLoad+=I}else if(c.fase==='B'){res.B+=I;res.nB+=I}else{res.A+=I;res.nA+=I} res.W+=realW; res.dev[d.id].w=realW};
   state.devices.forEach(d=>{
    const c=CAT[d.type]; let st=null;
    if(c.kind==='luz'||c.kind==='toma'){
     const fk=d.type==='int_toma'?'L':'F', a=P(d,fk), b=P(d,'N'), Ls=x=>x==='L1'||x==='L2';
     if(Ls(a)&&b==='N') st='ok'; else if(a==='N'&&Ls(b)) st='pol'; else if(Ls(a)&&Ls(b)&&a!==b) st='sobre';
     if(d.type==='toma_gfci'&&d.gt&&st) st=null;
-    if(c.kind==='toma'){res.dev[d.id]={on:!!st,st,gnd:P(d,'T')==='T',gt:!!d.gt};const ap=APPL[d.plug|0];if(ap&&(st==='ok'||st==='pol'))addLoad(d,ap.w,120,[...SRC(d,fk),...SRC(d,'N')])}
+    if(isAir(d)&&d.type==='aire120'){res.dev[d.id]={on:!!st,act:!!st&&!!d.use,gnd:P(d,'T')==='T'};if(st==='ok'&&d.use)addLoad(d,+d.va||0,120,SRC(d,'F'),d.inputW??((d.va||0)*(d.pf||1)))}
+    else if(c.kind==='toma'){res.dev[d.id]={on:!!st,st,gnd:P(d,'T')==='T',gt:!!d.gt};const ap=APPL[d.plug|0];if(ap&&(st==='ok'||st==='pol'))addLoad(d,ap.w,120,[...SRC(d,fk),...SRC(d,'N')])}
     else{res.dev[d.id]={on:st==='ok'||st==='pol',st};if(res.dev[d.id].on)addLoad(d,+d.va||0,120,[...SRC(d,fk),...SRC(d,'N')])}
    } else if(c.kind==='trafo'){
     const a=P(d,'F'),b=P(d,'N'),on=(a==='L1'||a==='L2')&&b==='N'; res.dev[d.id]={on}; if(on){addLoad(d,+d.va||0,120,SRC(d,'F'));add(d.id+':X1','X1');add(d.id+':X2','X2')}
    } else if(c.kind==='t220'){
     const a=P(d,'F1'),b=P(d,'F2'),on=(a==='L1'&&b==='L2')||(a==='L2'&&b==='L1');
-    res.dev[d.id]={on,act:on&&!!d.use,gnd:P(d,'T')==='T'}; if(on&&d.use) addLoad(d,+d.va||0,supply().ll,SRC(d,'F1'));
+    res.dev[d.id]={on,act:on&&!!d.use,gnd:P(d,'T')==='T'}; if(on&&d.use) addLoad(d,+d.va||0,supply().ll,SRC(d,'F1'),isAir(d)?d.inputW??((d.va||0)*(d.pf||1)):(+d.va||0));
    }
   });
   state.devices.forEach(d=>{if(CAT[d.type].kind==='bt'){const a=P(d,'A'),b=P(d,'B');res.dev[d.id]={on:(a==='X1'&&b==='X2')||(a==='X2'&&b==='X1')}}});
@@ -2761,7 +2917,7 @@ function wireSVG(w,o){
 const TFILL={f:'url(#gBrass)',n:'#e1e5e9',t:'#2e9d42',c:'#2b2b2b',j:'#ef6c00',b:'#8e24aa'};
 const TSTROKE={f:'#8a6d1a',n:'#6f7880',t:'#1b5e20',c:'#000',j:'#a84a00',b:'#4a148c'};
 function deviceSVG(d,o){
- const c=CAT[d.type], s=scaleOf(d), rr=o.sim&&o.sim.dev[d.id], on=!!(rr&&(c.kind==='t220'?rr.act:rr.on));
+ const c=CAT[d.type], s=scaleOf(d), rr=o.sim&&o.sim.dev[d.id], on=!!(rr&&((c.kind==='t220'||isAir(d))?rr.act:rr.on));
  let g=`<g ${o.ui?`data-hit="dev" data-id="${d.id}"`:''} ${o.ui&&freshOn.has(d.id)?'class="pop"':''} transform="translate(${d.x} ${d.y}) rotate(${d.r||0}) scale(${s})" style="cursor:${o.ui?'move':'default'}">`;
  g+=DRAW[d.type](d,on);
  if(o.sim&&o.sim.dev[d.id]){
@@ -2864,6 +3020,7 @@ function worldSVG(o){
  const G=(dim,x,op)=>dim?`<g opacity="${op}">${x}</g>`:x;
  if(show('wires')&&settings.pipes) s+=conduitSVG();
  state.wires.filter(()=>show('wires')).forEach(w=>{const lc=o.sim&&o.sim.live.get(w.id);s+=G(dimW(w),wireSVG(w,{ui:o.ui,sel:o.ui&&sel.has('w:'+w.id),live:!!(o.sim&&o.sim.live.has(w.id)),I:lc?(o.sim.amps[lc]||0):0,hot:!!(lc&&(ovAcc[lc]||0)>0)}),.1)});
+ if(show('wires')&&getPanel())for(const d of subPanels()){const p=getPanel();s+=`<path d='M${p.x} ${p.y} H${d.x} V${d.y}' fill='none' stroke='#476b98' stroke-width='3' stroke-dasharray='8 5' pointer-events='none'/><text x='${(p.x+d.x)/2}' y='${p.y-8}' font-size='9' fill='#315b89' text-anchor='middle'>Alimentador estimado</text>`;}
  elec.forEach(d=>s+=G(dimD(d),deviceSVG(d,o),.22));
  if(o.sim) elec.forEach(d=>{const ap=isOutlet(d)?APPL[d.plug|0]:(d.type==='toma_220'&&d.use?{i:'🍳',w:d.va}:null); if(!ap)return;
   const r=o.sim.dev[d.id]||{}, a=local2w(d,0,isOutlet(d)?(d.type==='int_toma'?14:8):0), q=local2w(d,0,62), on=r.on;
@@ -2966,7 +3123,7 @@ function diagnose(d){
  if(c){if(c.tripped)bad(`El taco ${cName(c.id)} está disparado (TRIP). Corrija la causa y rearme: OFF → ON.`);else if(!c.on)bad(`El taco ${cName(c.id)} está apagado (OFF). Súbalo en el tablero.`);else ok(`El taco ${cName(c.id)} está encendido.`)}
  if(d.gt) bad('El GFCI de este tomacorriente está disparado (luz roja): pulse RESET (botón rojo) o el botón RESET en el panel lateral.');
  const uf0=buildNet(false), ufAll=buildNet(false); state.devices.forEach(x=>(ALLPAIRS[x.type]||[]).forEach(([a,b])=>ufAll.u(x.id+':'+a,x.id+':'+b)));
- const brk=[]; state.circuits.forEach(cc=>{brk.push(panel.id+':C'+cc.id+'a');if(cc.poles==2)brk.push(panel.id+':C'+cc.id+'b')});
+ const brk=[]; state.circuits.forEach(cc=>{const p=circuitPanel(cc)||panel;brk.push(p.id+':C'+cc.id+'a');if(cc.poles==2)brk.push(p.id+':C'+cc.id+'b')});
  const reach=(uf,k)=>brk.some(b=>uf.f(b)===uf.f(k)), K=t=>d.id+':'+t;
  const fk=d.type==='int_toma'?'L':C.kind==='t220'?'F1':'F';
  if(C.kind!=='t220'){
@@ -3052,7 +3209,7 @@ function renderOv(){
 function thumb(type,size=40){
  const d={id:'t',type,x:0,y:0,r:0,st:Array(CAT[type].sw||0).fill(false),w:type==='puerta'?60:type==='corrediza'?100:80};
  const fake=[{id:'a',breaker:15,poles:1,on:true},{id:'b',breaker:20,poles:1,on:true},{id:'c',breaker:20,poles:1,on:true},{id:'d',breaker:30,poles:2,on:true}];
- if(type==='tablero') return `<svg width="${size}" height="${size}" viewBox="-56 -56 112 112">${DRAW.tablero(d,false,fake)}</svg>`;
+ if(isDistribution(d)) return `<svg width="${size}" height="${size}" viewBox="-56 -56 112 112">${DRAW.tablero(d,false,fake)}</svg>`;
  const inner=type==='tablero'?DRAW.tablero(d,false,fake):DRAW[type](d,false);
  const F=CAT[type].furn, m=F?Math.max(...F)/2+6:0;
  const vb=type==='tablero'?'-62 -62 124 124':F?`${-m} ${-m} ${2*m} ${2*m}`:type==='puerta'?'-40 -70 80 80':type==='puerta_doble'?'-45 -55 90 90':type==='corrediza'?'-55 -55 110 110':(type==='ventana'||type==='vano')?'-45 -45 90 90':'-24 -24 48 48';
@@ -3905,6 +4062,8 @@ function simClick(H,p){
  if(H.hit==='dev'||H.hit==='term'){
   const d=dev(H.id), c=CAT[d.type];
   if(d.type==='tablero'){openService();return}
+  if(d.type==='subtablero'){sel=new Set(['d:'+d.id]);sideTab='prop';setMode('select');showCompactPanel('side');return}
+  if(isAir(d)){d.use=!d.use;changed();return}
   if(d.type==='pulsador'){d.st[0]=true;sfx('click');drag={t:'mom',id:d.id};changed();return}
   if(d.type==='int_toma'&&w2local(d,p).y>0){cyclePlug(d);return}
   if(d.type==='dimmer'){const L=[0,30,60,100];d.lvl=L[(L.indexOf(d.lvl||0)+1)%L.length];d.st[0]=d.lvl>0;sfx('click');changed();toast(d.lvl?`Dimmer al ${d.lvl} %`:'Dimmer apagado');return}
@@ -3913,7 +4072,7 @@ function simClick(H,p){
   if(c.sw){const l=w2local(d,p), n=c.sw, g=clamp(Math.floor((l.x+14)/(28/n)),0,n-1); d.st[g]=!d.st[g]; sfx('click'); changed(); return}
   if(d.type==='toma_gfci'){const l=w2local(d,p);if(Math.abs(l.y)<5){if(l.x<0)gfciTest(d);else gfciReset(d);return}}
   if(isOutlet(d)){cyclePlug(d);return}
-  if(c.kind==='t220'){d.use=!d.use;sfx('click');changed();const r=simRes&&simRes.dev[d.id];toast(d.use?`${c.n} encendida${r&&r.on?' ('+f0(d.va)+' W)':' – pero no le llega energía'}`:`${c.n} apagada`);return}
+  if(c.kind==='t220'||isAir(d)){d.use=!d.use;sfx('click');changed();const r=simRes&&simRes.dev[d.id];toast(d.use?`${c.n} encendida${r&&r.on?' ('+f0(d.va)+' W)':' – pero no le llega energía'}`:`${c.n} apagada`);return}
  }
 }
 function gfciTest(d){d.gt=true;sfx('clack');changed();toast('TEST: el GFCI se disparó y cortó la energía de este tomacorriente (luz roja). Así se comprueba cada mes que funciona. Pulse RESET para restablecerlo.')}
@@ -3962,7 +4121,7 @@ function wallSnap(type,p,options={}){
 function placeAt(ps,p,alt){
  if(!allowPlanMutation(deviceLayer({type:placeType})))return;
  if(CAT[placeType]?.open)return placeConstructionOpening(placeType,p||ps);
- if(placeType==='tablero'&&getPanel()) return toast('Solo se admite un tablero por proyecto (puede moverlo).',true);
+ if(placeType==='tablero'&&getPanel()) return toast('Ya existe un tablero principal. Use Subtablero de distribución.',true);
  altDown=!!alt; const ws=p?wallSnap(placeType,p):null;
  pushUndo();
  const d={id:uid(),type:placeType,x:ws?ws.x:ps.x,y:ws?ws.y:ps.y,r:ws?ws.r:placeRot,st:Array(CAT[placeType].sw||0).fill(false)};
@@ -4676,6 +4835,7 @@ function delSel(){
   if(wires.length===2&&['color','gauge','c'].some(k=>(wires[0][k]||null)!==(wires[1][k]||null))){sel.delete(key);blocked.push(key)}
  }
  if(blocked.length)toast('Se conservó el empalme: une cables con distinto color, calibre o circuito. Edite esos cables antes de fusionarlos.',true);
+ if([...sel].some(k=>k.startsWith('d:')&&dev(k.slice(2))?.type==='subtablero'&&state.circuits.some(c=>c.boardId===k.slice(2))))return toast('Retire o reasigne los circuitos del subtablero antes de eliminarlo.',true);
  if(!sel.size) return; pushUndo();
  sel.forEach(k=>{if(k[0]!=='d')return;const d=dev(k.slice(2));if(!d||d.type!=='derivacion')return;const ws=wiresAt(d.id,'J');if(ws.length!==2)return;const [w1,w2]=ws;
   const o1=orientedWire(w1,w1.a.d===d.id),o2=orientedWire(w2,w2.b.d===d.id);
@@ -4698,7 +4858,7 @@ function delSel(){
 }
 function selDevs(){return [...sel].filter(k=>k[0]==='d').map(k=>dev(k.slice(2))).filter(Boolean)}
 function copySel(){
- const ids=new Set(selDevs().filter(d=>d.type!=='tablero').map(d=>d.id));
+ const ids=new Set(selDevs().filter(d=>!isDistribution(d)).map(d=>d.id));
  const rooms=[...sel].filter(k=>k[0]==='r').map(k=>state.rooms.find(r=>r.id===k.slice(2))).filter(Boolean);
  const walls=[...sel].filter(k=>k[0]==='l').map(k=>state.walls.find(w=>w.id===k.slice(2))).filter(Boolean);
  const parcels=[...sel].filter(k=>k[0]==='p').map(k=>parcelById(k.slice(2))).filter(Boolean);
@@ -5078,6 +5238,7 @@ function addCircuit(kind){
 const countDev=c=>state.devices.filter(d=>d.c===c.id).length;
 function defaultCircuit(d){
  const k=CAT[d.type].kind, rt=(roomOf(d)||{}).type; let want;
+ if(isAir(d))return (state.circuits.find(c=>c.kind===d.type&&!countDev(c))||addCircuit(d.type)).id;
  if(k==='luz'||(SWITCHES.includes(d.type)&&d.type!=='int_toma')) want=['iluminacion'];
  else if(k==='toma') want=rt==='cocina'?['cocina','tomas']:rt==='bano'?['bano','tomas']:rt==='lavadero'?['lavanderia','tomas']:['tomas'];
  else if(d.type==='ducha') want=['ducha']; else if(d.type==='toma_220') want=['estufa'];
@@ -5111,7 +5272,7 @@ function addWire(a,b,role,c,pole){
 }
 function feed(c,role,pole,target){
  if(wiresAt(target.d,target.t).length) return;
- const panel=getPanel(), cands=[];
+ const panel=circuitPanel(c), cands=[];if(!panel)return;
  if(role==='fase') cands.push({d:panel.id,t:'C'+c.id+(pole||'a')});
  if(role==='neutro') cands.push({d:panel.id,t:'N'});
  if(role==='tierra') cands.push({d:panel.id,t:'T'});
@@ -5126,7 +5287,7 @@ function circuitSources(){
  state.devices.forEach(d=>(ALLPAIRS[d.type]||[]).forEach(([a,b])=>net.u(d.id+':'+a,d.id+':'+b)));
  if(panel)for(const c of state.circuits){
   for(const pole of c.poles===2?['a','b']:['a']){
-   const root=net.f(panel.id+':C'+c.id+pole);
+   const root=net.f((circuitPanel(c)||panel).id+':C'+c.id+pole);
    if(!sources.has(root))sources.set(root,new Set());
    sources.get(root).add(c.id);
   }
@@ -5173,7 +5334,7 @@ function assignDevices(devices,id){
    }
    state.wires=state.wires.filter(w=>w.b.d!==d.id);
    const pair=CAT[d.type].kind==='t220';
-   const connect=(t,role,pole='a')=>addWire({d:panel.id,t:role==='fase'?'C'+id+pole:t},{d:d.id,t},role,target,pole);
+   const connect=(t,role,pole='a')=>addWire({d:(circuitPanel(target)||panel).id,t:role==='fase'?'C'+id+pole:t},{d:d.id,t},role,target,pole);
    connect(pair?'F1':'F','fase');
    if(pair)connect('F2','fase','b');else connect('N','neutro');
    connect('T','tierra');
@@ -5186,7 +5347,7 @@ function orderNN(list,from){const out=[],rest=[...list];let p=from;while(rest.le
 function autoConnect(ids,silent){
  if(!allowPlanMutation('wires',!!silent))return;
  const panel=getPanel(); if(!panel){if(!silent)toast('Primero coloque el TABLERO en el plano.',true);return false}
- const ds=ids.map(dev).filter(d=>d&&!CAT[d.type].arch&&d.type!=='tablero');
+ const ds=ids.map(dev).filter(d=>d&&!CAT[d.type].arch&&!isDistribution(d));
  if(!ds.length){if(!silent)toast('Seleccione aparatos (Shift+clic o arrastrando un recuadro) y luego pulse Conexión automática.',true);return false}
  pushUndo();
  const lights=ds.filter(isLight), sws=ds.filter(d=>SWITCHES.includes(d.type)), msgs=[];
@@ -5274,22 +5435,25 @@ function check(){
   if(!(board.mainKA>0))missing.push('capacidad de corte del totalizador');
   if(state.circuits.some(c=>!(c.interruptKA>0)))missing.push('capacidad de corte de los tacos');
   if(missing.length)I('Pendiente de verificar · '+missing.join(', ')+'. Consulte las fichas y los datos del operador de red.',boardRef);
-  if(state.devices.filter(d=>d.type==='tablero').length>1)E('El modelo admite un solo tablero. No se calculan alimentadores entre tableros.',boardRef);
+  if(state.devices.filter(d=>d.type==='tablero').length>1)E('El modelo admite un solo tablero principal. Use subtableros para calcular alimentadores.',boardRef);
  }
  if(supplyInfo.ll&&state.colors.faseA===state.colors.faseB)W('Las dos líneas tienen el mismo color de proyecto. Revise su identificación.');
  if(supplyInfo.ll===208)I('Red 120/208 V. Verifique la corriente de cada línea y la compatibilidad de las cargas con su tensión de placa.');
  if(!panel) E('No hay tablero de distribución en el plano.');
  state.circuits.forEach((c,i)=>{
-  const nm=`C${i+1} (${c.name})`, amp=AMP[c.gauge], devs=state.devices.filter(d=>d.c===c.id);
+  const nm=`C${i+1} (${c.name})`, amp=branchAmp(c), devs=state.devices.filter(d=>d.c===c.id);
   const ref='c:'+c.id;
   if(c.poles==2&&!supplyInfo.ll)E(nm+' requiere dos líneas. El suministro de 120 V solo tiene una. Circuito sin alimentación en la simulación.',ref);
   if(c.poles==2&&supplyInfo.ll===208&&devs.some(d=>CAT[d.type].kind==='t220'))W(nm+' incluye equipos rotulados a 240 V en una red de 208 V. Verifique la placa antes de usarlos. Se simula la potencia indicada.',ref);
   if((board.style==='riel'&&c.bk==='tandem')||(board.style!=='riel'&&BKT[bkOf(c)].din))E(nm+' tiene una protección incompatible con el montaje del tablero. Cambie el tipo o el modelo.',ref);
   if(+board.faultKA>0&&+c.interruptKA>0&&+c.interruptKA<+board.faultKA)E(nm+' tiene poder de corte de '+c.interruptKA+' kA, inferior a la Icc indicada de '+board.faultKA+' kA.',ref);
   if(c.dif)I(nm+' · '+(c.sensitivity?'Confirmar que el diferencial de '+c.sensitivity+' mA satisface la protección requerida.':'Sensibilidad diferencial pendiente de verificar.'),ref);
-  if(c.breaker>amp) E(`${nm}: el taco de ${c.breaker} A supera la capacidad del cable ${c.gauge} AWG (${amp} A). El taco protege al cable. [NTC 2050 Secc. 240-3, Tabla 310-16]`,'c:'+c.id);
+  if(c.breaker>amp&&devs.some(isAir))W(nm+': protección superior a ampacidad orientativa; verificar excepción de motores/compresores con MCA/MOCP y art. 440.',ref);
+  if(c.breaker>amp&&!devs.some(isAir)) E(`${nm}: el taco de ${c.breaker} A supera la capacidad del cable ${c.gauge} AWG (${amp} A). El taco protege al cable. [RETIE 3.27.3; NTC 2050 arts. 240 y 310]`,'c:'+c.id);
   const va=devs.reduce((s,d)=>s+(+d.va||0),0), V=branchVoltage(c), I_=V?va/V:0;
-  if(I_>c.breaker*.8) W(`${nm}: carga ${f0(va)} VA = ${f1(I_)} A, supera el 80 % del taco (${f1(c.breaker*.8)} A).`,'c:'+c.id);
+  if(I_>c.breaker)E(nm+': corriente de diseño supera breaker.',ref);
+  if(I_>amp)E(nm+': corriente de diseño supera ampacidad del conductor.',ref);
+  if(I_>c.breaker*.8) W(`${nm}: carga ${f0(va)} VA = ${f1(I_)} A, supera el margen orientativo de planificación del 80 % del taco (${f1(c.breaker*.8)} A).`,'c:'+c.id);
   const nS=devs.filter(d=>isLight(d)||isOutlet(d)).length;
   if(c.poles!=2&&nS>10) W(`${nm}: tiene ${nS} salidas; se recomienda máximo 10 salidas por circuito (buena práctica).`,'c:'+c.id);
   const hasL=devs.some(isLight), hasT=devs.some(isOutlet);
@@ -5300,11 +5464,11 @@ function check(){
   if(!devs.length) I(`${nm}: sin salidas asignadas (circuito de reserva).`,'c:'+c.id);
  });
  {const L=panelLayout(),P=PNL(),ref=panel?'d:'+panel.id:undefined;
-  if(L.overflow.size) E(`${panelDesc()}: no alcanza para todos los tacos (se necesitan más ${P.style==='riel'?'módulos':'espacios'}). Escoja un tablero más grande o use tacos dobles tándem si el tablero lo permite.`,ref);
+  if(subPanels().length?boardCapacity(panel||{type:'tablero',id:''}).count>PNL().slots:L.overflow.size) E(`${panelDesc()}: no alcanza para todos los tacos (se necesitan más ${P.style==='riel'?'módulos':'espacios'}). Escoja un tablero más grande o use tacos dobles tándem si el tablero lo permite.`,ref);
   else if(L.used/L.total>.9) I(`El tablero queda casi lleno (${L.used} de ${L.total}). Se recomienda dejar espacios de reserva para ampliaciones.`,ref);
   if(state.circuits.some(c=>c.bk==='tandem')) I('Hay tacos dobles (tándem): solo se permiten en tableros fabricados para recibirlos; verifique la ficha del fabricante.',ref);}
- {const VD=vdrops(); state.circuits.forEach((c,i)=>{const v=VD[c.id]; if(v&&v.vd>3) W(`C${i+1} (${c.name}): caída de tensión de ${dropPercent(v.vd)} % hasta la salida más lejana (${f0(v.L)} m de cable). Se recomienda máximo 3 % en circuitos ramales: use un calibre mayor o reparta la carga. [NTC 2050 Secc. 210-19, nota]`,'c:'+c.id,v)})}
- for(const board of state.devices.filter(d=>d.type==='tablero')){
+ {const VD=vdrops(); state.circuits.forEach((c,i)=>{const v=VD[c.id]; if(v&&v.total>5) E('Caída acumulada alimentador + ramal de '+dropPercent(v.total)+' % supera 5 % a carga plena. [RETIE Libro 3, Título 26 f]','c:'+c.id); if(v&&v.vd>3) W(`C${i+1} (${c.name}): caída de tensión de ${dropPercent(v.vd)} % hasta la salida más lejana (${f0(v.L)} m de cable). Se recomienda máximo 3 % en circuitos ramales: use un calibre mayor o reparta la carga. [NTC 2050 art. 210, nota de diseño]`,'c:'+c.id,v)})}
+ for(const board of state.devices.filter(isDistribution)){
   if(roomOf(board)?.type==='bano') E('El tablero no debe instalarse en un baño. [NTC 2050 Secc. 240-24]','d:'+board.id);
  }
  const hasRoom=t=>state.rooms.some(r=>r.type===t);
@@ -5336,7 +5500,7 @@ function check(){
  if(state.wires.length){
   const sources=circuitSources();
   const uf=buildNet(false), varilla=state.devices.find(d=>d.type==='varilla');
-  if(!varilla) E('Falta el sistema de puesta a tierra (varilla de cobre) conectado al tablero. [RETIE – Puesta a tierra; NTC 2050 Secc. 250]');
+  if(!varilla) E('Falta representar el sistema de puesta a tierra (electrodo y conexión al tablero). [RETIE – Puesta a tierra; NTC 2050 Secc. 250]');
   else if(panel&&uf.f(panel.id+':T')!==uf.f(varilla.id+':T')) E('La varilla de puesta a tierra no está conectada a la barra de tierra del tablero.','d:'+varilla.id);
   state.devices.forEach(d=>{
    const C=CAT[d.type]; if(!isElec(d)) return;
@@ -5346,7 +5510,7 @@ function check(){
    }
    const n=termsOf(d).reduce((s,t)=>s+wiresAt(d.id,t.k).length,0);
    if(!n){W(`${C.n}${d.label?' «'+d.label+'»':''}: todavía sin cablear.`,'d:'+d.id);return}
-   if((isOutlet(d)||C.kind==='t220')&&panel&&uf.f(d.id+':T')!==uf.f(panel.id+':T')) E(`${C.n}: el borne de tierra no está conectado a la tierra del tablero. RETIE exige polo a tierra en tomacorrientes.`,'d:'+d.id);
+   if((isOutlet(d)||isAir(d)||C.kind==='t220')&&panel&&uf.f(d.id+':T')!==uf.f(panel.id+':T')) E(`${C.n}: el borne de tierra no está conectado a la tierra del tablero. RETIE exige polo a tierra en tomacorrientes.`,'d:'+d.id);
    if((isLight(d)||isOutlet(d))&&panel&&uf.f(d.id+':N')!==uf.f(panel.id+':N')) W(`${C.n}: el neutro no llega a la barra de neutro del tablero.`,'d:'+d.id);
   });
   state.wires.forEach(w=>{
@@ -5360,6 +5524,7 @@ function check(){
    if(ts.has('t')&&!GND_COL.includes(w.color)) E(`Conductor de tierra de color ${cn}: debe ser verde, verde-amarillo o desnudo. [RETIE – código de colores]`,ref);
    if(ph&&!ts.has('n')&&!ts.has('t')&&(NEU_COL.includes(w.color)||GND_COL.includes(w.color))) E(`Conductor de fase/retorno de color ${cn}: no use blanco, gris, verde ni desnudo para fases. [RETIE – código de colores]`,ref);
    const cid=w.c||dev(w.a.d).c||dev(w.b.d).c, c=cid&&circ(cid);
+   if(c&&!ts.has('t')&&w.role!=='spt'&&c.breaker>(AMP[w.gauge]??0)&&!state.devices.some(d=>d.c===c.id&&isAir(d)))E('Protección supera capacidad orientativa del conductor real '+w.gauge+' AWG. [RETIE 3.27.3]',ref);
    if(c&&!ts.has('t')&&w.role!=='spt'&&+w.gauge>+c.gauge) E(`Cable ${w.gauge} AWG en ${cName(c.id)} que exige mínimo ${c.gauge} AWG.`,ref);
   });
  } else W('Diseño incompleto. Aún no hay cables. Use la herramienta 〰 Cable o seleccione aparatos y pulse ⚙ Conexión automática.');
@@ -5370,6 +5535,7 @@ function check(){
  }
  for(const d of state.devices.filter(mountable))if(mountZ(d)>ceilingZ(d))W('Altura de montaje superior al techo del espacio: '+elevationText(mountZ(d))+' / '+elevationText(ceilingZ(d)),'d:'+d.id);
  for(const r of state.rooms)if(r.ceilingZ!==undefined&&r.ceilingZ>(r.height??WALL_HEIGHT))W('Techo superior a los muros del espacio. Verifique la geometría.','r:'+r.id);
+ feederFindings(E,W,I);
  const order={error:0,warn:1,info:2}; out.sort((a,b)=>order[a.l]-order[b.l]);
  return out;
 }
@@ -5392,8 +5558,8 @@ function vdrops(){
  }
  for(const w of state.wires)add(w.a.d+':'+w.a.t,w.b.d+':'+w.b.t,installedWireLength(w),w);
  for(const d of state.devices)for(const [a,b] of ALLPAIRS[d.type]||[])add(d.id+':'+a,d.id+':'+b,0);
- function paths(terminal){
-  const root=panel.id+':'+terminal,queue=[root],paths=new Map([[root,{length:0,ohms:0}]]);
+ function paths(terminal,source=panel){
+  const root=source.id+':'+terminal,queue=[root],paths=new Map([[root,{length:0,ohms:0}]]);
   while(queue.length){
    queue.sort((a,b)=>paths.get(b).length-paths.get(a).length);
    const from=queue.pop(),base=paths.get(from);
@@ -5407,22 +5573,23 @@ function vdrops(){
   }
   return paths;
  }
- const neutral=paths('N');
- for(const {c,I,V} of loadTable().rows){
-  if(!V)continue;
-  const phase=paths('C'+c.id+'a'),pair=c.poles===2,back=pair?paths('C'+c.id+'b'):neutral;
+ const rows=loadTable().rows;
+ for(const {c,I,V} of rows){
+  const source=circuitPanel(c);if(!V||!source)continue;
+  const phase=paths('C'+c.id+'a',source),pair=c.poles===2,back=pair?paths('C'+c.id+'b',source):paths('N',source);
   let farthest;
   for(const d of state.devices.filter(d=>d.c===c.id)){
    const p=d.id+':',a=phase.get(p+(pair?'F1':d.type==='int_toma'?'L':'F'));
    const b=back.get(p+(pair?'F2':'N'));
    if(!a||!b||!a.length||!b.length)continue;
    const L=Math.max(a.length,b.length);
-   if(farthest&&farthest.L>=L)continue;
+   if(farthest&&farthest.vd>=(a.ohms+b.ohms)*I/V*100)continue;
    const route=[];
    for(let step=a;step;step=step.prev)if(step.wire)route.unshift(step.wire.id);
    for(let step=b;step;step=step.prev)if(step.wire)route.push(step.wire.id);
    const R=a.ohms+b.ohms;
-   farthest={L,vd:R*I/V*100,route,farthest:d.id};
+   const vd=R*I/V*100,feed=source.type==='subtablero'?feederStats(source,rows):null,added=feed?.dv==null?0:feed.dv/V*100;
+   farthest={L,vd,total:vd+added,feeder:added,volts:R*I,route,farthest:d.id};
   }
   if(farthest&&Number.isFinite(farthest.vd))out[c.id]=farthest;
  }
@@ -5436,7 +5603,7 @@ function demandText(LT){
 }
 function loadTable(){
  const rows=state.circuits.map((c,i)=>{const ds=state.devices.filter(d=>d.c===c.id); const va=ds.reduce((s,d)=>s+(+d.va||0),0); const V=branchVoltage(c);
-  return {c,i,il:ds.filter(isLight).length,to:ds.filter(isOutlet).length,es:ds.filter(d=>CAT[d.type].kind==='t220').length,va,V,I:V?va/V:null}});
+  return {c,i,il:ds.filter(isLight).length,to:ds.filter(isOutlet).length,es:ds.filter(d=>isAir(d)||CAT[d.type].kind==='t220').length,va,V,I:V?va/V:null}});
  let A=0,B=0,gen=0,esp=0; rows.forEach(r=>{if(r.c.poles==2){if(r.V){A+=r.va/2;B+=r.va/2}}else if(r.c.fase==='B')B+=r.va;else A+=r.va; if(['ducha','estufa'].includes(r.c.kind)||r.es)esp+=r.va;else gen+=r.va});
  const area=state.rooms.filter(r=>!['exterior','garaje'].includes(r.type)).reduce((s,r)=>s+r.w*r.h/1e4,0);
  const gen2=Math.max(gen,area*32);
@@ -5593,8 +5760,9 @@ function materials(){
  state.devices.forEach(d=>{const C=CAT[d.type];if(C.arch||d.type==='punta')return;const nm=d.type==='tablero'?panelDesc():C.n;devs[nm]=(devs[nm]||0)+1;if(C.box)boxes[C.box]=(boxes[C.box]||0)+1});
  state.circuits.forEach(c=>{const k=protectionLabel(c);brk[k]=(brk[k]||0)+1}); brk[`Totalizador ${mainPoles()} ${state.mainA} A`]=1;
  state.wires.forEach(w=>{const L=installedWireLength(w),k=`${w.gauge} AWG ${COLORS[w.color].n}`;cab[k]=(cab[k]||0)+L});
+ for(const d of subPanels()){const f=feederCfg(d),L=feederLength(d);if(f.breaker>0&&L!=null){brk['Protección alimentador '+mainPoles()+' '+f.breaker+' A']=(brk['Protección alimentador '+mainPoles()+' '+f.breaker+' A']||0)+1;for(const color of [state.colors.faseA,...(supply().ll?[state.colors.faseB]:[]),'blanco']){const k=f.gauge+' AWG '+COLORS[color].n;cab[k]=(cab[k]||0)+L}if(f.groundGauge){const k=f.groundGauge+' AWG '+COLORS.verde.n;cab[k]=(cab[k]||0)+L}}}
  Object.keys(cab).forEach(k=>cab[k]=Math.ceil(cab[k]*1.1));
- const tub=installedTubing(); if(state.wires.length){const runs=conduits();
+ const tub=installedTubing(); for(const d of subPanels()){const f=feederCfg(d),L=feederLength(d);if(f.breaker>0&&f.groundGauge&&L!=null){const ws=[{gauge:f.gauge},{gauge:f.gauge},...(supply().ll?[{gauge:f.gauge}]:[]),{gauge:f.groundGauge}],pipe=pipeFor(ws);if(pipe)tub[pipe]=(tub[pipe]||0)+L}} if(state.wires.length||Object.keys(tub).length){const runs=conduits();
   // Los puntos de muestreo de una curva no son accesorios de tubería.
   const ends=[];
   runs.filter(r=>r.straight).forEach(r=>[r.a,r.b].forEach(t=>ends.push({ax:r.ax,p:conduitPoint(r,t)})));
@@ -5951,10 +6119,10 @@ function propDevice(B,d){
  h+=`<h4>Bornes <small style="font-weight:400;color:var(--mu)">(qué significa cada uno)</small></h4><table class="t"><tr><th>Borne</th><th>Tipo</th><th>Cables</th></tr>`+termsOf(d).map(t=>{const n=wiresAt(d.id,t.k).length,inf=termInfo(d,t.k);return (inf&&d.type!=='tablero'?`<tr><td colspan="3" style="background:#f8fafc;color:#475569;font-size:11px;border-bottom:0"><b>${t.k}:</b> ${esc(inf)}</td></tr>`:'')+`<tr><td>${d.type==='tablero'&&/^C/.test(t.k)?'Taco '+cName(t.k.slice(1,-1))+(t.k.endsWith('b')?' (polo 2)':''):t.k}</td><td>${{f:'Fase / retorno (latón)',n:'Neutro (plateado)',t:'Tierra (verde)',c:'Común (negro)',j:'Empalme'}[t.t]}</td><td class="n">${n}</td></tr>`}).join('')+`</table>`;
  if(C.note) h+=`<div class="note">${C.note}</div>`;
  const gid=GUIDE_FOR[d.type]; if(gid) h+=`<div class="btnrow"><button class="btn pri" id="dGuide">📖 Ver guía: ${esc(GUIDES.find(g=>g.id===gid).t)}</button></div>`;
- B.innerHTML=h; appendMountPanel(B,[d]); if($('#dGuide')) $('#dGuide').onclick=()=>openLearn('guias',gid);
+ B.innerHTML=h; appendMountPanel(B,[d]);if(d.type==='subtablero')appendSubpanelProperties(B,d);if(isAir(d))appendAirProperties(B,d); if($('#dGuide')) $('#dGuide').onclick=()=>openLearn('guias',gid);
  $('#dL').onchange=e=>upd(()=>d.label=e.target.value);
  if($('#dC')) $('#dC').onchange=e=>assignDevices([d],e.target.value||null);
- if($('#dVA')) $('#dVA').onchange=e=>upd(()=>d.va=+e.target.value);
+ if($('#dVA')) $('#dVA').onchange=e=>{if(!Number.isFinite(+e.target.value)||+e.target.value<0){toast('Potencia no válida.',true);renderSide();return}upd(()=>{d.va=+e.target.value;if(isAir(d)){delete d.inputW;delete d.pf}})};
  if($('#gTest')){$('#gTest').onclick=()=>gfciTest(d);$('#gReset').onclick=()=>gfciReset(d)}
  B.querySelectorAll('[data-st]').forEach(el=>el.onchange=()=>{d.st[+el.dataset.st]=el.checked;changed()});
  $('#dRot').onclick=rotSel; $('#dDel').onclick=delSel; $('#dDup').onclick=duplicate;
@@ -6162,9 +6330,9 @@ function sidePanel(B){
  h+=`<div class="btnrow"><select id="newK">${Object.entries(KINDS).map(([k,v])=>`<option value="${k}">${v.n}</option>`).join('')}</select><button class="btn pri" id="addC">+ Agregar circuito</button></div>`;
  const VD=vdrops();
  h+=`<div class="btnrow"><button class="btn" id="openUni">📐 Ver diagrama unifilar</button></div>`;
- h+=`<h4>Cuadro de cargas</h4><div tabindex="0" role="region" aria-label="Cuadro de cargas" style="overflow-x:auto"><table class="t"><tr><th>Circ.</th><th>Ilum.</th><th>Tomas</th><th>Esp.</th><th>VA</th><th>A</th><th>Brk</th><th>AWG</th><th>Fase</th><th title="Caída de tensión hasta la salida más lejana">ΔV</th></tr>`+
-  LT.rows.map(r=>{const v=VD[r.c.id];return `<tr><td>C${r.i+1}</td><td class="n">${r.il}</td><td class="n">${r.to}</td><td class="n">${r.es}</td><td class="n">${f0(r.va)}</td><td class="n" style="${r.I>r.c.breaker*.8?'color:#c62828;font-weight:700':''}">${r.I==null?'—':f1(r.I)}</td><td class="n">${r.c.poles==2?'2x':''}${r.c.breaker}</td><td class="n">${r.c.gauge}</td><td>${phaseLabel(r.c)}</td><td class="n" style="${v&&v.vd>3?'color:#c62828;font-weight:700':''}" title="${v?f0(v.L)+' m':''}">${v?dropPercent(v.vd)+'%':'—'}</td></tr>`}).join('')+
-  `<tr><th colspan="4">Total instalado</th><th class="n">${f0(LT.gen+LT.esp)}</th><th colspan="5"></th></tr></table></div><div class="note">ΔV: caída de tensión desde el taco hasta la salida más lejana, estimada con el calibre y la longitud de cada tramo de ida y retorno (+2,5 m de bajantes por trayecto al calibre del circuito). Recomendado ≤ 3 % por circuito.</div>`;
+ h+=`<h4>Cuadro de cargas</h4><div tabindex="0" role="region" aria-label="Cuadro de cargas" style="overflow-x:auto"><table class="t"><tr><th>Circ.</th><th>Ilum.</th><th>Tomas</th><th>Esp.</th><th>VA</th><th>A</th><th>Brk</th><th>AWG</th><th>Fase</th><th title="Caída ramal / acumulada alimentador + ramal">ΔV ramal / total</th></tr>`+
+  LT.rows.map(r=>{const v=VD[r.c.id];return `<tr><td>C${r.i+1}</td><td class="n">${r.il}</td><td class="n">${r.to}</td><td class="n">${r.es}</td><td class="n">${f0(r.va)}</td><td class="n" style="${r.I>r.c.breaker*.8?'color:#c62828;font-weight:700':''}">${r.I==null?'—':f1(r.I)}</td><td class="n">${r.c.poles==2?'2x':''}${r.c.breaker}</td><td class="n">${r.c.gauge}</td><td>${phaseLabel(r.c)}</td><td class="n" style="${v&&(v.vd>3||v.total>5)?'color:#c62828;font-weight:700':''}" title="${v?f0(v.L)+' m':''}">${v?dropPercent(v.vd)+'% / '+dropPercent(v.total)+'%':'—'}</td></tr>`}).join('')+
+  `<tr><th colspan="4">Total instalado</th><th class="n">${f0(LT.gen+LT.esp)}</th><th colspan="5"></th></tr></table></div><div class="note">ΔV: caída de tensión desde el taco hasta la salida más lejana, estimada con el calibre y la longitud de cada tramo de ida y retorno (incluye bajantes). Objetivo de ramal ≤ 3 %; RETIE 2026: alimentador + ramal ≤ 5 %.</div>`;
  const des=supply().ll&&LT.A+LT.B?Math.abs(LT.A-LT.B)/Math.max(LT.A,LT.B)*100:0;
  h+=`<h4>Balance de fases y demanda</h4><table class="t">
   <tr><td>Carga en fase A</td><td class="n">${f0(LT.A)} VA</td></tr><tr><td>Carga en fase B</td><td class="n">${f0(LT.B)} VA</td></tr>
@@ -6176,7 +6344,7 @@ function sidePanel(B){
   <tr><td>Demanda estimada</td><td>${demandText(LT)}</td></tr>
   <tr><td><b>Totalizador orientativo</b></td><td><b>${LT.tot?LT.tot+' A':'Por verificar'}</b></td></tr></table>
   <div class="note">Cálculo orientativo según NTC 2050 Secc. 220. Confirme la acometida y el totalizador con el operador de red. Desbalance recomendado menor al 20 %.</div>`;
- B.innerHTML=h;
+ B.innerHTML=h;appendDistributionPanel(B);
  B.querySelectorAll('details').forEach(el=>el.open=expanded.includes(el.id||el.dataset.details));
  B.querySelectorAll('[data-board]').forEach(el=>el.onchange=()=>{
   const k=el.dataset.board;
@@ -6617,7 +6785,7 @@ function printDoc(){
  const rot=(hoja,cont)=>`<table class="rot"><tr><td colspan="2" class="rt">${esc(state.name)}</td></tr><tr><td>Contenido</td><td>${cont}</td></tr><tr><td>Dirección</td><td>${esc(INF.dir||'')} ${esc(INF.ciu||'')}</td></tr><tr><td>Propietario</td><td>${esc(INF.prop||'')}</td></tr><tr><td>Diseñó</td><td>${esc(INF.dis||'')}</td></tr><tr><td>Matrícula</td><td>${esc(INF.mat||'')}</td></tr><tr><td>Fecha</td><td>${today}</td></tr><tr><td>Escala</td><td>Indicada en cotas</td></tr><tr><td>Norma</td><td>RETIE · NTC 2050</td></tr><tr><td>Sección</td><td><b>${hoja} de 4</b></td></tr><tr><td colspan="2" style="height:34px;vertical-align:bottom;text-align:center;color:#777">Firma</td></tr></table>`;
  $('#print').innerHTML=`<div class="pg p1"><div class="pmain">${exportSVG(false)}</div><div class="pside">${legend}${rot(1,'Plano de instalaciones eléctricas')}</div></div>
  <section class="pg reportDiagram">${header(2,'Diagrama unifilar y cuadro de cargas')}<div>${esc(panelDetails())}</div>${unifilarSVG()}<h3>Cuadro de cargas</h3><table class="t"><thead><tr><th>Circ.</th><th>Descripción</th><th>Ilum.</th><th>Tomas</th><th>Esp.</th><th>Carga VA</th><th>Corriente A</th><th>Taco</th><th>Calibre AWG</th><th>Fase</th><th>Long. m</th><th>ΔV %</th></tr></thead><tbody>
- ${LT.rows.map(r=>{const v=VD[r.c.id];return `<tr><td>C${r.i+1}</td><td>${esc(r.c.name)}</td><td>${r.il}</td><td>${r.to}</td><td>${r.es}</td><td>${f0(r.va)}</td><td>${r.I==null?'—':f1(r.I)}</td><td>${BKT[bkOf(r.c)].s} ${r.c.breaker} A ${esc(ratingInfo(r.c))}</td><td>${r.c.gauge}</td><td>${phaseLabel(r.c)}</td><td>${v?f0(v.L):'—'}</td><td>${v?dropPercent(v.vd):'—'}</td></tr>`}).join('')}</tbody></table>
+ ${LT.rows.map(r=>{const v=VD[r.c.id];return `<tr><td>C${r.i+1}</td><td>${esc(r.c.name)}</td><td>${r.il}</td><td>${r.to}</td><td>${r.es}</td><td>${f0(r.va)}</td><td>${r.I==null?'—':f1(r.I)}</td><td>${BKT[bkOf(r.c)].s} ${r.c.breaker} A ${esc(ratingInfo(r.c))}</td><td>${r.c.gauge}</td><td>${phaseLabel(r.c)}</td><td>${v?f0(v.L):'—'}</td><td>${v?dropPercent(v.vd)+' / '+dropPercent(v.total):'—'}</td></tr>`}).join('')}</tbody></table>
  <p>Fase A: ${f0(LT.A)} VA · Fase B: ${f0(LT.B)} VA · Demanda: ${f0(LT.dem)} VA (${demandText(LT)}) · Totalizador: ${state.mainA} A ${LT.tot?'(estimación '+LT.tot+' A)':'(verificar dimensionamiento)'}</p>
  <p>La caída de tensión se estima con la carga del circuito y el trayecto hasta la salida más lejana. El guion indica que no se pudo calcular.</p></section>
  <section class="pg">${header(3,'Lista de materiales')}${pipeNotice()}
@@ -6627,7 +6795,7 @@ function printDoc(){
   const cells=row=>row?`<td>${esc(row[0])}</td><td class="n">${esc(String(row[1]))}</td>`:'<td></td><td></td>';
   return '<table class="t"><thead><tr><th>Descripción</th><th>Cantidad</th><th>Descripción</th><th>Cantidad</th></tr></thead><tbody>'+
    rows.slice(0,half).map((r,i)=>'<tr>'+cells(r)+cells(rows[i+half])+'</tr>').join('')+'</tbody></table>';
- })()}${heightReport()}</section>
+ })()}${heightReport()}${distributionReport()}</section>
  <section class="pg">${header(4,'Revisión automática')}
  <div class="reportSummary"><span>Errores · ${count('error')}</span><span>Advertencias · ${count('warn')}</span><span>Notas · ${count('info')}</span></div>
  ${iss.map(i=>`<article class="reportFinding ${i.l}"><b>${levels[i.l]} · ${esc(location(i))}</b>${esc(i.m)}</article>`).join('')||'<p>Sin observaciones en las verificaciones automáticas.</p>'}
@@ -7086,6 +7254,7 @@ async function checkUpdate(manual,action=manual?'check':'status'){
 }
 function shortcuts(section='keys'){openInputSettings(section)}
 function unifilarSVG(){
+ if(subPanels().length)return distributionSVG();
  const cs=state.circuits, LT=loadTable(), n=cs.length, SP=96, W=Math.max(760,260+n*SP), H=560, X0=230, BUS=230;
  const t=(x,y,s,fs=11,a='middle',w='600',c='#263238')=>`<text x="${x}" y="${y}" font-size="${fs}" text-anchor="${a}" font-weight="${w}" fill="${c}" font-family="Segoe UI,Arial">${esc(String(s))}</text>`;
  const brk=(x,y,lab)=>`<line x1="${x}" y1="${y}" x2="${x}" y2="${y+12}" stroke="#263238" stroke-width="2"/><line x1="${x}" y1="${y+12}" x2="${x+11}" y2="${y+34}" stroke="#263238" stroke-width="2"/><line x1="${x-5}" y1="${y+7}" x2="${x+5}" y2="${y+17}" stroke="#263238" stroke-width="2"/><line x1="${x+5}" y1="${y+7}" x2="${x-5}" y2="${y+17}" stroke="#263238" stroke-width="2"/><line x1="${x}" y1="${y+34}" x2="${x}" y2="${y+46}" stroke="#263238" stroke-width="2"/>`+t(x+16,y+28,lab,10,'start','700');
@@ -7116,7 +7285,7 @@ function unifilarSVG(){
 }
 function openUnifilar(){
  $('#modalBox').classList.remove('learn');
- $('#modalBox').innerHTML=`<h2>📐 Diagrama unifilar</h2><p style="color:#555;margin-top:-6px">Se genera solo a partir del tablero y los circuitos. Se incluye al imprimir o guardar como PDF.</p><div style="overflow:auto;border:1px solid #dde3ea;border-radius:8px">${unifilarSVG()}</div><div class="btnrow"><button class="btn pri" onclick="closeModal();printDoc()">🖨 Imprimir / PDF</button><button class="btn" onclick="closeModal()">Cerrar</button></div>`;
+ $('#modalBox').innerHTML=`<h2>📐 Diagrama unifilar</h2><p style="color:#555;margin-top:-6px">Se genera solo a partir del tablero y los circuitos. Se incluye al imprimir o guardar como PDF.</p><div style="overflow:auto;border:1px solid #dde3ea;border-radius:8px">${unifilarSVG()}${distributionReport()}</div><div class="btnrow"><button class="btn pri" onclick="closeModal();printDoc()">🖨 Imprimir / PDF</button><button class="btn" onclick="closeModal()">Cerrar</button></div>`;
  $('#modalBox').style.maxWidth='1100px'; showModal();
 }
 
@@ -7506,7 +7675,7 @@ function retoBar(){
 let learnTab='guias', learnGuide='sencillo', learnQ='';
 function openLearn(tab,gid){$('#modalBox').style.maxWidth='';if(tab)learnTab=tab;if(gid)learnGuide=gid;$('#modalBox').classList.add('learn');renderLearn();showModal()}
 function renderLearn(){
- let h=`<div class="lh"><b>📖 Aprender</b><button data-lt="guias" class="${learnTab==='guias'?'on':''}">Guías rápidas</button><button data-lt="glosario" class="${learnTab==='glosario'?'on':''}">Glosario</button><button data-lt="retos" class="${learnTab==='retos'?'on':''}">🎯 Retos</button><button id="lClose">✕</button></div><div class="lb">`;
+ let h=`<div class="lh"><b>📖 Aprender</b><button data-lt="guias" class="${learnTab==='guias'?'on':''}">Guías rápidas</button><button data-lt="glosario" class="${learnTab==='glosario'?'on':''}">Glosario</button><button data-lt="retos" class="${learnTab==='retos'?'on':''}">🎯 Retos</button><button data-lt="norma" class="${learnTab==='norma'?'on':''}">RETIE 2026</button><button id="lClose">✕</button></div><div class="lb">`;
  if(learnTab==='guias'){
   const g=GUIDES.find(x=>x.id===learnGuide)||GUIDES[0];
   h+=`<div class="gl">${GUIDES.map(x=>`<div class="gi ${x.id===g.id?'on':''}" data-g="${x.id}"><span class="ic">${x.ic}</span><span><b>${esc(x.t)}</b><br><small>${esc(x.d)}</small></span></div>`).join('')}</div>`;
@@ -7514,6 +7683,7 @@ function renderLearn(){
    <div class="cols"><div><h3>Pasos</h3><ol>${g.steps.map(x=>`<li>${x}</li>`).join('')}</ol></div><div><h3>Materiales</h3><ul>${g.need.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>
    <div class="note">En el diagrama cada borne tiene su nombre. Pase el ratón sobre los bornes del plano para ver qué significa cada uno, o consulte el <a href="#" id="toGl">glosario</a>.</div></div></div>
    <div class="btnrow"><button class="btn pri" id="gIns">➕ Insertar este ejemplo en mi plano</button><button class="btn" id="gSim">▶ Insertar y probar en simulación</button></div></div>`;
+ } else if(learnTab==='norma'){h+=retieLesson();
  } else if(learnTab==='retos'){
   const done=retoDone();
   h+=`<div class="gc"><h2>🎯 Retos de práctica</h2><p>Cada reto abre un proyecto nuevo con los aparatos ya ubicados. Usted conecta los cables con la herramienta <b>〰 Cable</b> y pulsa <b>Comprobar</b>: el programa prueba todas las posiciones de los interruptores y le dice qué está bien y qué falta. Su trabajo actual queda guardado en 📂 Mis proyectos.</p>
@@ -7537,7 +7707,7 @@ function renderLearn(){
 // =====================================================================
 const V3={open:false,mode:'orbit',night:false,low:false,r:null,scene:null,cam:null,lamps:[],click:[],fans:[],raf:0,last:0,sig:'',
  orbit:{th:-2.3,ph:.95,dist:18,t:null},walk:{x:0,z:0,yaw:0,pitch:0,keys:{}},drag:null};
-const MOUNT={toma_doble:.3,toma_gfci:1.1,toma_220:.5,toma_tv:.3,toma_datos:.3,int_sencillo:1.2,int_doble:1.2,int_triple:1.2,int_conmutable:1.2,int_cruce:1.2,int_toma:1.2,dimmer:1.2,pulsador:1.2,sensor_mov:2.2,fotocelda:2.3,aplique:1.8,timbre:2.0,timbre12:2.0,transformador:1.6,tablero:1.45,ducha:2.05,varilla:.05};
+const MOUNT={subtablero:1.45,aire120:2.2,aire240:2.2,toma_doble:.3,toma_gfci:1.1,toma_220:.5,toma_tv:.3,toma_datos:.3,int_sencillo:1.2,int_doble:1.2,int_triple:1.2,int_conmutable:1.2,int_cruce:1.2,int_toma:1.2,dimmer:1.2,pulsador:1.2,sensor_mov:2.2,fotocelda:2.3,aplique:1.8,timbre:2.0,timbre12:2.0,transformador:1.6,tablero:1.45,ducha:2.05,varilla:.05};
 const CEIL=['bombillo','led','ventilador','extractor'];
 const FURN_H={cama2:.5,cama1:.5,sofa:.8,mesa:.75,inodoro:.42,lavamanos:.85,plato_ducha:.04,estufa:.9,nevera:1.8,lavadora:.9,meson:.9};
 const FURN_C={cama2:0xdbe7f5,cama1:0xe3eedc,sofa:0x90a4ae,mesa:0xbcaaa4,inodoro:0xffffff,lavamanos:0xffffff,plato_ducha:0xd7f0fb,estufa:0xcfd8dc,nevera:0xeceff1,lavadora:0xf5f7f9,meson:0xd7ccc8};
@@ -7798,7 +7968,7 @@ function v3Pick(cx,cy){
   sfx('click');changed();v3Build();return true}
  if(d.type==='int_toma'){d.st[0]=!d.st[0];sfx('click');changed();v3Build();return true}
  if(isOutlet(d)){cyclePlug(d);return true}
- if(C.kind==='t220'){d.use=!d.use;sfx('click');changed();return true}
+ if(C.kind==='t220'||isAir(d)){d.use=!d.use;sfx('click');changed();return true}
  return false;
 }
 function v3Bind(){

@@ -1177,6 +1177,32 @@ prueba('Alturas 2.17 · techo individual, elevación y exportación',async b=>{
  return p;
 });
 
+prueba('Distribución 2.18 · alimentador, cargas, caída acumulada y persistencia',async b=>{
+ const p=await abrir(b,{sample:false});
+ const r=await p.evaluate(()=>{
+  state=newState();state.pid=uid();newDev('tablero',{x:0,y:0});
+  const sub=newDev('subtablero',{x:200,y:0});
+  sub.feeder={breaker:30,gauge:'10',busA:40,slots:12,on:true,lengthM:20,groundGauge:'10'};
+  const a=newDev('aire240',{x:500,y:200}),second=newDev('aire120',{x:700,y:200});
+  const c=circ(a.c);c.boardId=sub.id;a.va=1800;a.inputW=1440;a.pf=.8;a.mca=12;a.mocp=25;a.use=true;
+  autoConnect([a.id],true);
+  const v=vdrops()[c.id],sim=simulate(),saved=sanitizeProject(JSON.parse(ser()));
+  sub.feeder.on=false;const off=!simulate().dev[a.id].on;sub.feeder.on=true;
+  sub.feeder.lengthM=500;a.mca=100;a.mocp=5;
+  const messages=check().map(i=>i.m);
+  PNL().serviceLength=500;PNL().serviceGauge='14';
+  return {on:sim.dev[a.id].on,W:sim.W,off,owned:saved.circuits.find(x=>x.id===c.id).boardId===sub.id,other:a.c!==second.c,total:v.total,branch:v.vd,alerts:messages.some(m=>m.includes('MCA de placa'))&&messages.some(m=>m.includes('MOCP de placa'))&&messages.some(m=>m.includes('supera 5 %')),service:check().some(i=>i.m.includes('acometida')&&i.m.includes('supera 3 %')),fromSub:state.wires.some(w=>w.a.d===sub.id||w.b.d===sub.id)};
+ });
+ assert.equal(r.on,true);assert.equal(r.W,1440);assert.equal(r.off,true);assert.equal(r.owned,true);assert.equal(r.other,true);assert.ok(r.total>r.branch);assert.equal(r.alerts,true);assert.equal(r.service,true);assert.equal(r.fromSub,true);
+ return p;
+});
+prueba('Distribución 2.18 · módulo de aprendizaje RETIE',async b=>{
+ const p=await abrir(b,{sample:false});await p.evaluate(()=>openLearn('norma'));
+ const txt=await p.locator('#modalBox').innerText();
+ assert.match(txt,/40284/);assert.match(txt,/acometida ≤ 3 %/);assert.match(txt,/alimentadores \+ ramales ≤ 5 %/);
+ return p;
+});
+
 // ---------------------------------------------------------------- ejecutar
 (async()=>{
  const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});

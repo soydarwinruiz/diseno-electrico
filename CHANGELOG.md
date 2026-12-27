@@ -2,6 +2,13 @@
 
 Todas las versiones se pueden descargar en la sección **Releases** del repositorio.
 
+## v2.18.0 — Distribución y apoyo RETIE 2026
+- Tablero principal y subtableros radiales con asignación de ramales, protección del alimentador, capacidad de barraje y longitud estimada o medida. Simulación ideal y conteo de materiales orientativo; vista interactiva de protecciones consolidada.
+- Aire acondicionado 120 y 208/240 V, circuitos individuales, potencia aparente editable, W, factor de potencia, BTU/h, MCA y MOCP de placa. Alertas de carga y coordinación orientativa conductor/breaker.
+- Caída de tensión independiente de acometida (3 %) y acumulada de alimentadores y ramales (5 %) a carga plena según RETIE Libro 3, Título 26 f; modelo resistivo aproximado con recorrido de ida y retorno.
+- Aprender incluye referencias al RETIE Resolución 40284 de 2026 y a NTC 2050, con conceptos de diseño y advertencias sobre requisitos pendientes. No constituye certificación de la instalación ni sustituye cálculos de ingeniería.
+- Se añade prueba funcional de distribución, simulación, antecedentes de placa, caída acumulada, persistencia y aprendizaje.
+
 ## v2.17.0 — Alturas de instalación y recorridos verticales
 - Configure el nivel de canalización (techo, predeterminado, o piso), cotas de montaje y alturas automáticas por componente y espacio desde Proyecto. Los puntos existentes usan valores de referencia editables y los techos de cada espacio conservan las dimensiones previas.
 - Edite uno o varios puntos desde Propiedades, con referencias para tomas, interruptores, mesones, televisor y aire acondicionado; restaure la altura automática cuando lo necesite.
