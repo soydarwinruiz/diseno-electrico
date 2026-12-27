@@ -2,6 +2,14 @@
 
 Todas las versiones se pueden descargar en la sección **Releases** del repositorio.
 
+## v2.19.0 — Escritorio Go + WebView2
+
+- Ventana propia de Windows, sin abrir Edge o Chrome como aplicación externa. Perfil WebView2 persistente e independiente.
+- Estación de trabajo compacta con explorador de circuitos y espacios, accesos a proyectos recientes y vistas planta, elevación, 3D y unifilar.
+- Copia local de la biblioteca completa y copia anterior en `%LOCALAPPDATA%\DisenoElectrico\Biblioteca`. Restauración con conservación de proyectos existentes.
+- Migración guiada desde Edge o Chrome mediante el respaldo JSON, sin borrar datos anteriores. Para cambiar el ejecutable 2.18.1 es necesario instalar una vez el nuevo instalador; el actualizador HTML conserva su protocolo.
+- Se conserva el editor residencial, simbología, proyectos de ejemplo, alturas, RETIE, simulación, materiales y herramientas de las versiones anteriores.
+
 ## v2.18.1 — Simbología RETIE y diseño residencial
 - Selector de pictogramas/símbolos RETIE por proyecto; aplica al plano, catálogo, SVG, PNG y PDF. Referencia: Libro 1, tabla 1.3.4.a, hojas 33–34. Las variantes complementarias se distinguen con asterisco.
 - Biblioteca de cinco ejemplos de vivienda (apartaestudio y casas/apartamento de una a cuatro alcobas); ejemplos grandes con aire acondicionado y subtablero. Copias nuevas editables, sin alterar el proyecto abierto.

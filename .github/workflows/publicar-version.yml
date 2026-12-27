@@ -28,7 +28,7 @@ jobs:
       - name: Pruebas del actualizador (Go)
         run: |
           cp app/DisenoElectrico.html launcher/
-          cd launcher && go vet ./... && go test -v ./...
+          cd launcher && go mod download && go vet -mod=mod ./... && go test -mod=mod -v ./...
       - name: Pruebas del programa (Chromium)
         working-directory: tests
         run: |
@@ -52,13 +52,14 @@ jobs:
       - name: Pruebas del actualizador en Windows
         env:
           DE_EDGE_TEST: '1'
+          DE_NATIVE_TEST: '1'
         shell: bash
         run: |
           cp app/DisenoElectrico.html launcher/
-          cd launcher && go test -v ./...
+          cd launcher && go mod download && go test -mod=mod -v ./...
       - name: Compilar el .exe
         shell: bash
-        run: cd launcher && go build -trimpath -ldflags "-H windowsgui -s -w" -o ../dist/DisenoElectrico.exe .
+        run: cd launcher && go build -mod=mod -trimpath -ldflags "-H windowsgui -s -w" -o ../dist/DisenoElectrico.exe .
       - name: El .exe arranca y prepara el programa
         shell: pwsh
         run: |

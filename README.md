@@ -202,3 +202,10 @@ Para correr las pruebas en su equipo:
 ```bash
 cd tests && npm install && npx playwright install chromium && npm test
 ```
+
+
+### Escritorio Windows v2.19.0
+
+El instalador abre una ventana Go + WebView2. Requiere Microsoft Edge WebView2 Evergreen Runtime (incluido normalmente en Windows 11 y disponible en https://developer.microsoft.com/microsoft-edge/webview2/). El perfil persistente está en `%LOCALAPPDATA%\DisenoElectrico\WebView2`; no se debe borrar. Las copias locales se guardan en `Biblioteca\respaldo.json` y `respaldo-anterior.json`. Mantenga también un respaldo externo.
+
+**Migración desde 2.18.1:** respalde la biblioteca antes de instalar; los lanzadores anteriores actualizan únicamente el HTML, no el ejecutable. Instale v2.19.0 desde Releases. En Mis proyectos, use Restaurar respaldo o Migrar desde Edge/Chrome para abrir el perfil anterior y exportar el JSON. El proceso conserva originales y las coincidencias se importan como copias. Las pestañas del explorador alternan proyectos guardados, no editan varios simultáneamente.

@@ -1255,6 +1255,26 @@ prueba('Residencial 2.18.1 · excepciones RETIE y datos declarados',async b=>{
  assert.equal(r.noTwo,true);assert.equal(r.noShower,true);assert.equal(r.saved.altitude,1800);return p;
 });
 
+prueba('Escritorio 2.19.0 · explorador, vistas y cambio de proyecto',async b=>{
+ const p=await abrir(b,{sample:false});
+ await p.goto(APP+'?exe=1&native=1&auto=false');
+ await p.waitForFunction(()=>document.documentElement.dataset.native==='1'&&typeof state==='object');
+ await p.waitForTimeout(600);
+ await p.evaluate(()=>{closeModal();if(tourI>=0)tourEnd();saveLocal()});
+ const old=await p.evaluate(()=>({id:state.pid,n:state.devices.length}));
+ assert.ok(old.n>0);
+ await p.click('#desktopNew');
+ assert.notEqual(await p.evaluate(()=>state.pid),old.id);
+ const tab=p.locator('#desktopTabs button').filter({hasText:'Casa'});
+ await p.evaluate(id=>openProject(id),old.id);
+ assert.equal(await p.evaluate(()=>state.devices.length),old.n);
+ await p.click('#desktopTree summary');
+ assert.ok(await p.locator('#desktopTreeList button').count()>5);
+ await p.click('#desktopElevation');assert.ok(await p.locator('#elevationWall').count());await p.evaluate(()=>closeModal());
+ await p.click('#desktopUnifilar');assert.ok(await p.locator('#modal').isVisible());
+ return p;
+});
+
 // ---------------------------------------------------------------- ejecutar
 (async()=>{
  const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});

@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 V=$(grep -oP "const APP_VERSION='\K[0-9.]+" app/DisenoElectrico.html)
 mkdir -p dist
 cp app/DisenoElectrico.html launcher/
-(cd launcher && GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-H windowsgui -s -w" -o ../dist/DisenoElectrico.exe .)
+(cd launcher && GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -mod=mod -trimpath -ldflags "-H windowsgui -s -w" -o ../dist/DisenoElectrico.exe .)
 rm launcher/DisenoElectrico.html
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 mkdir "$T/DisenoElectrico"
