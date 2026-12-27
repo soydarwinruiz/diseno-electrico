@@ -66,9 +66,10 @@ prueba('2.7.1 · caída de tensión por calibre de ida y retorno',async b=>{
  const p=await abrir(b);
  const v=await p.evaluate(()=>{
   const c=state.circuits[1],first=vdrops()[c.id],ws=first.route.map(wireById);
-  ws.filter(w=>w.role==='fase').forEach(w=>w.gauge='10');
+  const bigger=GAUGES[GAUGES.indexOf(c.gauge)+1];if(!bigger)throw new Error('El ejemplo no deja calibre superior para la prueba');
+  ws.filter(w=>w.role==='fase').forEach(w=>w.gauge=bigger);
   const second=vdrops()[c.id];
-  ws.filter(w=>w.role==='neutro').forEach(w=>w.gauge='10');
+  ws.filter(w=>w.role==='neutro').forEach(w=>w.gauge=bigger);
   return [first.vd,second.vd,vdrops()[c.id].vd];
  });
  assert.ok(v[0]>v[1]&&v[1]>v[2],JSON.stringify(v));
@@ -1201,6 +1202,57 @@ prueba('Distribución 2.18 · módulo de aprendizaje RETIE',async b=>{
  const txt=await p.locator('#modalBox').innerText();
  assert.match(txt,/40284/);assert.match(txt,/acometida ≤ 3 %/);assert.match(txt,/alimentadores \+ ramales ≤ 5 %/);
  return p;
+});
+
+prueba('Residencial 2.18.1 · símbolos RETIE, conservación y exportación',async b=>{
+ const p=await abrir(b);
+ const initial=await p.evaluate(()=>JSON.stringify([state.devices,state.wires,state.circuits,vdrops()]));
+ await p.selectOption('#symMode','retie');
+ assert.equal(await p.evaluate(()=>symbolMode()),'retie');
+ assert.ok(await p.locator('#layer [data-symbol-type=tablero]').count());
+ assert.ok(await p.locator('#layer [data-symbol-type=bombillo]').count());
+ assert.equal(await p.evaluate(()=>JSON.stringify([state.devices,state.wires,state.circuits,vdrops()])),initial);
+ assert.equal(await p.evaluate(()=>sanitizeProject(JSON.parse(ser())).symbolMode),'retie');
+ assert.match(await p.evaluate(()=>exportSVG(false)),/data-symbol-type="tablero"/);
+ await p.evaluate(()=>{window.print=()=>{};printDoc()});
+ assert.match(await p.locator('#print').innerText(),/CONVENCIONES · RETIE/);
+ await p.evaluate(()=>openLearn('simbolos'));assert.match(await p.locator('#modalBox').innerText(),/1.3.4.a/);
+ await p.evaluate(()=>closeModal());await p.selectOption('#symMode','pictogram');
+ assert.equal(await p.locator('#layer [data-symbol-type]').count(),0);
+ return p;
+});
+prueba('Residencial 2.18.1 · electrodoméstico de placa y consumo individual',async b=>{
+ const p=await abrir(b);
+ const id=await p.evaluate(()=>{const d=state.devices.find(d=>d.type==='toma_doble');sel=new Set(['d:'+d.id]);sideTab='prop';setMode('select');renderSide();return d.id});
+ const idx=await p.evaluate(()=>APPL.findIndex(a=>a?.n==='Congelador'));
+ await p.selectOption('#applianceChoice',String(idx));await p.fill('#applianceW','330');await p.fill('#appliancePF','0.8');await p.click('#applianceApply');
+ const r=await p.evaluate(id=>{const d=dev(id),sim=simulate(),o=sanitizeProject(JSON.parse(ser())).devices.find(x=>x.id===id);return [d.va,sim.dev[id].w,o.applianceW,o.appliancePF]},id);
+ assert.deepEqual(r,[412.5,330,330,.8]);
+ return p;
+});
+prueba('Residencial 2.18.1 · proyectos de ejemplo independientes y ocupación',async b=>{
+ const p=await abrir(b,{sample:false});
+ const r=await p.evaluate(()=>{
+  const before=ser();
+  const data=['estudio','casa1','casa3','casa4'].map(k=>{
+   const candidate=buildProjectCandidate(()=>buildResidentialExample(k));
+   const old=state;try{state=candidate;const rows=pipeInventory();return {rooms:state.rooms.length,wires:state.wires.length,errors:check().filter(i=>i.l==='error').map(i=>i.m),good:rows.length>0&&rows.every(r=>r.pct==null||r.pct<=r.max+1e-8),sub:subPanels().length,air:state.devices.filter(isAir).length}}finally{state=old}
+  });return {data,unchanged:before===ser()};
+ });
+ assert.equal(r.unchanged,true);assert.equal(r.data.length,4);
+ for(const x of r.data){assert.ok(x.rooms>1&&x.wires>20);assert.deepEqual(x.errors,[]);assert.equal(x.good,true)}
+ assert.ok(r.data[2].sub&&r.data[2].air===3);assert.ok(r.data[3].sub&&r.data[3].air===4);
+ return p;
+});
+
+prueba('Residencial 2.18.1 · excepciones RETIE y datos declarados',async b=>{
+ const p=await abrir(b);
+ const r=await p.evaluate(()=>{
+  state.residential={area:45,kva:6,altitude:1800,hotWater:'other'};
+  const c=state.circuits.find(c=>c.kind==='cocina'&&!state.devices.some(d=>d.c===c.id));if(c)state.circuits=state.circuits.filter(x=>x!==c);
+  const alerts=check().map(x=>x.m);return {noTwo:!alerts.some(m=>m.includes('mínimo DOS circuitos')),noShower:!alerts.some(m=>m.includes('Altitud superior')),saved:sanitizeProject(JSON.parse(ser())).residential};
+ });
+ assert.equal(r.noTwo,true);assert.equal(r.noShower,true);assert.equal(r.saved.altitude,1800);return p;
 });
 
 // ---------------------------------------------------------------- ejecutar

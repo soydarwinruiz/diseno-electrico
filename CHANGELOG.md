@@ -2,6 +2,15 @@
 
 Todas las versiones se pueden descargar en la sección **Releases** del repositorio.
 
+## v2.18.1 — Simbología RETIE y diseño residencial
+- Selector de pictogramas/símbolos RETIE por proyecto; aplica al plano, catálogo, SVG, PNG y PDF. Referencia: Libro 1, tabla 1.3.4.a, hojas 33–34. Las variantes complementarias se distinguen con asterisco.
+- Biblioteca de cinco ejemplos de vivienda (apartaestudio y casas/apartamento de una a cuatro alcobas); ejemplos grandes con aire acondicionado y subtablero. Copias nuevas editables, sin alterar el proyecto abierto.
+- Electrodomésticos frecuentes seleccionables con potencia activa y factor de potencia individuales. Simulación y cálculo de carga previstos separados de las cargas temporales.
+- Ocupación de canalizaciones por tramo y agrupación por calibre, número de conductores, sección, límite y longitud. Incluye bajantes y alimentadores; exportación de cantidades y revisión de ajustes de ampacidad pendientes.
+- Corrección de tres regresiones de v2.18.0: división de circuitos generales y aumento orientativo de calibre solo en circuitos recién generados de las propuestas y ejemplos. Se mantienen los límites de caída, y las pruebas de regresión usan el calibre real del ejemplo.
+- Datos declarados de área, capacidad instalable, altitud y calentamiento de agua; revisión de excepciones domiciliarias del RETIE 3.28.1, sin exigir universalmente dos circuitos de cocina ni circuito exclusivo de baño.
+- Lista de revisión residencial en aprendizaje. Las referencias y modelos no sustituyen la verificación técnica, inspección o certificación de conformidad.
+
 ## v2.18.0 — Distribución y apoyo RETIE 2026
 - Tablero principal y subtableros radiales con asignación de ramales, protección del alimentador, capacidad de barraje y longitud estimada o medida. Simulación ideal y conteo de materiales orientativo; vista interactiva de protecciones consolidada.
 - Aire acondicionado 120 y 208/240 V, circuitos individuales, potencia aparente editable, W, factor de potencia, BTU/h, MCA y MOCP de placa. Alertas de carga y coordinación orientativa conductor/breaker.

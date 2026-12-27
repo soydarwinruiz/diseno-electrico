@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>
-const APP_VERSION='2.18.0';
+const APP_VERSION='2.18.1';
 const versionProbe=parent!==window&&location.search.startsWith('?deProbe=');
 if(versionProbe){
  parent.postMessage({probe:location.search.slice(9),version:APP_VERSION},'*');
@@ -868,7 +868,7 @@ body:has(#modal.show) #updBar{display:none!important}
   <button id="mobileCheck"></button>
  </nav>
  <div id="status"><span id="hint"></span><span id="hov"></span><span id="saved" role="status"></span><button id="saveRecovery" type="button" hidden>Guardar archivo…</button><button id="muteBtn" title="Sonidos" style="border:0;background:none;cursor:pointer;font-size:14px">🔊</button><span id="coords"></span>
-  <span class="zc"><button data-a="zout" title="Alejar">−</button><span id="zoomTxt"></span><button data-a="zin" title="Acercar">+</button><button data-a="fit" title="Ver todo el plano">Ajustar</button>
+  <label title="Alternar representación del plano" style="display:flex;align-items:center;gap:4px">Símbolos <select id="symMode" aria-label="Representación del plano"><option value="pictogram">Pictogramas</option><option value="retie">RETIE</option></select></label><span class="zc"><button data-a="zout" title="Alejar">−</button><span id="zoomTxt"></span><button data-a="zin" title="Acercar">+</button><button data-a="fit" title="Ver todo el plano">Ajustar</button>
   <label><input type="checkbox" id="showLabels" checked> etiquetas</label><label><input type="checkbox" id="showGrid" checked> cuadrícula</label><label><input type="checkbox" id="showDims" checked> cotas</label><label title="Muestra la tubería calculada con su diámetro y número de cables"><input type="checkbox" id="showPipe"> tubería</label></span></div>
 </div>
 <dialog id="service" aria-labelledby="serviceTitle">
@@ -1319,7 +1319,7 @@ const isElec=d=>{const C=CAT[d.type];return !C.arch&&!C.comm&&C.kind!=='bt'&&!['
 // =====================================================================
 //  Estado
 // =====================================================================
-function newState(){return {v:2,panel:{style:'metal',slots:12,supply:'split'},name:'Proyecto nuevo',iconScale:1,mainOn:true,mainA:60,tarifa:900,walls:[],rooms:[],parcels:[],devices:[],wires:[],routes:[],circuits:[],bg:null,
+function newState(){return {v:2,symbolMode:'pictogram',panel:{style:'metal',slots:12,supply:'split'},name:'Proyecto nuevo',iconScale:1,mainOn:true,mainA:60,tarifa:900,walls:[],rooms:[],parcels:[],devices:[],wires:[],routes:[],circuits:[],bg:null,
  colors:{faseA:'negro',faseB:'rojo',retorno:'azul',viajero:'amarillo'},northAngle:0,view:{x:80,y:60,z:1,rotation:0}}}
 let state=newState();
 let mode='select', placeType=null, placeRot=0;
@@ -1504,7 +1504,9 @@ function projectIntegrityProblems(o){
   if(!object(o.layers))problems.push('la configuración de capas no es válida');
   else for(const [name,layer] of Object.entries(o.layers))if(!object(layer)||['visible','locked'].some(k=>layer[k]!==undefined&&typeof layer[k]!=='boolean'))problems.push('capa '+name+': visibilidad o bloqueo no válido');
  }
- validateInstallation(o,problems);validateDistribution(o,problems);
+ validateInstallation(o,problems);validateDistribution(o,problems);if(o.symbolMode!==undefined&&!['pictogram','retie'].includes(o.symbolMode))problems.push('Representación de símbolos desconocida');
+ if(o.residential!==undefined&&(!object(o.residential)||['area','kva','altitude'].some(k=>o.residential[k]!==undefined&&(!finite(o.residential[k])||o.residential[k]<0))||o.residential.hotWater!==undefined&&!['electric','other'].includes(o.residential.hotWater)))problems.push('Datos domiciliarios inválidos');
+ for(const d of maps.devices.values())if(d.appliance!==undefined&&(!Number.isInteger(d.appliance)||d.appliance<=0||d.appliance>=APPL.length||typeof d.applianceW!=='number'||!Number.isFinite(d.applianceW)||d.applianceW<=0||d.applianceW>100000||typeof d.appliancePF!=='number'||!Number.isFinite(d.appliancePF)||d.appliancePF<=0||d.appliancePF>1))problems.push('Consumo de electrodoméstico inválido: '+d.id);
  validateParcels(o,problems);
  if(typeof validateRoutesIntegrity==='function')validateRoutesIntegrity(o,problems);
  if(typeof validateConstructionDimensions==='function')validateConstructionDimensions(o,problems);
@@ -2873,7 +2875,7 @@ function simulate(lines=gridLines()){
     if(Ls(a)&&b==='N') st='ok'; else if(a==='N'&&Ls(b)) st='pol'; else if(Ls(a)&&Ls(b)&&a!==b) st='sobre';
     if(d.type==='toma_gfci'&&d.gt&&st) st=null;
     if(isAir(d)&&d.type==='aire120'){res.dev[d.id]={on:!!st,act:!!st&&!!d.use,gnd:P(d,'T')==='T'};if(st==='ok'&&d.use)addLoad(d,+d.va||0,120,SRC(d,'F'),d.inputW??((d.va||0)*(d.pf||1)))}
-    else if(c.kind==='toma'){res.dev[d.id]={on:!!st,st,gnd:P(d,'T')==='T',gt:!!d.gt};const ap=APPL[d.plug|0];if(ap&&(st==='ok'||st==='pol'))addLoad(d,ap.w,120,[...SRC(d,fk),...SRC(d,'N')])}
+    else if(c.kind==='toma'){res.dev[d.id]={on:!!st,st,gnd:P(d,'T')==='T',gt:!!d.gt};const ap=applianceFor(d);if(ap&&(st==='ok'||st==='pol'))addLoad(d,ap.w/ap.pf,120,[...SRC(d,fk),...SRC(d,'N')],ap.w)}
     else{res.dev[d.id]={on:st==='ok'||st==='pol',st};if(res.dev[d.id].on)addLoad(d,+d.va||0,120,[...SRC(d,fk),...SRC(d,'N')])}
    } else if(c.kind==='trafo'){
     const a=P(d,'F'),b=P(d,'N'),on=(a==='L1'||a==='L2')&&b==='N'; res.dev[d.id]={on}; if(on){addLoad(d,+d.va||0,120,SRC(d,'F'));add(d.id+':X1','X1');add(d.id+':X2','X2')}
@@ -2916,10 +2918,59 @@ function wireSVG(w,o){
 }
 const TFILL={f:'url(#gBrass)',n:'#e1e5e9',t:'#2e9d42',c:'#2b2b2b',j:'#ef6c00',b:'#8e24aa'};
 const TSTROKE={f:'#8a6d1a',n:'#6f7880',t:'#1b5e20',c:'#000',j:'#a84a00',b:'#4a148c'};
+// Símbolos contrastados con RETIE 2026, Libro 1, tabla 1.3.4.a, hojas 33–34.
+// Las extensiones de identificación de aparatos no son símbolos oficiales.
+const SYMBOL_BASE={
+ lamp:'<circle r="15"/><path d="M-10.6 -10.6L10.6 10.6M10.6 -10.6L-10.6 10.6"/>',
+ switch:'<circle cx="-5" cy="5" r="7"/><path d="M0 0L15 -18"/>',
+ multi:'<circle cy="5" r="7"/><path d="M-3 -1L-11 -17L-16 -12M3 -1L11 -17L16 -12"/>',
+ outlet:'<circle cx="4" r="12"/><path d="M-20 -2H16M-20 2H16M15 11H23M19 11V17"/>',
+ generalOutlet:'<path d="M0 -20V-2M-15 13A15 15 0 0 1 15 13"/>',
+ panel:'<rect x="-23" y="-11" width="46" height="22"/>'+'<path d="M-23 0L-12 -11M-23 8L-4 -11M-18 11L4 -11M-10 11L12 -11M-2 11L20 -11M6 11L23 -6M14 11L23 2M22 11L23 10"/>',
+ sub:'<rect x="-23" y="-10" width="46" height="20"/><path d="M-23 10L23 -10V10Z" fill="#17212b"/>',
+ ground:'<path d="M0 -21V3M-12 3H12M-8 7H8M-4 11H4"/>',
+ junction:'<circle r="13"/><circle r="4" fill="#17212b"/>',
+ splice:'<path d="M-12 0H12"/><circle r="3" fill="#17212b"/>',
+ transformer:'<path d="M0 -21V-15M0 15V21"/><circle cy="-5" r="10"/><circle cy="5" r="10"/>',
+ differential:'<path d="M0 -20V-14M0 -10L10 5V20M-4 -13H4M0 -20L-3 -16M-10 -7H2M-10 -7V10H6"/><rect x="-13" y="-10" width="6" height="6"/>',
+ breaker:'<path d="M0 -18V-8M-7 -11L0 0V18M-4 -15L4 -7M4 -15L-4 -7"/>'
+};
+const SYMBOL_MAP={
+ bombillo:['lamp','Lámpara'],led:['lamp','Lámpara','LED'],aplique:['lamp','Lámpara','APL'],
+ int_sencillo:['switch','Interruptor general'],int_conmutable:['multi','Conmutador unipolar'],
+ toma_doble:['outlet','Tomacorriente monofásico','2'],toma_gfci:['outlet','Tomacorriente monofásico','GFCI'],
+ toma_220:['generalOutlet','Tomacorriente general','240 V'],tablero:['panel','Tablero general'],subtablero:['sub','Tablero de distribución'],
+ varilla:['ground','Tierra'],empalme:['junction','Caja de empalme'],derivacion:['splice','Empalme'],transformador:['transformer','Transformador general'],
+ int_doble:['switch','Interruptor doble','2T*'],int_triple:['switch','Interruptor triple','3T*'],int_cruce:['multi','Interruptor de cruce','4V*'],
+ int_toma:['switch','Interruptor + toma','T*'],dimmer:['switch','Dimmer','DIM*'],pulsador:['switch','Pulsador','P*'],
+ sensor_mov:['switch','Sensor de movimiento','SM*'],fotocelda:['switch','Fotocelda','FC*'],
+ ventilador:['','Ventilador','VENT*'],extractor:['','Extractor','EXT*'],timbre:['','Timbre','TIM*'],timbre12:['','Timbre de baja tensión','12 V*'],
+ aire120:['','Aire acondicionado 120 V','AA 120*'],aire240:['','Aire acondicionado 208/240 V','AA 240*'],ducha:['','Ducha eléctrica','DE*'],
+ toma_tv:['','Toma de TV','TV*'],toma_datos:['','Toma de datos','RJ45*']
+};
+function symbolMode(){return state.symbolMode==='retie'?'retie':'pictogram'}
+function technicalSymbol(type,on=false){
+ const m=SYMBOL_MAP[type];if(!m)return null;
+ const [base,name,tag]=m;
+ return '<g data-symbol-type="'+type+'" data-symbol-source="'+(tag?.endsWith('*')?'complementario':'retie')+'" stroke="#17212b" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"><title>'+esc(name)+(tag?.endsWith('*')?' · identificación complementaria, verificar norma aplicable':' · RETIE Libro 1, tabla 1.3.4.a')+'</title>'+
+ (base?SYMBOL_BASE[base]:'<rect x="-24" y="-12" width="48" height="24" rx="2"/>')+
+ (tag?'<text x="0" y="'+(base?20:3)+'" stroke="none" fill="#17212b" text-anchor="middle" font-size="'+(tag.length>5?6:8)+'" font-weight="700">'+esc(tag)+'</text>':'')+
+ (on?'<circle cx="19" cy="-15" r="3" fill="#16a34a" stroke="none"/>':'')+'</g>';
+}
+function symbolSelect(id){return '<select id="'+id+'" aria-label="Representación del plano"><option value="pictogram" '+(symbolMode()==='pictogram'?'selected':'')+'>Pictogramas</option><option value="retie" '+(symbolMode()==='retie'?'selected':'')+'>Símbolos RETIE</option></select>'}
+function setSymbolMode(value){
+ if(!['pictogram','retie'].includes(value)||value===symbolMode())return;
+ state.symbolMode=value;saveLocal();render();renderSide();
+}
+function symbolLesson(){
+ const entries=Object.entries(SYMBOL_MAP).filter(([k])=>k!=='derivacion');
+ return '<div class="gc"><h2>Simbología eléctrica</h2><p>RETIE 2026 · Libro 1, artículo 1.3.4, tabla 1.3.4.a (hojas 33–34). Compare pictogramas con símbolos; un asterisco identifica convenciones complementarias del programa, no símbolos oficiales. Verifique las normas IEC 60617, ANSI Y32, CSA Z99 o IEEE 315 para otros casos.</p><table class="t"><tr><th>Aparato</th><th>Pictograma</th><th>Símbolo</th></tr>'+entries.map(([t,m])=>'<tr><td>'+esc(CAT[t].n)+'</td><td>'+thumb(t,40,'pictogram')+'</td><td>'+thumb(t,40,'retie')+'</td></tr>').join('')+'<tr><td>Interruptor termomagnético / diferencial</td><td>Protecciones</td><td><svg width="80" height="42" viewBox="-22 -22 85 44" stroke="#17212b" fill="none" stroke-width="1.5">'+SYMBOL_BASE.breaker+'<g transform="translate(42 0)">'+SYMBOL_BASE.differential+'</g></svg></td></tr></table><p>La vista técnica conserva los bornes y rutas físicas; el esquema unifilar sigue siendo independiente. Revise las convenciones y simbología no incluida antes de emitir planos de construcción.</p></div>';
+}
+
 function deviceSVG(d,o){
  const c=CAT[d.type], s=scaleOf(d), rr=o.sim&&o.sim.dev[d.id], on=!!(rr&&((c.kind==='t220'||isAir(d))?rr.act:rr.on));
  let g=`<g ${o.ui?`data-hit="dev" data-id="${d.id}"`:''} ${o.ui&&freshOn.has(d.id)?'class="pop"':''} transform="translate(${d.x} ${d.y}) rotate(${d.r||0}) scale(${s})" style="cursor:${o.ui?'move':'default'}">`;
- g+=DRAW[d.type](d,on);
+ g+=(symbolMode()==='retie'?technicalSymbol(d.type,on):null)||DRAW[d.type](d,on);
  if(o.sim&&o.sim.dev[d.id]){
   const r=o.sim.dev[d.id];
   if(c.kind==='toma'||c.kind==='t220'){const col=!r.on?null:(r.st==='pol'?'#e53935':(r.gnd?'#43a047':'#fb8c00'));if(col)g+=`<circle cx="10" cy="-16" r="2.6" fill="${col}" stroke="#fff" stroke-width=".8"/>`}
@@ -3022,7 +3073,7 @@ function worldSVG(o){
  state.wires.filter(()=>show('wires')).forEach(w=>{const lc=o.sim&&o.sim.live.get(w.id);s+=G(dimW(w),wireSVG(w,{ui:o.ui,sel:o.ui&&sel.has('w:'+w.id),live:!!(o.sim&&o.sim.live.has(w.id)),I:lc?(o.sim.amps[lc]||0):0,hot:!!(lc&&(ovAcc[lc]||0)>0)}),.1)});
  if(show('wires')&&getPanel())for(const d of subPanels()){const p=getPanel();s+=`<path d='M${p.x} ${p.y} H${d.x} V${d.y}' fill='none' stroke='#476b98' stroke-width='3' stroke-dasharray='8 5' pointer-events='none'/><text x='${(p.x+d.x)/2}' y='${p.y-8}' font-size='9' fill='#315b89' text-anchor='middle'>Alimentador estimado</text>`;}
  elec.forEach(d=>s+=G(dimD(d),deviceSVG(d,o),.22));
- if(o.sim) elec.forEach(d=>{const ap=isOutlet(d)?APPL[d.plug|0]:(d.type==='toma_220'&&d.use?{i:'🍳',w:d.va}:null); if(!ap)return;
+ if(o.sim) elec.forEach(d=>{const ap=isOutlet(d)?applianceFor(d):(d.type==='toma_220'&&d.use?{i:'🍳',w:d.va}:null); if(!ap)return;
   const r=o.sim.dev[d.id]||{}, a=local2w(d,0,isOutlet(d)?(d.type==='int_toma'?14:8):0), q=local2w(d,0,62), on=r.on;
   s+=G(dimD(d),`<g style="pointer-events:none"><path d="M${a.x} ${a.y} Q${(a.x+q.x)/2+8} ${(a.y+q.y)/2} ${q.x} ${q.y}" fill="none" stroke="#263238" stroke-width="1.6"/>`+
    `<rect x="${q.x-19}" y="${q.y-13}" width="38" height="26" rx="6" fill="${on?'#fffde7':'#eceff1'}" stroke="${on?'#f9a825':'#90a4ae'}" stroke-width="1.2"/>`+
@@ -3063,6 +3114,8 @@ function keepPlanAnnotationsUpright(){
  }
 }
 function render(){
+ if($('#palette').dataset.symbolMode!==symbolMode())buildPalette();
+ if($('#symMode'))$('#symMode').value=symbolMode();
  pruneLockedSelection();
  RW=roomWalls();
  if(mode==='sim'||mode==='meter'){simRes=simulate();
@@ -3206,7 +3259,8 @@ function renderOv(){
 // =====================================================================
 //  Paleta, barra de herramientas y modos
 // =====================================================================
-function thumb(type,size=40){
+function thumb(type,size=40,representation=symbolMode()){
+ const symbol=representation==='retie'?technicalSymbol(type):null;if(symbol)return `<svg width="${size}" height="${size}" viewBox="-28 -26 56 52">${symbol}</svg>`;
  const d={id:'t',type,x:0,y:0,r:0,st:Array(CAT[type].sw||0).fill(false),w:type==='puerta'?60:type==='corrediza'?100:80};
  const fake=[{id:'a',breaker:15,poles:1,on:true},{id:'b',breaker:20,poles:1,on:true},{id:'c',breaker:20,poles:1,on:true},{id:'d',breaker:30,poles:2,on:true}];
  if(isDistribution(d)) return `<svg width="${size}" height="${size}" viewBox="-56 -56 112 112">${DRAW.tablero(d,false,fake)}</svg>`;
@@ -3546,6 +3600,7 @@ function validateConstructionGesture(d){
 }
 
 function buildPalette(){
+ $('#palette').dataset.symbolMode=symbolMode();
  restoreInspectorControls();
  const groups={}; Object.entries(CAT).filter(([,c])=>!c.hidden).forEach(([k,c])=>{(groups[c.g]=groups[c.g]||[]).push(k)});
  const PLAN=['Arquitectura','Muebles'], tab=settings.ptab=settings.ptab||(state.devices.some(isElec)?'elec':'plano');
@@ -4077,9 +4132,97 @@ function simClick(H,p){
 }
 function gfciTest(d){d.gt=true;sfx('clack');changed();toast('TEST: el GFCI se disparó y cortó la energía de este tomacorriente (luz roja). Así se comprueba cada mes que funciona. Pulse RESET para restablecerlo.')}
 function gfciReset(d){d.gt=false;sfx('click');changed();const r=simRes&&simRes.dev[d.id];toast(r&&r.on?'RESET: el GFCI volvió a dar energía.':'RESET hecho, pero al tomacorriente no le llega energía: revise el circuito y el taco.')}
+function applianceFor(d){
+ const a=APPL[d.plug|0];if(!a)return null;
+ if(d.appliance===d.plug&&d.applianceW>0)return {...a,w:d.applianceW,pf:d.appliancePF||1};
+ return {...a,pf:1};
+}
+function applianceDesign(d,idx,w,pf){
+ const a=APPL[idx];
+ if(!a){delete d.appliance;delete d.applianceW;delete d.appliancePF;d.plug=0;d.va=CAT[d.type].va;return}
+ d.appliance=idx;d.applianceW=w;d.appliancePF=pf;d.plug=idx;d.va=Math.max(CAT[d.type].va||0,w/pf);
+}
+function appendApplianceProperties(B,d){
+ if(!isOutlet(d))return;
+ const sec=document.createElement('details');sec.className='note';sec.id='applianceProperties';sec.open=true;
+ sec.innerHTML='<summary><b>Electrodoméstico previsto</b></summary>'+row('Equipo','<select id="applianceChoice">'+APPL.map((a,i)=>'<option value="'+i+'" '+(i===(d.appliance||0)?'selected':'')+'>'+(a?esc(a.n):'Toma de uso general')+'</option>').join('')+'</select>')+row('Potencia activa (W)','<input id="applianceW" type="number" min="1" max="100000" step="any" value="'+(d.applianceW??'')+'">')+row('Factor de potencia','<input id="appliancePF" type="number" min=".01" max="1" step="any" value="'+(d.appliancePF??1)+'">')+'<button class="btn" id="applianceApply">Aplicar consumo</button><p>Valores iniciales ilustrativos, no datos de placa. Se usa el mayor valor entre los VA de referencia de la salida y W/FP del equipo. Compruebe tensión, corriente de placa y requisitos de circuito dedicado.</p>';
+ B.prepend(sec);
+ const choice=sec.querySelector('#applianceChoice'),watts=sec.querySelector('#applianceW'),pf=sec.querySelector('#appliancePF');
+ choice.onchange=()=>{const a=APPL[+choice.value];watts.value=a?a.w:'';pf.value=1};
+ sec.querySelector('#applianceApply').onclick=()=>{const i=+choice.value;if(i&&(!watts.value||!watts.checkValidity()||!pf.value||!pf.checkValidity())){toast('Ingrese potencia y factor de potencia válidos.',true);return}upd(()=>applianceDesign(d,i,+watts.value,+pf.value))};
+}
+function pipeInventory(){
+ const totals=new Map(),runs=installedRuns();
+ const add=(r,kind)=>{
+  const gs=r.ws.map(w=>w.gauge).sort((a,b)=>Number(b)-Number(a)),n=gs.length,max=n===1?.53:n===2?.31:.40,
+   area=gs.reduce((sum,g)=>sum+(COND_AREA[g]??0),0),inner=PIPES.find(([k])=>k===r.pipe)?.[1],pct=inner?area/inner*100:null;
+  const key=[kind,r.pipe||'Pendiente',gs.join(','),pct].join('|');
+  if(!totals.has(key))totals.set(key,{kind,pipe:r.pipe||'Pendiente',n,gs,pct,max:max*100,len:0,count:0});
+  const item=totals.get(key);item.len+=r.len;item.count++;
+ };
+ for(const r of runs)add(r,r.d?'Bajante/subida':'Ruta en planta');
+ for(const d of subPanels()){
+  const f=feederCfg(d),len=feederLength(d);if(!f.breaker||len==null)continue;
+  const ws=[{gauge:f.gauge},{gauge:f.gauge},...(supply().ll?[{gauge:f.gauge}]:[]),...(f.groundGauge?[{gauge:f.groundGauge}]:[])];
+  add({ws,len,pipe:f.groundGauge?pipeFor(ws):null},'Alimentador');
+ }
+ return [...totals.values()].sort((a,b)=>a.kind.localeCompare(b.kind)||a.n-b.n);
+}
+function pipeInventoryHTML(){
+ const rows=pipeInventory();
+ return '<h4>Ocupación por tipo de tramo</h4><table class="t"><tr><th>Tramo / tubo</th><th>Cables · AWG</th><th>Ocupación / límite</th><th>m</th></tr>'+rows.map(r=>'<tr><td>'+esc(r.kind)+' · '+esc(r.pipe)+' ('+r.count+')</td><td>'+r.n+' · '+r.gs.join('/')+'</td><td>'+(r.pct==null?'Por verificar':f1(r.pct)+' % / '+r.max+' %')+'</td><td>'+f1(r.len)+'</td></tr>').join('')+'</table><p>Estimación con área de THHN y PVC del catálogo. NTC 2050, Cap. 9: ocupación general 53 % (1), 31 % (2), 40 % (3 o más). No equivale a la ampacidad corregida; confirmar diámetro interior, tipo de aislamiento, radios, agrupamiento y condiciones reales.</p>';
+}
+function residentialFindings(E,W,I){
+ const r=state.residential||{},ref='RETIE Libro 3, artículo 3.28.1';
+ if(r.area==null||r.kva==null)I('Datos para excepciones domiciliarias: declare área construida y capacidad instalable; no se infieren a partir de los VA dibujados.');
+ else if(r.area<50&&r.kva<=7){
+  const by=(k)=>state.circuits.some(c=>c.kind===k&&c.breaker>=20);
+  if(!by('cocina'))E('Vivienda menor de 50 m² y hasta 7 kVA: falta circuito de pequeños artefactos de mínimo 20 A. ['+ref+' l]');
+  if(!by('lavanderia'))E('Vivienda menor de 50 m² y hasta 7 kVA: falta circuito de plancha y lavadora de mínimo 20 A. ['+ref+' l]');
+  const both=state.circuits.some(c=>c.breaker>=20&&state.devices.some(d=>d.c===c.id&&isLight(d))&&state.devices.some(d=>d.c===c.id&&isOutlet(d)));
+  if(!both)I('Vivienda pequeña: comprobar circuito de iluminación y tomas generales de mínimo 20 A y documentación de cualquier alternativa. ['+ref+' l]');
+ }
+ if(r.altitude==null)I('Declare altitud y medio de calentamiento del agua para verificar el requisito de ducha eléctrica por encima de 1500 msnm.');
+ else if(r.altitude>1500&&r.hotWater!=='other'&&!state.circuits.some(c=>c.kind==='ducha'))W('Altitud superior a 1500 msnm: falta representar circuito exclusivo de ducha eléctrica o acreditar otro medio de calentamiento de agua. ['+ref+' m]');
+ for(const c of state.circuits)if(c.dif&&!c.sensitivity)I(cName(c.id)+': verificar sensibilidad y curva de la protección diferencial, no basta marcar diferencial. [RETIE 3.27.2]');
+}
+function appendResidentialSettings(B){
+ const r=state.residential||{},d=document.createElement('details');d.className='note';d.innerHTML='<summary><b>Datos de vivienda · RETIE</b></summary>'+[['area','Área construida (m²)'],['kva','Capacidad instalable (kVA)'],['altitude','Altitud (msnm)']].map(([k,l])=>row(l,'<input type="number" min="0" max="100000" step="any" data-res="'+k+'" value="'+(r[k]??'')+'">')).join('')+row('Agua caliente','<select data-res="hotWater"><option value="">Sin verificar</option><option value="electric" '+(r.hotWater==='electric'?'selected':'')+'>Ducha eléctrica</option><option value="other" '+(r.hotWater==='other'?'selected':'')+'>Otro medio (gas, solar, etc.)</option></select>')+'<p>Declare datos reales del diseño. El programa no determina la clasificación normativa por sí solo.</p>';
+ B.insertBefore(d,B.querySelector('.inspectorFooter'));
+ d.querySelectorAll('[data-res]').forEach(e=>e.onchange=()=>{if(e.value&&!e.checkValidity()){e.reportValidity();return}upd(()=>{state.residential={...r};if(!e.value)delete state.residential[e.dataset.res];else state.residential[e.dataset.res]=e.tagName==='SELECT'?e.value:+e.value})});
+}
+function residenceChecklist(){
+ return '<h3>Lista de verificación domiciliaria</h3><p>Referencias para revisar según el alcance real de la instalación. Los puntos pendientes no equivalen a conformidad.</p>'+[
+ ['Distribución y cargas','Planos y diagrama unifilar, alimentación, demanda, circuitos requeridos y capacidad de tablero.'],
+ ['Protecciones','Protección por circuito, capacidad de corte frente a cortocircuito, coordinación, protección diferencial en lugares exigidos.'],
+ ['Conductores y canalización','Ampacidad corregida, identificación, ocupación, tipo de aislamiento, instalación y caída de tensión.'],
+ ['Puesta a tierra','Continuidad de protección, unión equipotencial y sistema de puesta a tierra según diseño; verificar mediciones.'],
+ ['Construcción','Alturas y acceso a equipos, distancias y ubicación, productos conformes, fichas y condiciones del fabricante.'],
+ ['Excepciones de vivienda','RETIE 3.28.1 i, k, l, m, o y parágrafos 2–3: condiciones para vivienda pequeña, baños, dormitorios, altitud y calefacción de agua. No se exigen universalmente dos ramales de pequeños artefactos ni circuito exclusivo del baño.'],
+ ['Entrega','Revisión de profesional competente, documentación, mediciones y certificación cuando corresponda.']
+ ].map(([k,v])=>'<article class="note"><b>'+k+'</b><p>'+v+'</p></article>').join('');
+}
+function buildResidentialExample(key){
+ if(key==='casa2'){buildSample();return}
+ state=newState();state.name='Ejemplo · '+TEMPLATES[key].n;state.panel.slots=24;
+ insertTemplate(key,true);RW=roomWalls();
+ const r=state.rooms[0];newDev('tablero',{x:r.x+80,y:r.y+80});
+ defaultCircuits();
+ for(const room of state.rooms){autoOutlets(room,true);lightWithSwitch(room,null,true)}
+ const panel=getPanel();const rod=newDev('varilla',{x:panel.x+65,y:panel.y+40});autoConnect([rod.id],true);
+ // Example with A/C only in larger dwellings; input values illustrative, not actual nameplates.
+ if(key==='casa3'||key==='casa4'){
+  const rooms=state.rooms.filter(r=>r.type==='alcoba');
+  const sub=newDev('subtablero',{x:rooms[0].x+65,y:rooms[0].y+70});sub.label='Distribución de climatización';
+  sub.feeder={breaker:40,gauge:'8',busA:60,slots:12,on:true,groundGauge:'10'};
+  for(const room of rooms){const a=newDev('aire240',{x:room.x+room.w/2,y:room.y+40});a.va=1200;a.inputW=960;a.pf=.8;a.btu=12000;a.label='Ejemplo (confirmar placa)';const c=circ(a.c);c.boardId=sub.id;autoConnect([a.id],true)}
+ }
+ sizeNewBranchDrops();undoS=[];redoS=[];
+}
+
 function cyclePlug(d){
  d.plug=((d.plug|0)+1)%APPL.length; sfx('plug'); changed();
- const ap=APPL[d.plug], r=simRes&&simRes.dev[d.id];
+ const ap=applianceFor(d), r=simRes&&simRes.dev[d.id];
  toast(ap?`${ap.i} ${ap.n} conectado (${ap.w} W)${r&&!r.on?' – el tomacorriente no tiene energía':''}. Clic otra vez para cambiar de aparato.`:'Tomacorriente desconectado');
 }
 function toggleBreaker(cid){
@@ -5074,6 +5217,7 @@ function designProposal(what){
    autoConnect([rod.id],true);
   }
   syncFases();
+  sizeNewBranchDrops(new Set(original.wires.map(w=>w.id)));
   const added=state.devices.slice(original.devices.length);
   const rooms=state.rooms.map(room=>{
    const devices=added.filter(d=>roomOf(d)===room);
@@ -5244,6 +5388,7 @@ function defaultCircuit(d){
  else if(d.type==='ducha') want=['ducha']; else if(d.type==='toma_220') want=['estufa'];
  else return null;
  for(const w of want){const cs=state.circuits.filter(c=>c.kind===w); if(cs.length){
+  if(SANDBOX&&w==='tomas'&&k==='toma'&&cs.every(c=>countDev(c)>=8)&&state.circuits.reduce((n,c)=>n+c.poles,0)<PNL().slots)return addCircuit('tomas').id;
   if(w==='cocina') return cs.sort((a,b)=>countDev(a)-countDev(b))[0].id;
   return (cs.find(c=>countDev(c)<8)||cs.sort((a,b)=>countDev(a)-countDev(b))[0]).id}}
  return null;
@@ -5457,7 +5602,7 @@ function check(){
   const nS=devs.filter(d=>isLight(d)||isOutlet(d)).length;
   if(c.poles!=2&&nS>10) W(`${nm}: tiene ${nS} salidas; se recomienda máximo 10 salidas por circuito (buena práctica).`,'c:'+c.id);
   const hasL=devs.some(isLight), hasT=devs.some(isOutlet);
-  if(['cocina','lavanderia','bano'].includes(c.kind)&&hasL) E(`${nm}: los circuitos de 20 A de ${KINDS[c.kind].n.toLowerCase()} no deben alimentar alumbrado. [NTC 2050 Secc. 210-52(b)]`,'c:'+c.id);
+  if(['cocina','lavanderia','bano'].includes(c.kind)&&hasL) W(`${nm}: verificar si se permite combinar iluminación y otras cargas según el diseño y las excepciones de RETIE 3.28.1 i, l.`,'c:'+c.id);
   if(c.kind==='iluminacion'&&hasT) W(`${nm}: mezcla tomacorrientes en un circuito de iluminación; se recomienda separarlos.`,'c:'+c.id);
   if(['ducha','estufa'].includes(c.kind)&&devs.filter(d=>CAT[d.type].kind==='t220').length>1) W(`${nm}: un circuito de ${KINDS[c.kind].n} debe ser exclusivo para un solo aparato.`,'c:'+c.id);
   if(devs.some(d=>CAT[d.type].kind==='t220')&&c.poles!=2) E(`${nm}: alimenta una carga de 240 V pero el taco es de 1 polo.`,'c:'+c.id);
@@ -5472,15 +5617,17 @@ function check(){
   if(roomOf(board)?.type==='bano') E('El tablero no debe instalarse en un baño. [NTC 2050 Secc. 240-24]','d:'+board.id);
  }
  const hasRoom=t=>state.rooms.some(r=>r.type===t);
- if(hasRoom('cocina')&&state.circuits.filter(c=>c.kind==='cocina'&&c.breaker>=20).length<2) E('La cocina requiere mínimo DOS circuitos de 20 A para pequeños artefactos. [NTC 2050 Secc. 210-11(c)(1) y 210-52(b)]');
+ if(hasRoom('cocina')&&!state.circuits.some(c=>c.kind==='cocina'&&c.breaker>=20)) W('Verificar circuito de pequeños artefactos de al menos 20 A según diseño; RETIE 3.28.1, literal l para vivienda pequeña.');
+ if(hasRoom('cocina')&&!state.circuits.some(c=>c.kind==='estufa'))I('Cocina: verificar capacidad eléctrica suficiente para al menos una estufa eléctrica, incluso si no se representa el equipo. [RETIE 3.28.1 n]');
+ residentialFindings(E,W,I);
  if(hasRoom('lavadero')&&!state.circuits.some(c=>c.kind==='lavanderia'&&c.breaker>=20)) E('Se requiere un circuito de 20 A exclusivo para la zona de lavandería. [NTC 2050 Secc. 210-11(c)(2)]');
- if(hasRoom('bano')&&!state.circuits.some(c=>c.kind==='bano'&&c.breaker>=20)) E('Se requiere al menos un circuito de 20 A para los tomacorrientes de baño. [NTC 2050 Secc. 210-11(c)(3)]');
+ if(hasRoom('bano')&&!state.circuits.some(c=>c.kind==='bano')) I('Baño: circuito exclusivo no obligatorio en general; comprobar condiciones particulares y protección diferencial. [RETIE 3.28.1 parágrafo 3]');
  state.devices.forEach(d=>{
   if(!isElec(d)) return;
   const C=CAT[d.type], r=roomOf(d), c=d.c&&circ(d.c);
   if(!c) W(`${C.n}${d.label?' «'+d.label+'»':''}: no tiene circuito asignado.`,'d:'+d.id);
   if(isOutlet(d)&&r&&WET.includes(r.type)&&d.type!=='toma_gfci'&&!(c&&c.dif)) E(`Tomacorriente en ${r.name} (${ROOMT[r.type]}): debe tener protección contra falla a tierra (GFCI) o el circuito debe tener protección diferencial. [NTC 2050 Secc. 210-8, RETIE]`,'d:'+d.id);
-  if(c&&r&&isOutlet(d)&&r.type==='bano'&&c.kind!=='bano') W(`Tomacorriente del baño ${r.name} conectado a ${cName(c.id)}: debería ir en el circuito de baño de 20 A.`,'d:'+d.id);
+  if(c&&r&&isOutlet(d)&&r.type==='bano'&&c.kind!=='bano') W(`Tomacorriente del baño ${r.name} conectado a ${cName(c.id)}: verifique protección diferencial, carga del circuito y condiciones particulares; no se exige circuito exclusivo en general.`,'d:'+d.id);
   if(c&&r&&isOutlet(d)&&r.type==='cocina'&&c.kind!=='cocina') W(`Tomacorriente de cocina en ${cName(c.id)}: debería ir en un circuito de pequeños artefactos de 20 A.`,'d:'+d.id);
 
  });
@@ -5528,6 +5675,8 @@ function check(){
    if(c&&!ts.has('t')&&w.role!=='spt'&&+w.gauge>+c.gauge) E(`Cable ${w.gauge} AWG en ${cName(c.id)} que exige mínimo ${c.gauge} AWG.`,ref);
   });
  } else W('Diseño incompleto. Aún no hay cables. Use la herramienta 〰 Cable o seleccione aparatos y pulse ⚙ Conexión automática.');
+ const occupied=installedRuns().filter(run=>run.ws.filter(w=>!['tierra','spt','bt'].includes(w.role)).length>3);
+ if(occupied.length)I('Canalizaciones con más de 3 conductores potencialmente portadores de corriente: comprobar factores de ajuste de ampacidad por agrupamiento y temperatura según NTC 2050. Tramos estimados: '+occupied.length+'.');
  const failed=installedRuns().filter(run=>!run.pipe);
  if(failed.length){
   const first=failed[0];
@@ -5594,6 +5743,18 @@ function vdrops(){
   if(farthest&&Number.isFinite(farthest.vd))out[c.id]=farthest;
  }
  return out;
+}
+// Dimensionamiento orientativo exclusivo de circuitos recién generados; nunca modifica cableado existente.
+function sizeNewBranchDrops(existing=new Set()){
+ const candidates=state.circuits.filter(c=>!c.ampacity&&state.wires.some(w=>w.c===c.id)&&!state.wires.some(w=>w.c===c.id&&existing.has(w.id)));
+ const vd=vdrops();
+ for(const c of candidates){
+  const v=vd[c.id];if(!v||v.total<=4.2)continue;
+  const old=c.gauge,target=Math.max(.1,4.2-v.feeder);
+  const next=GAUGES.filter(g=>+g<+old&&+g>=4&&AMP[g]>=c.breaker).find(g=>v.vd*OHM_KM[g]/OHM_KM[old]<=target)||'4';
+  if(+next>=+old)continue;
+  c.gauge=next;for(const w of state.wires)if(w.c===c.id&&!['tierra','spt','bt'].includes(w.role)&&+w.gauge>+next)w.gauge=next;
+ }
 }
 function dropPercent(v){
  return v.toLocaleString('es-CO',{maximumFractionDigits:2});
@@ -6036,7 +6197,7 @@ function sideProject(B,nE){
  let h='<p class="inspectorLead">'+(sideTab==='prop'?'Seleccione un elemento del plano o active una herramienta para ver sus propiedades.':'Configuración general, automatización y datos del proyecto.')+'</p>'+
   '<div class="inspectorStats">'+[['Espacios',state.rooms.length],['Aparatos',state.devices.filter(isElec).length],['Cables',state.wires.length],['Circuitos',state.circuits.length]].map(([label,count])=>'<div><b>'+count+'</b>'+label+'</div>').join('')+'</div>'+
   '<h3>Proyecto</h3>'+row('Nombre','<input id="pName" value="'+esc(state.name)+'">')+
-  row('Tamaño de íconos','<input id="pScale" type="range" min=".5" max="2" step=".1" value="'+state.iconScale+'">')+
+  row('Representación',symbolSelect('projectSymbols'))+row('Tamaño de íconos','<input id="pScale" type="range" min=".5" max="2" step=".1" value="'+state.iconScale+'">')+
   row('Cuadrícula','<select id="pSnap">'+[1,5,10,25,50].map(v=>'<option '+(v==settings.snap?'selected':'')+' value="'+v+'">'+v+' cm</option>').join('')+'</select>');
  h+=inspectorSection('design','Diseño y conexión automática',true);
  if(state.rooms.length) h+=`<div class="btnrow"><button class="btn" id="adT">Tomacorrientes</button><button class="btn" id="adL">Luces e interruptores</button><button class="btn pri" id="adA">Diseñar todos los espacios</button></div><label style="display:flex;gap:6px;align-items:center;font-size:12px;color:var(--mu)"><input type="checkbox" id="adSw" ${settings.autoSw!==false?'checked':''}> Al poner una luz en un espacio sin interruptor, agregar el interruptor junto a la puerta</label>`;
@@ -6057,7 +6218,7 @@ function sideProject(B,nE){
   h+=inspectorSection('firstSteps','Primeros pasos',true)+`<ul class="steps">${steps.map((st,i)=>`<li class="${st[0]?'done':''}"><span class="ck">${st[0]?'✔':i+1}</span><b>${st[1]}</b><button class="btn" data-step="${i}">${st[2]}</button></li>`).join('')}</ul></details>`;
  }
  h+='<div class="inspectorFooter"><button class="inspectorLink" id="firstStepsToggle">'+(prefs.showFirstSteps===true?'Ocultar primeros pasos':'Mostrar primeros pasos')+'</button><button class="inspectorLink" id="insHelp">Ayuda</button></div>';
- B.innerHTML=h; appendInstallationPanel(B);
+ B.innerHTML=h; appendInstallationPanel(B);appendResidentialSettings(B);
  B.querySelectorAll('[data-inspector-section]').forEach(el=>el.ontoggle=()=>{
   if(!el.isConnected)return;
   const key=el.dataset.inspectorSection;
@@ -6074,6 +6235,7 @@ function sideProject(B,nE){
  B.querySelectorAll('[data-sr]').forEach(b=>b.onclick=()=>{const x=(state.snaps||[]).find(v=>v.id===b.dataset.sr);if(x&&confirm(`¿Restaurar «${x.name}»? El estado actual se puede recuperar con Ctrl+Z.`))restoreSnapshot(x.id)});
  B.querySelectorAll('[data-sx]').forEach(b=>b.onclick=()=>{const x=(state.snaps||[]).find(v=>v.id===b.dataset.sx);if(x&&confirm(`¿Eliminar la versión «${x.name}»?`))deleteSnapshot(x.id)});
  B.querySelectorAll('[data-inf]').forEach(el=>el.onchange=()=>{state.info=state.info||{};state.info[el.dataset.inf]=el.value;saveLocal()});
+ $('#projectSymbols').onchange=e=>setSymbolMode(e.target.value);
  $('#pScale').onchange=e=>upd(()=>state.iconScale=+e.target.value);
  $('#pSnap').onchange=e=>{settings.snap=+e.target.value};
  $('#bgLoad').onclick=()=>$('#imgIn').click();
@@ -6119,10 +6281,10 @@ function propDevice(B,d){
  h+=`<h4>Bornes <small style="font-weight:400;color:var(--mu)">(qué significa cada uno)</small></h4><table class="t"><tr><th>Borne</th><th>Tipo</th><th>Cables</th></tr>`+termsOf(d).map(t=>{const n=wiresAt(d.id,t.k).length,inf=termInfo(d,t.k);return (inf&&d.type!=='tablero'?`<tr><td colspan="3" style="background:#f8fafc;color:#475569;font-size:11px;border-bottom:0"><b>${t.k}:</b> ${esc(inf)}</td></tr>`:'')+`<tr><td>${d.type==='tablero'&&/^C/.test(t.k)?'Taco '+cName(t.k.slice(1,-1))+(t.k.endsWith('b')?' (polo 2)':''):t.k}</td><td>${{f:'Fase / retorno (latón)',n:'Neutro (plateado)',t:'Tierra (verde)',c:'Común (negro)',j:'Empalme'}[t.t]}</td><td class="n">${n}</td></tr>`}).join('')+`</table>`;
  if(C.note) h+=`<div class="note">${C.note}</div>`;
  const gid=GUIDE_FOR[d.type]; if(gid) h+=`<div class="btnrow"><button class="btn pri" id="dGuide">📖 Ver guía: ${esc(GUIDES.find(g=>g.id===gid).t)}</button></div>`;
- B.innerHTML=h; appendMountPanel(B,[d]);if(d.type==='subtablero')appendSubpanelProperties(B,d);if(isAir(d))appendAirProperties(B,d); if($('#dGuide')) $('#dGuide').onclick=()=>openLearn('guias',gid);
+ B.innerHTML=h; appendMountPanel(B,[d]);if(d.type==='subtablero')appendSubpanelProperties(B,d);if(isAir(d))appendAirProperties(B,d);if(isOutlet(d))appendApplianceProperties(B,d); if($('#dGuide')) $('#dGuide').onclick=()=>openLearn('guias',gid);
  $('#dL').onchange=e=>upd(()=>d.label=e.target.value);
  if($('#dC')) $('#dC').onchange=e=>assignDevices([d],e.target.value||null);
- if($('#dVA')) $('#dVA').onchange=e=>{if(!Number.isFinite(+e.target.value)||+e.target.value<0){toast('Potencia no válida.',true);renderSide();return}upd(()=>{d.va=+e.target.value;if(isAir(d)){delete d.inputW;delete d.pf}})};
+ if($('#dVA')) $('#dVA').onchange=e=>{if(!Number.isFinite(+e.target.value)||+e.target.value<0){toast('Potencia no válida.',true);renderSide();return}upd(()=>{d.va=+e.target.value;if(isAir(d)){delete d.inputW;delete d.pf}if(isOutlet(d)){delete d.appliance;delete d.applianceW;delete d.appliancePF}})};
  if($('#gTest')){$('#gTest').onclick=()=>gfciTest(d);$('#gReset').onclick=()=>gfciReset(d)}
  B.querySelectorAll('[data-st]').forEach(el=>el.onchange=()=>{d.st[+el.dataset.st]=el.checked;changed()});
  $('#dRot').onclick=rotSel; $('#dDel').onclick=delSel; $('#dDup').onclick=duplicate;
@@ -6232,7 +6394,7 @@ function propRoom(B,r){
    </div><div class="note">Desmarque un lado para abrirlo. Si es compartido, se abre también en el espacio vecino. Vuelva a marcarlo aquí para restaurarlo.</div></fieldset>`+wallCutEditor(r,true);
  }
  h+=`<div class="btnrow"><button class="btn" id="rTomas">🔌 Tomas automáticas</button><button class="btn" id="rLuz">💡 Luz con interruptor</button><button class="btn" id="rAuto">⚙ Cablear este espacio</button><button class="btn danger" id="rD">Eliminar</button></div>`;
- h+=`<div class="note">${{bano:'Baño: tomas con GFCI, circuito de 20 A propio, luz con interruptor fuera de la zona de la ducha.',cocina:'Cocina: mínimo 2 circuitos de 20 A para pequeños artefactos; tomas del mesón con GFCI.',lavadero:'Lavadero: circuito de 20 A exclusivo y toma con GFCI.',exterior:'Exterior: tomas con GFCI y tapa a prueba de intemperie.',garaje:'Garaje: tomas con GFCI.'}[r.type]||'Espacio habitable: ningún punto de pared a más de 1,80 m de un tomacorriente y al menos una salida de iluminación controlada por interruptor.'}</div>`;
+ h+=`<div class="note">${{bano:'Baño: protección GFCI/diferencial conforme, interruptor fuera de zona mojada; circuito exclusivo no obligatorio en general.',cocina:'Cocina: dimensionar pequeños artefactos y capacidad para estufa eléctrica; tomas del mesón con protección diferencial.',lavadero:'Lavadero: circuito de 20 A exclusivo y toma con GFCI.',exterior:'Exterior: tomas con GFCI y tapa a prueba de intemperie.',garaje:'Garaje: tomas con GFCI.'}[r.type]||'Espacio habitable: ningún punto de pared a más de 1,80 m de un tomacorriente y al menos una salida de iluminación controlada por interruptor.'}</div>`;
  B.innerHTML=h;
  const ceiling=document.createElement('div');ceiling.className='note';ceiling.innerHTML=row('Techo (m)',heightField('roomCeiling',r.ceilingZ??r.height??WALL_HEIGHT))+'<button class="btn" id="roomCeilingReset">Usar altura del muro</button>';B.prepend(ceiling);
  $('#roomCeiling').onchange=()=>{try{const v=readHeight('roomCeiling',20);upd(()=>r.ceilingZ=v)}catch(e){toast(e.message,true);renderSide()}};
@@ -6590,9 +6752,10 @@ function printBudget(){
 }
 function sideMat(B){
  const M=materials(); const tb=(t,o,u='')=>`<h4>${t}</h4><table class="t"><tr><th>Descripción</th><th>Cant.</th></tr>${Object.entries(o).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="n">${v}${u}</td></tr>`).join('')||'<tr><td colspan="2">—</td></tr>'}</table>`;
- B.innerHTML=`<h3>📦 Lista de materiales</h3>${pipeNotice()}`+tb('Aparatos',M.dev)+tb('Cajas',M.boxes)+tb('Protecciones (tacos)',M.brk)+tb('Cable (incluye bajantes y 10 % de desperdicio)',M.cab,' m')+tb('Tubería (conduit PVC) – calculada según los cables',M.tub)+`<div class="note">Diámetro según la ocupación máxima de la NTC 2050 (Cap. 9): 40 % con 3 o más conductores. Active <b>tubería</b> en la barra inferior para verla en el plano con su diámetro y número de cables.</div>`+
+ B.innerHTML=`<h3>📦 Lista de materiales</h3>${pipeNotice()}`+tb('Aparatos',M.dev)+tb('Cajas',M.boxes)+tb('Protecciones (tacos)',M.brk)+tb('Cable (incluye bajantes y 10 % de desperdicio)',M.cab,' m')+tb('Tubería (conduit PVC) – calculada según los cables',M.tub)+pipeInventoryHTML()+`<div class="note">Diámetro según la ocupación máxima de la NTC 2050 (Cap. 9): 40 % con 3 o más conductores. Active <b>tubería</b> en la barra inferior para verla en el plano con su diámetro y número de cables.</div>`+
   `<div class="note">Las longitudes de cable se calculan a partir del recorrido dibujado en el plano más la bajada/subida por muro hasta la altura de cada aparato. Agregue tubería (conduit PVC), curvas, cinta aislante y conectores según el recorrido real.</div><div class="btnrow"><button class="btn" id="csv">Exportar a Excel (CSV)</button></div>`;
  $('#csv').onclick=()=>{const lines=['Categoría;Descripción;Cantidad;Unidad'];[['Aparato',M.dev,'und'],['Caja',M.boxes,'und'],['Taco (breaker)',M.brk,'und'],['Cable',M.cab,'m'],['Canalización',M.tub,'und']].forEach(([c,o,u])=>Object.entries(o).forEach(([k,v])=>lines.push(`${c};${k};${v};${u}`)));
+  for(const r of pipeInventory())lines.push('Ocupación;'+r.kind+' '+r.pipe+' · '+r.n+' cables '+r.gs.join('/')+' AWG · '+(r.pct==null?'pendiente':f1(r.pct)+' %')+';'+f1(r.len)+';m');
   if(pipeWarning())lines.push('Aviso;'+pipeWarning());
   download(new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv'}),(state.name||'proyecto')+' - materiales.csv')};
 }
@@ -6742,7 +6905,7 @@ function exportSVG(withSim){
  const compass=`<g data-project-north="0" aria-label="Norte geográfico fijo" color="#26354b" transform="translate(${n.x} ${n.y}) scale(${n.size/100})"><title>Norte geográfico</title>${compassGraphic(0)}</g>`;
  const model=uprightExportAnnotations(worldSVG({ui:false,grid:false,labels:true,sim:withSim?simRes:null}),angle);
  const drawing=Math.abs(angle)<1e-8?model:`<g transform="rotate(${angle})" data-corrected-plan-orientation="${angle}">${model}</g>`;
- return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${b.x} ${b.y} ${b.w} ${b.h}" width="${b.w}" height="${b.h}"><title>${esc(state.name)} · Plano orientado y norte fijo</title><desc>Orientación corregida del dibujo ${angle} grados. El norte geográfico permanece fijo hacia arriba; no cambian cotas ni conexiones.</desc>${defs}<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="#fff"/>${drawing}${compass}</svg>`;
+ return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${b.x} ${b.y} ${b.w} ${b.h}" width="${b.w}" height="${b.h}"><title>${esc(state.name)} · Plano orientado y norte fijo</title><desc>Representación ${symbolMode()==='retie'?'RETIE con identificaciones complementarias':'pictogramas'}. Orientación corregida del dibujo ${angle} grados. El norte geográfico permanece fijo hacia arriba; no cambian cotas ni conexiones.</desc>${defs}<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="#fff"/>${drawing}${compass}</svg>`;
 }
 
 function exportPNG(){
@@ -6780,7 +6943,7 @@ function printDoc(){
   const color=state.colors[key];
   roleOf[color]=[roleOf[color],title].filter(Boolean).join(' / ');
  }
- const legend=`<div class="pl"><h4>CONVENCIONES</h4><div class="lg">${Object.entries(types).map(([k,n])=>`<div>${thumb(k,16)}<span>${esc(CAT[k].n.replace(/ \(.*\)/,''))} <b>${n}</b></span></div>`).join('')}</div>
+ const legend=`<div class="pl"><h4>CONVENCIONES · ${symbolMode()==='retie'?'RETIE':'Pictogramas'}</h4>${symbolMode()==='retie'?'<p>RETIE Libro 1, tabla 1.3.4.a. * Identificación complementaria; validar antes de emitir el plano.</p>':''}<div class="lg">${Object.entries(types).map(([k,n])=>`<div>${thumb(k,16)}<span>${esc(CAT[k].n.replace(/ \(.*\)/,''))} <b>${n}</b></span></div>`).join('')}</div>
   <h4>CABLES</h4><table>${usedCols.map(c=>`<tr><td><span style="display:inline-block;width:26px;height:6px;border-radius:3px;background:${COLORS[c].stripe?`repeating-linear-gradient(90deg,${COLORS[c].c} 0 5px,${COLORS[c].stripe} 5px 10px)`:COLORS[c].c};border:1px solid #888"></span></td><td>${COLORS[c].n}</td><td>${roleOf[c]||''}</td></tr>`).join('')}</table></div>`;
  const rot=(hoja,cont)=>`<table class="rot"><tr><td colspan="2" class="rt">${esc(state.name)}</td></tr><tr><td>Contenido</td><td>${cont}</td></tr><tr><td>Dirección</td><td>${esc(INF.dir||'')} ${esc(INF.ciu||'')}</td></tr><tr><td>Propietario</td><td>${esc(INF.prop||'')}</td></tr><tr><td>Diseñó</td><td>${esc(INF.dis||'')}</td></tr><tr><td>Matrícula</td><td>${esc(INF.mat||'')}</td></tr><tr><td>Fecha</td><td>${today}</td></tr><tr><td>Escala</td><td>Indicada en cotas</td></tr><tr><td>Norma</td><td>RETIE · NTC 2050</td></tr><tr><td>Sección</td><td><b>${hoja} de 4</b></td></tr><tr><td colspan="2" style="height:34px;vertical-align:bottom;text-align:center;color:#777">Firma</td></tr></table>`;
  $('#print').innerHTML=`<div class="pg p1"><div class="pmain">${exportSVG(false)}</div><div class="pside">${legend}${rot(1,'Plano de instalaciones eléctricas')}</div></div>
@@ -6795,7 +6958,7 @@ function printDoc(){
   const cells=row=>row?`<td>${esc(row[0])}</td><td class="n">${esc(String(row[1]))}</td>`:'<td></td><td></td>';
   return '<table class="t"><thead><tr><th>Descripción</th><th>Cantidad</th><th>Descripción</th><th>Cantidad</th></tr></thead><tbody>'+
    rows.slice(0,half).map((r,i)=>'<tr>'+cells(r)+cells(rows[i+half])+'</tr>').join('')+'</tbody></table>';
- })()}${heightReport()}${distributionReport()}</section>
+ })()}${heightReport()}${distributionReport()}${pipeInventoryHTML()}</section>
  <section class="pg">${header(4,'Revisión automática')}
  <div class="reportSummary"><span>Errores · ${count('error')}</span><span>Advertencias · ${count('warn')}</span><span>Notas · ${count('info')}</span></div>
  ${iss.map(i=>`<article class="reportFinding ${i.l}"><b>${levels[i.l]} · ${esc(location(i))}</b>${esc(i.m)}</article>`).join('')||'<p>Sin observaciones en las verificaciones automáticas.</p>'}
@@ -6841,7 +7004,7 @@ function openLib(save=true){
  if(save!==false)saveLocal(); const ix=libIndex().sort((a,b)=>b.t-a.t);
  $('#modalBox').classList.remove('learn'); $('#modalBox').style.maxWidth='900px';
  $('#modalBox').innerHTML=`<h2>📂 Mis proyectos</h2><p style="color:#555;margin-top:-6px">Se guardan solos en este equipo. Para llevarlos a otro computador use <b>Guardar archivo</b> (descarga un archivo).</p>
-  <div class="btnrow"><button class="btn pri" id="lbNew">+ Proyecto nuevo</button><button class="btn" id="lbSample">🏠 Nueva casa de ejemplo</button><button class="btn" id="lbFile">📄 Abrir un archivo…</button></div>
+  <div class="btnrow"><button class="btn pri" id="lbNew">+ Proyecto nuevo</button><button class="btn" id="lbSample">🏠 Casa de ejemplo</button><label>Otros ejemplos <select id="lbExample"><option value="">Seleccionar…</option>${Object.entries(TEMPLATES).filter(([k])=>k!=='casa2').map(([k,t])=>`<option value="${k}">${esc(t.n)} · instalación eléctrica</option>`).join('')}</select></label><button class="btn" id="lbOpenExample">Crear ejemplo</button><button class="btn" id="lbFile">📄 Abrir un archivo…</button></div>
   ${recentProjects()}
   <div class="note" style="margin:8px 0">🛟 <b>Respaldo:</b> sus proyectos viven en este navegador; si se borran los datos de navegación, se pierden. Haga un respaldo de vez en cuando.${(()=>{const l=+(localStorage.getItem(BK_LAST)||0);return l?' Último: '+ago(l)+'.':' Aún no ha hecho ninguno.'})()}
    <div class="btnrow" style="margin-top:6px"><button class="btn pri" id="lbBk">🛟 Respaldar biblioteca…</button><button class="btn" id="lbRs">♻ Restaurar respaldo…</button>${window.showDirectoryPicker?`<button class="btn" id="lbDir">📁 ${bkDir?'Cambiar carpeta de copias automáticas':'Copias automáticas en una carpeta…'}</button>`:''}</div></div>
@@ -6852,6 +7015,7 @@ function openLib(save=true){
  bindRecent();
  $('#lbNew').onclick=()=>{if(newProject('Proyecto nuevo')){closeModal();toast('Proyecto nuevo creado. El anterior quedó guardado en 📂 Mis proyectos.')}};
  $('#lbSample').onclick=()=>{const candidate=buildProjectCandidate(buildSample);candidate.pid=uid();if(switchProject(candidate))closeModal()};
+ $('#lbOpenExample').onclick=()=>{const key=$('#lbExample').value;if(!Object.hasOwn(TEMPLATES,key))return toast('Seleccione una vivienda de ejemplo.',true);const candidate=buildProjectCandidate(()=>buildResidentialExample(key));candidate.pid=uid();if(switchProject(candidate))closeModal()};
  $('#lbFile').onclick=()=>{closeModal();$('#fileIn').click()};
  $('#lbBk').onclick=()=>backupNow().then(()=>openLib(false)); $('#lbRs').onclick=()=>$('#bkIn').click(); if($('#lbDir'))$('#lbDir').onclick=()=>bkChooseDir().then(openLib);
  document.querySelectorAll('[data-lo]').forEach(b=>b.onclick=()=>{closeModal();openProject(b.dataset.lo)});
@@ -7675,7 +7839,7 @@ function retoBar(){
 let learnTab='guias', learnGuide='sencillo', learnQ='';
 function openLearn(tab,gid){$('#modalBox').style.maxWidth='';if(tab)learnTab=tab;if(gid)learnGuide=gid;$('#modalBox').classList.add('learn');renderLearn();showModal()}
 function renderLearn(){
- let h=`<div class="lh"><b>📖 Aprender</b><button data-lt="guias" class="${learnTab==='guias'?'on':''}">Guías rápidas</button><button data-lt="glosario" class="${learnTab==='glosario'?'on':''}">Glosario</button><button data-lt="retos" class="${learnTab==='retos'?'on':''}">🎯 Retos</button><button data-lt="norma" class="${learnTab==='norma'?'on':''}">RETIE 2026</button><button id="lClose">✕</button></div><div class="lb">`;
+ let h=`<div class="lh"><b>📖 Aprender</b><button data-lt="guias" class="${learnTab==='guias'?'on':''}">Guías rápidas</button><button data-lt="glosario" class="${learnTab==='glosario'?'on':''}">Glosario</button><button data-lt="retos" class="${learnTab==='retos'?'on':''}">🎯 Retos</button><button data-lt="norma" class="${learnTab==='norma'?'on':''}">RETIE 2026</button><button data-lt="simbolos" class="${learnTab==='simbolos'?'on':''}">Símbolos</button><button id="lClose">✕</button></div><div class="lb">`;
  if(learnTab==='guias'){
   const g=GUIDES.find(x=>x.id===learnGuide)||GUIDES[0];
   h+=`<div class="gl">${GUIDES.map(x=>`<div class="gi ${x.id===g.id?'on':''}" data-g="${x.id}"><span class="ic">${x.ic}</span><span><b>${esc(x.t)}</b><br><small>${esc(x.d)}</small></span></div>`).join('')}</div>`;
@@ -7683,7 +7847,8 @@ function renderLearn(){
    <div class="cols"><div><h3>Pasos</h3><ol>${g.steps.map(x=>`<li>${x}</li>`).join('')}</ol></div><div><h3>Materiales</h3><ul>${g.need.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>
    <div class="note">En el diagrama cada borne tiene su nombre. Pase el ratón sobre los bornes del plano para ver qué significa cada uno, o consulte el <a href="#" id="toGl">glosario</a>.</div></div></div>
    <div class="btnrow"><button class="btn pri" id="gIns">➕ Insertar este ejemplo en mi plano</button><button class="btn" id="gSim">▶ Insertar y probar en simulación</button></div></div>`;
- } else if(learnTab==='norma'){h+=retieLesson();
+ } else if(learnTab==='simbolos'){h+=symbolLesson();
+ } else if(learnTab==='norma'){h+=retieLesson().replace('</div>',residenceChecklist()+'</div>');
  } else if(learnTab==='retos'){
   const done=retoDone();
   h+=`<div class="gc"><h2>🎯 Retos de práctica</h2><p>Cada reto abre un proyecto nuevo con los aparatos ya ubicados. Usted conecta los cables con la herramienta <b>〰 Cable</b> y pulsa <b>Comprobar</b>: el programa prueba todas las posiciones de los interruptores y le dice qué está bien y qué falta. Su trabajo actual queda guardado en 📂 Mis proyectos.</p>
@@ -7738,7 +7903,7 @@ function verticalRuns(){
   const d=dev(end.d);if(!d)continue;
   const len=verticalLength(d);if(len<1e-7)continue;
   // Separate panel penetrations by circuit; other connections share device drop.
-  const key=d.id+'|'+(d.type==='tablero'?(w.c||dev(w.a.d===d.id?w.b.d:w.a.d)?.c||'general'):'');
+  const key=d.id+'|'+(isDistribution(d)?(w.c||dev(w.a.d===d.id?w.b.d:w.a.d)?.c||'general'):'');
   if(!groups.has(key))groups.set(key,{d,len,ws:[]});
   groups.get(key).ws.push(w);
  }
@@ -8109,13 +8274,14 @@ function buildSample(){
  const A=(arr)=>autoConnect(arr.map(d=>d.id),true);
  A([s1,s2,sd]);A([tb,pu]);A([kb,ks]);A([lb,ls]);A([pb,p1,p2]);A([ab,a1,a2,a3]);A([bb,bs]);A([vb,vi]);
  A(st);A(kt);A([ke]);A([lt]);A(at);A([bt]);A([bd]);A([...vt,pt]);A([vr]);
+ sizeNewBranchDrops();
  undoS=[];redoS=[];
 }
 
 // =====================================================================
 //  Tablero realista interactivo, sonidos y sobrecarga
 // =====================================================================
-const APPL=[null,{n:'Cargador de celular',w:10,i:'📱'},{n:'Televisor',w:120,i:'📺'},{n:'Computador portátil',w:65,i:'💻'},{n:'Nevera',w:250,i:'🧊'},{n:'Licuadora',w:600,i:'🥤'},{n:'Horno microondas',w:1200,i:'🍲'},{n:'Plancha de ropa',w:1200,i:'👕'},{n:'Secador de pelo',w:1600,i:'💨'},{n:'Calentador eléctrico',w:2000,i:'♨️'}];
+const APPL=[null,{n:'Cargador de celular',w:10,i:'📱'},{n:'Televisor',w:120,i:'📺'},{n:'Computador portátil',w:65,i:'💻'},{n:'Nevera',w:250,i:'🧊'},{n:'Licuadora',w:600,i:'🥤'},{n:'Horno microondas',w:1200,i:'🍲'},{n:'Plancha de ropa',w:1200,i:'👕'},{n:'Secador de pelo',w:1600,i:'💨'},{n:'Calentador eléctrico',w:2000,i:'♨️'},{n:'Congelador',w:300,i:'❄️'},{n:'Lavadora semiautomática',w:550,i:'🧺'},{n:'Lavadora automática',w:900,i:'🧺'},{n:'Lavavajillas',w:1500,i:'🍽'},{n:'Freidora de aire',w:1500,i:'🍟'},{n:'Cafetera',w:900,i:'☕'},{n:'Arrocera',w:700,i:'🍚'},{n:'Ventilador',w:70,i:'🌀'},{n:'Computador de escritorio',w:300,i:'💻'},{n:'Router',w:15,i:'📶'},{n:'Aspiradora',w:1000,i:'🧹'},{n:'Horno eléctrico portátil',w:1500,i:'♨️'},{n:'Dispensador de agua',w:500,i:'💧'},{n:'Batidora',w:350,i:'🥣'},{n:'Equipo de sonido',w:150,i:'🔊'},{n:'Bomba de agua pequeña',w:750,i:'💧'},{n:'Otro equipo (personalizar)',w:100,i:'⚡'}];
 // Vista de acometida. Los dos gabinetes reutilizan la distribución del proyecto.
 function serviceWire(d,key,on,amps){
  const color=COLORS[key];
@@ -8981,6 +9147,7 @@ $('#showPipe').onchange=e=>{settings.pipes=e.target.checked;render()};
 initializeInputControls();
 
 if(!versionProbe){
+document.getElementById('symMode').onchange=e=>setSymbolMode(e.target.value);
 buildPalette(); buildToolbar();
 const resume=readUpdateResume();
 const had=resume?.blank===true||loadLocal(); setTimeout(bgGC,4000); setTimeout(bkAuto,6000);
