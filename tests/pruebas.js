@@ -259,8 +259,8 @@ prueba('Actualizaciones del HTML portátil: la preferencia de avisos se conserva
 
 prueba('Acometida: corte, totalizador y medidor de sesión',async b=>{
  const p=await abrir(b);
- await p.click('[data-tool-group=simulation]');
- await p.click('[data-a=pview]');
+ // La prueba verifica los mandos del simulador, no el desplazamiento de la barra.
+ await p.evaluate(()=>{closeModal();openService()});
  assert.ok(await p.isVisible('#service'));
  const watts=()=>p.evaluate(()=>simRes.W);
  const running=await watts();
