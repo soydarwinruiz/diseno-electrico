@@ -13,7 +13,9 @@ async function abrir(browser,{sample=true}={}){
  p.on('dialog',d=>d.accept(d.type()==='prompt'?'12':undefined));
  await p.route('https://api.github.com/**',r=>r.abort());
  await p.goto(APP);await p.waitForFunction(()=>typeof state==='object'&&typeof render==='function');
- await p.waitForTimeout(500); // la ayuda de bienvenida aparece a los 300 ms
+ // El temporizador de bienvenida empieza después del primer frame; en CI puede tardar más de 500 ms.
+ await p.locator('#continueDesign').waitFor({state:'visible',timeout:30000});
+ await p.click('#continueDesign');
  await p.evaluate(s=>{closeModal();if(tourI>=0)tourEnd();settings.autoSw=false;if(s){buildSample();state.pid=uid();changed()}},sample);
  return p}
 
@@ -109,7 +111,7 @@ prueba('2.7.1 · pago de un taco al completar su ficha y reabrir',async b=>{
 });
 prueba('2.7.1 · un toque en un taco pequeño amplía antes de accionarlo',async b=>{
  const p=await abrir(b);
- await p.setViewportSize({width:390,height:844});await p.keyboard.press('t');
+ await p.setViewportSize({width:390,height:844});await p.locator('#cv').focus();await p.keyboard.press('t');
  const taco=p.locator('#gridArt [data-pb]').first();
  await taco.click();
  assert.ok(await p.evaluate(()=>state.circuits[0].on));
@@ -259,8 +261,7 @@ prueba('Actualizaciones del HTML portátil: la preferencia de avisos se conserva
 
 prueba('Acometida: corte, totalizador y medidor de sesión',async b=>{
  const p=await abrir(b);
- // La prueba verifica los mandos del simulador, no el desplazamiento de la barra.
- await p.evaluate(()=>{closeModal();openService()});
+ await p.click('[data-a=pview]');
  assert.ok(await p.isVisible('#service'));
  const watts=()=>p.evaluate(()=>simRes.W);
  const running=await watts();
