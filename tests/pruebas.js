@@ -1257,23 +1257,20 @@ prueba('Residencial 2.18.1 · excepciones RETIE y datos declarados',async b=>{
  assert.equal(r.noTwo,true);assert.equal(r.noShower,true);assert.equal(r.saved.altitude,1800);return p;
 });
 
-prueba('Escritorio 2.19.0 · explorador, vistas y cambio de proyecto',async b=>{
- const p=await abrir(b,{sample:false});
+prueba('Regreso 2.19.1 · conserva proyecto y orienta solo al ejecutable WebView2 anterior',async b=>{
+ const p=await abrir(b);
+ const old=await p.evaluate(()=>{state.name='Proyecto conservado';changed();return {id:state.pid,n:state.devices.length}});
+ await p.evaluate(()=>openLib());
+ assert.equal(await p.locator('#legacyReturn').count(),0);
+ await p.evaluate(()=>closeModal());
  await p.goto(APP+'?exe=1&native=1&auto=false');
- await p.waitForFunction(()=>document.documentElement.dataset.native==='1'&&typeof state==='object');
- await p.waitForTimeout(600);
- await p.evaluate(()=>{closeModal();if(tourI>=0)tourEnd();saveLocal()});
- const old=await p.evaluate(()=>({id:state.pid,n:state.devices.length}));
- assert.ok(old.n>0);
- await p.click('#desktopNew');
- assert.notEqual(await p.evaluate(()=>state.pid),old.id);
- const tab=p.locator('#desktopTabs button').filter({hasText:'Casa'});
- await p.evaluate(id=>openProject(id),old.id);
- assert.equal(await p.evaluate(()=>state.devices.length),old.n);
- await p.click('#desktopTree summary');
- assert.ok(await p.locator('#desktopTreeList button').count()>5);
- await p.click('#desktopElevation');assert.ok(await p.locator('#elevationWall').count());await p.evaluate(()=>closeModal());
- await p.click('#desktopUnifilar');assert.ok(await p.locator('#modal').isVisible());
+ await p.waitForFunction(()=>typeof state==='object'&&state.name==='Proyecto conservado');
+ await p.evaluate(()=>openLib());
+ assert.equal(await p.locator('#legacyReturn').count(),1);
+ assert.equal(await p.locator('#lbBk').count(),1);
+ assert.equal(await p.locator('#lbRs').count(),1);
+ assert.deepEqual(await p.evaluate(()=>({id:state.pid,n:state.devices.length})),old);
+ assert.equal(await p.locator('#desktopWorkspace').count(),0);
  return p;
 });
 

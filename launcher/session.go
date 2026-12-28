@@ -30,8 +30,6 @@ type updateSession struct {
 	mu                       sync.Mutex
 	status                   updateStatus
 	busy                     bool
-	desktop                  bool
-	libraryMu                sync.Mutex
 	last                     time.Time
 }
 
@@ -97,7 +95,6 @@ func (s *updateSession) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusForbidden)
 		return
 	}
-	if s.desktop && s.serveLibrary(w, r) { return }
 	switch r.URL.Path {
 	case "/status":
 	case "/refresh":
@@ -128,14 +125,6 @@ func (s *updateSession) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 // El secreto efímero viaja en el fragmento de la URL, nunca al servidor remoto.
 func openSession(dir, active string) (string, func(), error) {
-	return createSession(dir, active, false)
-}
-
-func openDesktopSession(dir, active string) (string, func(), error) {
-	return createSession(dir, active, true)
-}
-
-func createSession(dir, active string, desktop bool) (string, func(), error) {
 	key := make([]byte, 32)
 	if _, err := rand.Read(key); err != nil {
 		return "", nil, err
@@ -145,13 +134,12 @@ func createSession(dir, active string, desktop bool) (string, func(), error) {
 		return "", nil, err
 	}
 	host := ln.Addr().String()
-	s := &updateSession{dir: dir, active: active, host: host, desktop: desktop, token: hex.EncodeToString(key), last: time.Now(), status: updateStatus{Phase: "idle"}}
-	srv := &http.Server{Handler: s, ReadHeaderTimeout: 4 * time.Second, IdleTimeout: 10 * time.Second, WriteTimeout: 60 * time.Second, MaxHeaderBytes: 8192}
+	s := &updateSession{dir: dir, active: active, host: host, token: hex.EncodeToString(key), last: time.Now(), status: updateStatus{Phase: "idle"}}
+	srv := &http.Server{Handler: s, ReadHeaderTimeout: 4 * time.Second, IdleTimeout: 10 * time.Second, WriteTimeout: 5 * time.Second, MaxHeaderBytes: 8192}
 	done := make(chan struct{})
 	go func() { defer close(done); _ = srv.Serve(ln) }()
 	s.start(false)
 	wait := func() {
-		if desktop { _ = srv.Close(); return }
 		ticker := time.NewTicker(15 * time.Second)
 		defer ticker.Stop()
 		defer srv.Close()

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>
-const APP_VERSION='2.19.0';
+const APP_VERSION='2.19.1';
 const versionProbe=parent!==window&&location.search.startsWith('?deProbe=');
 if(versionProbe){
  parent.postMessage({probe:location.search.slice(9),version:APP_VERSION},'*');
@@ -726,31 +726,6 @@ body:has(#modal.show) #updBar{display:none!important}
 #sideBody .inspectorColorPreview{display:inline-block;width:14px;height:14px;vertical-align:middle;border:1px solid var(--ln);border-radius:3px;margin-right:5px}
 .inspectorCheck input{accent-color:var(--ac)}
 @media screen and (max-width:880px){#side .tabs button{min-height:33px}#sideBody{padding:10px 12px}#inspectorHead{padding:9px 12px}}
-
-/* Estación de trabajo de escritorio: conserva los controles y el lienzo originales. */
-#desktopWorkspace{display:none}
-html[data-native="1"] #menubar{background:#182b3e;border-bottom:1px solid #0f1e2e;padding:4px 10px;border-radius:0}
-html[data-native="1"] #menubar button{border-radius:3px}
-html[data-native="1"] #toolbar{border-radius:0;box-shadow:none;padding:4px 8px}
-html[data-native="1"] #palette,html[data-native="1"] #side{border-radius:0;box-shadow:none}
-html[data-native="1"] #status{border-radius:0;gap:10px}
-@media(min-width:1101px){
- html[data-native="1"] #app{grid-template-rows:auto auto auto minmax(0,1fr) auto}
- html[data-native="1"] #palette,html[data-native="1"] #wrap,html[data-native="1"] #side{grid-row:4}
- html[data-native="1"] #desktopWorkspace{grid-column:1/4;grid-row:3;display:flex;align-items:center;gap:4px;min-width:0;padding:3px 8px;background:var(--soft);border-bottom:1px solid var(--ln);color:var(--tx);font-size:12px}
- #desktopWorkspace button{font:inherit;color:inherit;background:transparent;border:1px solid transparent;border-radius:3px;padding:5px 9px;white-space:nowrap;cursor:pointer}
- #desktopWorkspace button:hover,#desktopWorkspace button[aria-current="page"]{background:var(--pn);border-color:var(--ln)}
- #desktopWorkspace button[aria-current="page"]{box-shadow:inset 0 -2px var(--ac);font-weight:600}
- #desktopTabs{display:flex;gap:3px;flex:1;min-width:0;overflow:auto}
- #desktopTabs button{max-width:180px;overflow:hidden;text-overflow:ellipsis}
- #desktopTree{position:relative}
- #desktopTree>summary{cursor:pointer;padding:5px 7px;white-space:nowrap}
- #desktopTreeList{position:absolute;z-index:60;top:100%;left:0;max-height:60vh;overflow:auto;width:250px;background:var(--pn);border:1px solid var(--ln);box-shadow:0 6px 20px #0003;padding:5px}
- #desktopTreeList button{display:block;width:100%;text-align:left;overflow:hidden;text-overflow:ellipsis}
- #desktopTreeList strong{display:block;padding:6px 8px;color:var(--mu)}
-}
-#desktopNotice{position:fixed;bottom:42px;left:50%;transform:translateX(-50%);z-index:150;width:min(650px,90vw);padding:14px;background:var(--pn);color:var(--tx);border:1px solid var(--ac);box-shadow:0 6px 24px #0004;border-radius:5px}
-#desktopNotice p{margin:5px 0 12px}
 </style>
 </head>
 <body>
@@ -856,12 +831,6 @@ html[data-native="1"] #status{border-radius:0;gap:10px}
   </div>
   <div class="grp" data-tool-area="wiring simulation"><label title="Atenúa todo lo que no pertenece al circuito elegido">Ver: <select id="viewC"></select></label></div>
   </div>
- </div>
- <div id="desktopWorkspace" aria-label="Estación de trabajo">
-  <details id="desktopTree"><summary>Explorador</summary><div id="desktopTreeList"></div></details>
-  <div id="desktopTabs" aria-label="Proyectos recientes"></div>
-  <button id="desktopNew" title="Nuevo proyecto">＋</button>
-  <button id="desktop2d">Planta</button><button id="desktopElevation">Elevación</button><button id="desktop3d">3D</button><button id="desktopUnifilar">Unifilar</button>
  </div>
  <div id="palette"></div>
  <div id="wrap">
@@ -1695,7 +1664,7 @@ function saveLocal(){
  if(SANDBOX)return true;
  try{
   const project={...committedProjectForStorage(),pid:state.pid||uid()};validateProjectIntegrity(project);
-  storageTransaction(projectWrites(project));state.pid=project.pid;savedAt=new Date();saveFailure='';quotaWarned=false;scheduleDesktopBackup();return true;
+  storageTransaction(projectWrites(project));state.pid=project.pid;savedAt=new Date();saveFailure='';quotaWarned=false;return true;
  }catch(e){
   saveFailure=e.message?.startsWith('Integridad del proyecto:')?e.message:'No se pudo escribir en este navegador';
   if(!quotaWarned){quotaWarned=true;toast('No se pudo guardar. '+saveFailure+'. Su trabajo permanece en esta ventana; use Guardar archivo para conservar una copia.',true)}return false;
@@ -3165,7 +3134,6 @@ function render(){
  if(mode==='meter') renderMeter();
  retoBar();
  $('#projName').value=state.name;
- if(DESKTOP)syncDesktopWorkspace();
  $('[data-a=undo]').disabled=parcelDraft?!parcelDraft.pts.length:!undoS.length&&!wireDraft; $('[data-a=redo]').disabled=parcelDraft?!parcelDraft.redo.length:!redoS.length||!!wireDraft;
  const hasSel=sel.size>0; $('[data-a=rot]').disabled=!hasSel; $('[data-a=dup]').disabled=!hasSel; $('[data-a=del]').disabled=!hasSel;
  $('#wireOpts').style.display=(mode==='wire'||[...sel].some(k=>k[0]==='w'))?'':'none';
@@ -7038,19 +7006,12 @@ function openLib(save=true){
  $('#modalBox').innerHTML=`<h2>📂 Mis proyectos</h2><p style="color:#555;margin-top:-6px">Se guardan solos en este equipo. Para llevarlos a otro computador use <b>Guardar archivo</b> (descarga un archivo).</p>
   <div class="btnrow"><button class="btn pri" id="lbNew">+ Proyecto nuevo</button><button class="btn" id="lbSample">🏠 Casa de ejemplo</button><label>Otros ejemplos <select id="lbExample"><option value="">Seleccionar…</option>${Object.entries(TEMPLATES).filter(([k])=>k!=='casa2').map(([k,t])=>`<option value="${k}">${esc(t.n)} · instalación eléctrica</option>`).join('')}</select></label><button class="btn" id="lbOpenExample">Crear ejemplo</button><button class="btn" id="lbFile">📄 Abrir un archivo…</button></div>
   ${recentProjects()}
-  <div class="note" style="margin:8px 0">🛟 <b>Respaldo:</b> ${DESKTOP?'sus proyectos se guardan en el perfil de escritorio; mantenga una copia de seguridad externa.':'sus proyectos viven en este navegador; si se borran los datos de navegación, se pierden.'} Haga un respaldo de vez en cuando.${(()=>{const l=+(localStorage.getItem(BK_LAST)||0);return l?' Último: '+ago(l)+'.':' Aún no ha hecho ninguno.'})()}
+  ${QS.get('native')==='1'?'<div class="note" id="legacyReturn"><b>Regreso al lanzador habitual</b><p>Esta ventana sigue usando el ejecutable 2.19.0. Respalde su biblioteca antes de instalar el nuevo ejecutable 2.19.1. Los proyectos de este perfil no se borran. Después de instalar, use Restaurar respaldo si no aparecen sus proyectos.</p><a href="https://github.com/soydarwinruiz/diseno-electrico/releases/tag/v2.19.1" target="_blank" rel="noopener noreferrer">Instalador 2.19.1</a></div>':''}
+  <div class="note" style="margin:8px 0">🛟 <b>Respaldo:</b> sus proyectos viven en este navegador; si se borran los datos de navegación, se pierden. Haga un respaldo de vez en cuando.${(()=>{const l=+(localStorage.getItem(BK_LAST)||0);return l?' Último: '+ago(l)+'.':' Aún no ha hecho ninguno.'})()}
    <div class="btnrow" style="margin-top:6px"><button class="btn pri" id="lbBk">🛟 Respaldar biblioteca…</button><button class="btn" id="lbRs">♻ Restaurar respaldo…</button>${window.showDirectoryPicker?`<button class="btn" id="lbDir">📁 ${bkDir?'Cambiar carpeta de copias automáticas':'Copias automáticas en una carpeta…'}</button>`:''}</div></div>
   <table class="t" id="projectList" style="font-size:13px"><tr><th>Proyecto</th><th>Modificado</th><th>Espacios</th><th>Aparatos</th><th></th></tr>${ix.map(x=>`<tr ${x.id===state.pid?'style="background:#eef4fc"':''}><td><b>${esc(x.name)}</b>${x.id===state.pid?' <span class="chip" style="background:#1565c0">abierto</span>':''}</td><td>${ago(x.t)}</td><td class="n">${x.rooms}</td><td class="n">${x.devs}</td>
    <td style="white-space:nowrap"><button class="btn" data-lo="${x.id}" ${x.id===state.pid?'disabled':''}>Abrir</button> <button class="btn" data-ld="${x.id}">Duplicar</button> <button class="btn danger" data-lx="${x.id}">Eliminar</button></td></tr>`).join('')}</table>
   <div class="btnrow"><button class="btn" onclick="closeModal()">Cerrar</button></div>`;
- if(DESKTOP){
-  const n=document.createElement('div');n.className='note';n.innerHTML='<b>Biblioteca de escritorio</b><div class="btnrow"><button class="btn" id="deMirror">Guardar copia local</button><button class="btn" id="deRestore">Recuperar copia local</button><button class="btn" id="deEdge">Migrar desde Edge</button><button class="btn" id="deChrome">Migrar desde Chrome</button></div><small>La copia local incluye proyectos, versiones, fondos y preferencias. Los datos del navegador anterior no se eliminan.</small>';
-  $('#projectList').before(n);
-  $('#deMirror').onclick=()=>desktopManualBackup();
-  $('#deRestore').onclick=()=>desktopRecover();
-  $('#deEdge').onclick=()=>desktopMigrate('edge');
-  $('#deChrome').onclick=()=>desktopMigrate('chrome');
- }
  showModal();
  bindRecent();
  $('#lbNew').onclick=()=>{if(newProject('Proyecto nuevo')){closeModal();toast('Proyecto nuevo creado. El anterior quedó guardado en 📂 Mis proyectos.')}};
@@ -7200,7 +7161,7 @@ async function restoreBackup(text){
   rollback=storageTransaction(writes);
   if(editor){preferencesApplied=true;importEditorPreferences(editor,{silent:true,persist:false})}
   for(const [src,id] of imageIds)BGI[id]=src;
-  scheduleDesktopBackup();return {n:projects.size,bad:0,copies};
+  return {n:projects.size,bad:0,copies};
  }catch(error){
   if(rollback)try{rollback()}catch(e){}
   if(preferencesApplied&&previousPreferences)try{importEditorPreferences(previousPreferences,{silent:true,persist:false})}catch(e){}
@@ -7232,10 +7193,6 @@ function showBackupReminder(){
 // ---------- actualizaciones ----------
 const REL_API='https://api.github.com/repos/soydarwinruiz/diseno-electrico/releases';
 const QS=new URLSearchParams(location.search), FROM_EXE=QS.get('exe')==='1';
-const DESKTOP=FROM_EXE&&QS.get('native')==='1';
-if(DESKTOP)document.documentElement.dataset.native='1';
-let desktopBackupReady=false,desktopBackupTimer=0,desktopBackupBusy=false,desktopBackupDirty=false;
-
 const bridge=FROM_EXE&&/^#de=(\d{1,5})\.([0-9a-f]{64})$/.exec(location.hash);
 function verNewer(a,b){const A=a.replace(/^v/,'').split('.').map(Number),B=b.replace(/^v/,'').split('.').map(Number);for(let i=0;i<3;i++){if((A[i]||0)!==(B[i]||0))return (A[i]||0)>(B[i]||0)}return false}
 const mdLite=t=>esc(t||'').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').split(/\r?\n/).map(l=>/^\s*[-*] /.test(l)?'<li>'+l.replace(/^\s*[-*] /,'')+'</li>':(l.trim()?'<p>'+l+'</p>':'')).join('').replace(/(<li>.*?<\/li>)+/g,m=>'<ul>'+m+'</ul>');
@@ -7350,9 +7307,9 @@ function restoreUpdateView(previous){
  if(![x,y,z,rotation].every(Number.isFinite)||z<=0||Math.abs(rotation)>1e8)return false;
  state.view={x,y,z,rotation:normalizedViewRotation(rotation)};applyView();return true;
 }
-async function launcherRequest(action,body){
+async function launcherRequest(action){
  const response=await fetch('http://127.0.0.1:'+bridge[1]+'/'+action,{
-  method:'POST',headers:{'X-DE-Session':bridge[2]},body,credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(action.startsWith('library-')?60000:5000)
+  method:'POST',headers:{'X-DE-Session':bridge[2]},credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(5000)
  });
  if(!response.ok)throw new Error('Lanzador no disponible');
  return response.json();
@@ -9190,76 +9147,6 @@ $('#showPipe').onchange=e=>{settings.pipes=e.target.checked;render()};
 
 initializeInputControls();
 
-// Escritorio: funcionalidades adicionales sin alterar el formato de los proyectos.
-function syncDesktopWorkspace(){
- const tabs=$('#desktopTabs'),tree=$('#desktopTreeList');if(!tabs||!tree)return;
- const recent=[{id:state.pid,name:state.name},...libIndex().filter(p=>p.id!==state.pid).sort((a,b)=>b.t-a.t).slice(0,5)];
- const signature=JSON.stringify([recent,state.circuits.map(c=>[c.id,c.name,c.label]),state.rooms.map(r=>[r.id,r.name]),settings.viewC]);
- if(tabs.dataset.sig===signature)return;tabs.dataset.sig=signature;tabs.replaceChildren();tree.replaceChildren();
- const item=(parent,label,fn,active=false)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.title=label;if(active)b.setAttribute('aria-current','page');b.onclick=fn;parent.append(b)};
- const heading=label=>{const h=document.createElement('strong');h.textContent=label;tree.append(h)};
- for(const p of recent.filter(p=>p.id))item(tabs,p.name||'Proyecto',()=>{if(p.id!==state.pid)openProject(p.id)},p.id===state.pid);
- heading('Proyecto');item(tree,'Mis proyectos',()=>{openLib();$('#desktopTree').open=false});
- heading('Circuitos');item(tree,'Todos los circuitos',()=>setViewC(''),!settings.viewC);
- state.circuits.forEach((c,i)=>item(tree,'C'+(i+1)+' · '+(c.name||c.label||c.kind||''),()=>{setViewC(c.id);$('#desktopTree').open=false},settings.viewC===c.id));
- heading('Espacios');state.rooms.forEach((r,i)=>item(tree,r.name||'Espacio '+(i+1),()=>{setMode('select');sel=new Set(['r:'+r.id]);sideTab='prop';render();renderSide();$('#desktopTree').open=false}));
-}
-function scheduleDesktopBackup(){
- if(!DESKTOP||!desktopBackupReady||!bridge||SANDBOX)return;
- desktopBackupDirty=true;clearTimeout(desktopBackupTimer);desktopBackupTimer=setTimeout(flushDesktopBackup,1800);
-}
-async function flushDesktopBackup(){
- if(!desktopBackupReady||desktopBackupBusy||!desktopBackupDirty)return;
- desktopBackupDirty=false;desktopBackupBusy=true;
- try{await launcherRequest('library-save',await backupData())}
- catch(e){desktopBackupDirty=true;toast('No se actualizó el respaldo local. Sus proyectos permanecen en el perfil; use Respaldar biblioteca.',true)}
- finally{desktopBackupBusy=false;if(desktopBackupDirty){clearTimeout(desktopBackupTimer);desktopBackupTimer=setTimeout(flushDesktopBackup,15000)}}
-}
-async function desktopManualBackup(){
- if(!bridge)return toast('No hay conexión con el lanzador.',true);
- if(desktopBackupBusy)return toast('Hay una copia en curso. Inténtelo de nuevo.');
- if(!confirm('¿Guardar una copia completa de la biblioteca actual en el equipo? Se conservará también la copia anterior.'))return;
- desktopBackupBusy=true;
- try{await launcherRequest('library-save',await backupData());desktopBackupReady=true;desktopBackupDirty=false;toast('Copia local guardada correctamente.')}
- catch(e){toast('No se pudo guardar la copia local: '+e.message,true)}
- finally{desktopBackupBusy=false}
-}
-async function desktopRecover(){
- if(!bridge)return;
- try{const data=await launcherRequest('library-load');if(!data)return toast('Aún no hay una copia local.');
- if(!confirm('¿Restaurar los proyectos de la copia local? Se conservarán los proyectos actuales; las coincidencias se importan como copias.'))return;
- const result=await restoreBackup(JSON.stringify(data));desktopBackupReady=true;toast(result.n+' proyectos recuperados.');openLib(false);scheduleDesktopBackup()}
- catch(e){toast('No se pudo recuperar la copia: '+e.message,true)}
-}
-async function desktopMigrate(browser){
- if(!confirm('Se abrirá la versión anterior en '+browser+'. Seleccione Respaldar biblioteca y guarde el JSON. Luego regrese aquí y use Restaurar respaldo. No borre los datos del navegador anterior.'))return;
- try{await launcherRequest('migrate-'+browser);toast('Navegador anterior abierto. Exporte su biblioteca.')}
- catch(e){toast('No se encontró ese navegador. Abra la versión anterior manualmente y respalde su biblioteca.',true)}
-}
-function desktopNotice(title,body,actions){
- const n=document.createElement('section');n.id='desktopNotice';n.setAttribute('role','region');const h=document.createElement('b');h.textContent=title;const p=document.createElement('p');p.textContent=body;n.append(h,p);
- const row=document.createElement('div');row.className='btnrow';for(const [label,fn] of actions){const b=document.createElement('button');b.className='btn';b.textContent=label;b.onclick=()=>{n.remove();fn()};row.append(b)}n.append(row);document.body.append(n);
-}
-async function initializeDesktop(had){
- if(DESKTOP){
-  $('#desktopNew').onclick=()=>{if(newProject('Proyecto nuevo'))syncDesktopWorkspace()};
-  $('#desktop2d').onclick=()=>{if(V3.open)v3Close();closeModal();fitView()};
-  $('#desktopElevation').onclick=()=>openElevation();
-  $('#desktop3d').onclick=()=>v3Open();
-  $('#desktopUnifilar').onclick=()=>openUnifilar();
-  syncDesktopWorkspace();
-  if(!bridge)return;
-  try{const copy=await launcherRequest('library-load');
-   if(!had&&copy){desktopNotice('Copia local encontrada','Puede recuperar los proyectos antes de activar las copias automáticas.',[['Recuperar',()=>desktopRecover()],['Más tarde',()=>{}]]);return}
-   desktopBackupReady=true;if(had)scheduleDesktopBackup();
-  }catch(e){toast('No se pudo verificar la copia local. El guardado habitual sigue activo.',true)}
- }else if(FROM_EXE){
-  const migration=QS.get('migracion')==='1';
-  desktopNotice(migration?'Migrar biblioteca anterior':'Nueva ventana de escritorio disponible',
-   migration?'Exporte la biblioteca de este navegador y restaure el archivo desde Diseño Eléctrico 2.19.':'Esta ventana sigue usando el lanzador anterior. Respalde sus proyectos e instale el nuevo ejecutable 2.19 para utilizar WebView2.',
-   [['Respaldar biblioteca',()=>backupNow()],...(migration?[]:[['Instalador',()=>window.open('https://github.com/soydarwinruiz/diseno-electrico/releases/tag/v2.19.0','_blank')]]),['Cerrar',()=>{}]]);
- }
-}
 if(!versionProbe){
 document.getElementById('symMode').onchange=e=>setSymbolMode(e.target.value);
 buildPalette(); buildToolbar();
@@ -9267,11 +9154,11 @@ const resume=readUpdateResume();
 const had=resume?.blank===true||loadLocal(); setTimeout(bgGC,4000); setTimeout(bkAuto,6000);
 if(resume?.blank===true&&typeof resume.pid==='string')state.pid=resume.pid;
 if(!had){buildSample();startupSamples.set(state,updateProjectContent(projectForStorage()))}
-initializeDesktop(had);
 $('#appVer').textContent='v'+APP_VERSION;
 buildPalette();
 setMode('select');
 requestAnimationFrame(()=>{if(!restoreUpdateView(resume))fitView(); if(!had) setTimeout(()=>{let seen=false;try{seen=!!localStorage.getItem('disenoElectrico.tour')}catch(e){}seen?help():welcome()},300)});
+if(QS.get('native')==='1')setTimeout(()=>toast('Para regresar al lanzador habitual, respalde sus proyectos e instale v2.19.1 desde Mis proyectos.'),1500);
 if(QS.has('actualizado')){
  const applied=QS.get('actualizado')===APP_VERSION;
  setTimeout(()=>toast(applied?'Programa actualizado a v'+APP_VERSION+'.':'La nueva versión aún no está activa. Vuelva a abrir el programa.',!applied),800);

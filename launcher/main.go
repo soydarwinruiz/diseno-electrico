@@ -1,5 +1,5 @@
-// Lanzador Windows: ventana nativa Go/WebView2 con perfil persistente propio.
-// El editor HTML va incrustado dentro del ejecutable.
+// Lanzador para Windows: abre el Diseño Eléctrico en una ventana propia de Microsoft Edge
+// (modo aplicación, sin barra de direcciones). El HTML va incrustado dentro del .exe.
 //
 // Actualización automática: al abrir, el programa arranca de inmediato con la mejor versión
 // disponible y, en segundo plano, consulta las Releases de GitHub. Si hay una versión más nueva,
@@ -20,6 +20,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -125,6 +126,26 @@ func programURL(file, updatedTo string, automatic bool) string {
 	}
 	u.RawQuery = q.Encode()
 	return u.String()
+}
+
+func launch(file, base, updatedTo string, automatic bool, fragment string) error {
+	u := programURL(file, updatedTo, automatic) + fragment
+	browsers := []string{
+		filepath.Join(os.Getenv("ProgramFiles(x86)"), `Microsoft\Edge\Application\msedge.exe`),
+		filepath.Join(os.Getenv("ProgramFiles"), `Microsoft\Edge\Application\msedge.exe`),
+		filepath.Join(base, `Microsoft\Edge\Application\msedge.exe`),
+		filepath.Join(os.Getenv("ProgramFiles"), `Google\Chrome\Application\chrome.exe`),
+		filepath.Join(os.Getenv("ProgramFiles(x86)"), `Google\Chrome\Application\chrome.exe`),
+		filepath.Join(base, `Google\Chrome\Application\chrome.exe`),
+	}
+	for _, b := range browsers {
+		if st, err := os.Stat(b); err == nil && !st.IsDir() {
+			if exec.Command(b, "--app="+u, "--window-size=1440,900").Start() == nil {
+				return nil
+			}
+		}
+	}
+	return exec.Command("rundll32", "url.dll,FileProtocolHandler", u).Start()
 }
 
 const optOutFile = "no-actualizar.txt"
@@ -379,16 +400,15 @@ func main() {
 		updated = active
 	}
 	if os.Getenv("DE_NO_LAUNCH") == "" {
-		fragment, wait, sessionErr := openDesktopSession(dir, active)
-		if sessionErr != nil { reportLaunchError(base, sessionErr); showLaunchError(sessionErr); os.Exit(1) }
-		defer wait()
+		fragment, wait, sessionErr := openSession(dir, active)
 		if err := launch(file, base, updated, autoEnabled(dir), fragment); err != nil {
 			reportLaunchError(base, fmt.Errorf("abrir el programa: %w", err))
-			wait()
-			showLaunchError(err)
 			os.Exit(1)
 		}
-		return
+		if sessionErr == nil {
+			wait()
+			return
+		}
 	}
 	// Modo sin ventana o sin puerto local disponible.
 	v, err := update(dir, active)

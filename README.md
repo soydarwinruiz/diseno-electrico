@@ -203,9 +203,8 @@ Para correr las pruebas en su equipo:
 cd tests && npm install && npx playwright install chromium && npm test
 ```
 
+### Regreso al lanzador habitual (v2.19.1)
 
-### Escritorio Windows v2.19.0
+Se vuelve al lanzador Go que abre el editor en modo aplicación de Edge o Chrome y a la interfaz de v2.18.1. No requiere WebView2. El actualizador mantiene sus descargas verificadas del HTML y las preferencias existentes.
 
-El instalador abre una ventana Go + WebView2. Requiere Microsoft Edge WebView2 Evergreen Runtime (incluido normalmente en Windows 11 y disponible en https://developer.microsoft.com/microsoft-edge/webview2/). El perfil persistente está en `%LOCALAPPDATA%\DisenoElectrico\WebView2`; no se debe borrar. Las copias locales se guardan en `Biblioteca\respaldo.json` y `respaldo-anterior.json`. Mantenga también un respaldo externo.
-
-**Migración desde 2.18.1:** respalde la biblioteca antes de instalar; los lanzadores anteriores actualizan únicamente el HTML, no el ejecutable. Instale v2.19.0 desde Releases. En Mis proyectos, use Restaurar respaldo o Migrar desde Edge/Chrome para abrir el perfil anterior y exportar el JSON. El proceso conserva originales y las coincidencias se importan como copias. Las pestañas del explorador alternan proyectos guardados, no editan varios simultáneamente.
+**Si instaló v2.19.0:** antes de instalar el nuevo ejecutable, abra Mis proyectos → Respaldar biblioteca y guarde el JSON. Instale v2.19.1 desde Releases y restaure el respaldo si sus proyectos del perfil WebView2 no aparecen. No se borran perfiles ni archivos locales. Si creó una copia de biblioteca con v2.19.0, puede recuperarla desde `%LOCALAPPDATA%\DisenoElectrico\Biblioteca\respaldo.json`. El actualizador de HTML por sí solo no reemplaza el ejecutable. Quienes conservaron el lanzador habitual pueden actualizar como antes.

@@ -2,6 +2,13 @@
 
 Todas las versiones se pueden descargar en la sección **Releases** del repositorio.
 
+## v2.19.1 — Regreso al escritorio habitual
+
+- Se restaura el lanzador Go en modo aplicación Edge/Chrome y la interfaz de v2.18.1, sin requerir WebView2.
+- Se mantienen el formato de proyectos, el editor residencial, la normativa de referencia y los ejemplos; no se eliminan datos de perfiles anteriores.
+- Se mantiene una versión ascendente para el actualizador. Si se instaló el ejecutable WebView2 de v2.19.0, exporte primero la biblioteca y después instale el ejecutable v2.19.1; restaure el respaldo si es necesario. En el ejecutable habitual no se requiere cambiar de perfil.
+- Se conserva la sincronización de las pruebas de inicio con la bienvenida real.
+
 ## v2.19.0 — Escritorio Go + WebView2
 
 - Ventana propia de Windows, sin abrir Edge o Chrome como aplicación externa. Perfil WebView2 persistente e independiente.
