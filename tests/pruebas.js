@@ -1274,6 +1274,60 @@ prueba('Regreso 2.19.1 · conserva proyecto y orienta solo al ejecutable WebView
  return p;
 });
 
+prueba('RETIE 2.20 · origen, PE y hallazgos documentales',async b=>{
+ const p=await abrir(b);
+ const r=await p.evaluate(()=>{
+  const base=normativeFindings().filter(i=>i.l==='error');
+  const panel=getPanel();
+  state.normative={regime:'TN-C-S',operator:'Afinia',operatorRef:'Documento por confirmar',earth:'absent',resistance:35,target:25,earthEvidence:'Ejemplo de ensayo',continuity:'failed',dps:'missing',dif:'failed',demandA:state.mainA+1,demandBasis:'Ejemplo',balanceLimit:0};
+  PNL().bond='missing-bond';
+  const issues=normativeFindings(), saved=sanitizeProject(JSON.parse(ser())).normative;
+  const w=state.wires.find(w=>w.role==='tierra'&&circ(w.c));
+  w.gauge='18';const pe=normativeFindings().some(i=>i.ref==='w:'+w.id&&i.l==='error'&&i.source.includes('250.122'));
+  return {base,issues,saved,pe,min:[15,20,21,60,61,100,101,200,201,300,301].map(minPE)};
+ });
+ assert.deepEqual(r.base,[]);assert.deepEqual(r.min,[14,12,10,10,8,8,6,6,4,4,null]);
+ assert.equal(r.saved.operator,'Afinia');assert.equal(r.saved.resistance,35);assert.ok(r.pe);
+ for(const word of ['unión equipotencial','electrodos','continuidad','DPS','diferencial','totalizador'])assert.ok(r.issues.some(i=>i.l==='error'&&i.m.includes(word)),word);
+ assert.ok(r.issues.some(i=>i.l==='warn'&&i.m.includes('35 Ω')));return p;
+});
+prueba('RETIE 2.20 · puente único y alimentadores separados',async b=>{
+ const p=await abrir(b);
+ const r=await p.evaluate(()=>{
+  state=buildProjectCandidate(()=>buildResidentialExample('casa3'));
+  const p=getPanel(),sub=subPanels()[0],f=feederCfg(sub);
+  PNL().bond='here';
+  const wire=(d)=>({id:uid(),a:{d:d.id,t:'N'},b:{d:d.id,t:'T'},pts:[],color:'verde',gauge:'10',role:'tierra',c:null});
+  state.wires.push(wire(p));
+  const valid=normativeFindings().filter(i=>i.l==='error');
+  const bad=wire(sub);state.wires.push(bad);f.groundGauge='14';
+  const invalid=normativeFindings().filter(i=>i.l==='error');
+  state.wires.pop();f.groundGauge='10';PNL().bond='upstream';
+  const contradictory=normativeFindings().some(i=>i.l==='error'&&i.m.includes('contradictorios'));
+  return {valid,invalid,contradictory};
+ });
+ assert.deepEqual(r.valid,[]);assert.ok(r.invalid.some(i=>i.m.includes('Subtablero: neutro')));
+ assert.ok(r.invalid.some(i=>i.m.includes('PE del alimentador')));assert.ok(r.contradictory);return p;
+});
+prueba('RETIE 2.20 · editor, guardado e informe descargable',async b=>{
+ const p=await abrir(b);
+ await p.evaluate(()=>{sideTab='project';renderSide()});
+ await p.click('#normSetup');
+ await p.selectOption('[data-norm="regime"]','TN-C-S');
+ await p.fill('[data-norm="operator"]','Afinia');
+ await p.fill('[data-norm="resistance"]','12.5');
+ await p.selectOption('#normBond','here');
+ await p.locator('#normForm button[type=submit]').click();
+ assert.match(await p.locator('#modalBox').innerText(),/no equivale a una certificación/i);
+ assert.match(await p.locator('#modalBox').innerText(),/Afinia/);
+ const [dl]=await Promise.all([p.waitForEvent('download'),p.click('#normCsv')]);
+ assert.equal(dl.suggestedFilename(),'Revision_RETIE.csv');
+ const csv=fs.readFileSync(await dl.path(),'utf8');assert.match(csv,/Afinia/);assert.match(csv,/12.5/);
+ await p.evaluate(()=>closeModal());await p.reload();
+ await p.waitForFunction(()=>typeof state==='object'&&state.normative?.operator==='Afinia');
+ assert.equal(await p.evaluate(()=>state.normative.resistance),12.5);return p;
+});
+
 // ---------------------------------------------------------------- ejecutar
 (async()=>{
  const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});

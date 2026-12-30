@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>
-const APP_VERSION='2.19.1';
+const APP_VERSION='2.20.0';
 const versionProbe=parent!==window&&location.search.startsWith('?deProbe=');
 if(versionProbe){
  parent.postMessage({probe:location.search.slice(9),version:APP_VERSION},'*');
@@ -1567,6 +1567,7 @@ function sanitizeProject(o){
    else if(typeof b.img==='string'&&/^[a-z0-9]{1,24}$/.test(b.img)) s.bg=b;
    if(s.bg&&typeof s.bg.op!=='number') s.bg.op=.5}}
  if(typeof sanitizeRoutes==='function')sanitizeRoutes(s);
+ if(o.normative!==undefined)s.normative=normalizeNormative(o.normative);
  s.northAngle=normalizedBearing(s.northAngle??0);
  delete s.view;
  validateProjectIntegrity(s);
@@ -4191,12 +4192,123 @@ function appendResidentialSettings(B){
  B.insertBefore(d,B.querySelector('.inspectorFooter'));
  d.querySelectorAll('[data-res]').forEach(e=>e.onchange=()=>{if(e.value&&!e.checkValidity()){e.reportValidity();return}upd(()=>{state.residential={...r};if(!e.value)delete state.residential[e.dataset.res];else state.residential[e.dataset.res]=e.tagName==='SELECT'?e.value:+e.value})});
 }
+// Revisión documental y comprobaciones parciales RETIE. No certifica la instalación.
+const NORM_SOURCE='https://minenergia.gov.co/documents/16522/Resolucion-40284-23062026-compilada.pdf';
+const NORM_REFS={bond:'RETIE Libro 3, Título 27; 3.25',pe:'RETIE Libro 3, 3.12.2.3; NTC 2050 Tabla 250.122',earth:'RETIE Libro 3, 3.12.1 y 3.12.3',dps:'RETIE Libro 3, 3.17.14 y Título 27',dif:'RETIE Libro 3, 3.27.2',demand:'RETIE Libro 3, diseño; NTC 2050 art. 220'};
+const NORM_FIELDS=[
+ ['regime','Esquema de origen declarado',['','TN-S','TN-C-S','TT / IT / otro']],
+ ['operator','Operador de red','text'],['operatorRef','Documento o visto bueno del operador','text'],
+ ['earth','Sistema de electrodos',['','documented','absent']],
+ ['resistance','Resistencia medida (Ω)','number'],['target','Valor de referencia del diseño (Ω)','number'],
+ ['earthEvidence','Método, fecha, informe y fundamento del valor de referencia','text'],
+ ['continuity','Continuidad de PE (ensayo)',['','documented','failed']],
+ ['dps','Protección contra sobretensiones (DPS)',['','installed','not-required','missing']],
+ ['dpsEvidence','DPS: evaluación, referencia, Uc/Up e instalación','text'],
+ ['dif','Ensayo de protección diferencial',['','documented','failed']],
+ ['difEvidence','Diferencial: resultados, tipo y sensibilidad','text'],
+ ['demandA','Demanda calculada línea A (A)','number'],['demandB','Demanda calculada línea B (A)','number'],
+ ['demandBasis','Método y memoria de demanda','text'],['balanceLimit','Desequilibrio de planificación (%)','number']
+];
+const NORM_LABELS={'':'Pendiente','documented':'Documentado','absent':'Ausente','installed':'Instalado','not-required':'No requerido (justificar)','missing':'Requerido y ausente','failed':'Ensayo no satisfactorio','here':'En tablero general','upstream':'Aguas arriba (confirmar ubicación)','missing-bond':'Falta unión requerida'};
+function normalizeNormative(raw){
+ const out={};if(!raw||typeof raw!=='object'||Array.isArray(raw))return out;
+ for(const [k,,kind] of NORM_FIELDS){
+  const v=raw[k];
+  if(Array.isArray(kind)){if(kind.includes(v)&&v!=='')out[k]=v}
+  else if(kind==='text'){if(typeof v==='string'&&v.trim())out[k]=v.trim().slice(0,500).replace(/[<>]/g,'')}
+  else if(typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=1e6&&(k!=='target'||v>0)&&(k!=='balanceLimit'||v<=100))out[k]=v;
+ }return out;
+}
+// Cu, calibres disponibles en el catálogo, mínimo tabular orientativo: NO es el conductor al electrodo.
+function minPE(breaker){return typeof breaker==='number'&&breaker>0?[[15,14],[20,12],[60,10],[100,8],[200,6],[300,4]].find(([a])=>breaker<=a)?.[1]??null:null}
+function mainBondWire(w,p=getPanel()){return !!p&&w.a.d===p.id&&w.b.d===p.id&&[w.a.t,w.b.t].sort().join(',')==='N,T'}
+function normativeFindings(){
+ const n=normalizeNormative(state.normative),p=getPanel(),pr=p?'d:'+p.id:undefined,b=PNL(),out=[];
+ const add=(l,m,key,ref)=>out.push({l,m,source:NORM_REFS[key],ref});
+ const info=(m,k,r)=>add('info',m,k,r),warn=(m,k,r)=>add('warn',m,k,r),err=(m,k,r)=>add('error',m,k,r);
+ if(!n.regime)info('Esquema de puesta a tierra de origen pendiente de confirmar. No se deduce del voltaje ni del operador.','bond',pr);
+ else if(n.regime==='TT / IT / otro')warn('Esquema fuera del alcance TN de esta revisión: requiere diseño específico.','bond',pr);
+ if(!n.operator||!n.operatorRef)info('Falta documentar las condiciones del operador de red y el esquema de conexión aprobado.','bond',pr);
+ if(p){
+  if(b.bond==='missing-bond')err('Se declara ausente la unión equipotencial requerida en el origen de la instalación.','bond',pr);
+  if(b.bond==='upstream')warn('Unión declarada aguas arriba: verificar que corresponde a la protección general y que N y PE llegan separados; no instalar un segundo puente.','bond',pr);
+  if(b.bond==='here'&&n.regime==='TN-S')warn('TN-S declarado con unión en este tablero: confirmar origen y no repetir una unión existente aguas arriba.','bond',pr);
+  const mainW=state.wires.filter(w=>mainBondWire(w,p));
+  if(mainW.length>1||mainW.length&&b.bond==='upstream')err('Puentes N–PE duplicados o contradictorios con la unión declarada aguas arriba.','bond',pr);
+  // Red de conductores físicos e interconexiones de alimentadores, excluye exclusivamente el puente autorizado del tablero general.
+  const uf=new UF();
+  for(const w of state.wires)if(!(mainBondWire(w,p)&&b.bond==='here'))uf.u(w.a.d+':'+w.a.t,w.b.d+':'+w.b.t);
+  for(const d of subPanels())if(feederCfg(d).breaker>0){uf.u(p.id+':N',d.id+':N');uf.u(p.id+':T',d.id+':T')}
+  if(uf.f(p.id+':N')===uf.f(p.id+':T'))err('Existe un camino conductor N–PE fuera del puente declarado del tablero general. Revise ramales y subtableros.','bond',pr);
+  for(const d of subPanels())if(uf.f(d.id+':N')===uf.f(d.id+':T'))err('Subtablero: neutro y PE interconectados fuera del puente general; deben mantenerse separados.','bond','d:'+d.id);
+ }
+ for(const d of subPanels()){
+  const f=feederCfg(d),min=minPE(f.breaker);
+  if(min===null||!f.groundGauge)info('Subtablero: calibre PE del alimentador pendiente de verificación.','pe','d:'+d.id);
+  else if(+f.groundGauge>min)err('PE del alimentador '+f.groundGauge+' AWG inferior al mínimo tabular Cu '+min+' AWG para '+f.breaker+' A.','pe','d:'+d.id);
+ }
+ for(const w of state.wires){
+  if(w.role!=='tierra')continue;
+  const c=circ(w.c||dev(w.a.d)?.c||dev(w.b.d)?.c),min=minPE(c?.breaker);
+  if(min!==null&&+w.gauge>min)err('PE de ramal '+w.gauge+' AWG inferior al mínimo tabular Cu '+min+' AWG para '+c.breaker+' A.','pe','w:'+w.id);
+ }
+ if(n.earth==='absent')err('Sistema de electrodos declarado ausente. No se sustituye por un puente N–PE.','earth',pr);
+ if(!n.earth)info('Sistema de electrodos: falta documentación de instalación.','earth',pr);
+ if(n.resistance===undefined||n.target===undefined||!n.earthEvidence)info('Registrar medición de tierra y valor de referencia aplicable, método y fecha. La resistencia por sí sola no demuestra seguridad.','earth',pr);
+ if(n.resistance!==undefined&&n.target!==undefined&&n.resistance>n.target)warn('Resistencia medida '+n.resistance+' Ω supera la referencia declarada '+n.target+' Ω. Revisar con profesional.','earth',pr);
+ if(n.continuity==='failed')err('Ensayo de continuidad del PE declarado no satisfactorio.','earth',pr);
+ else if(!n.continuity)info('Pendiente ensayo de continuidad del conductor de protección.','earth',pr);
+ if(n.dps==='missing')err('DPS declarado requerido y ausente.','dps',pr);
+ else if(!n.dps||!n.dpsEvidence)info('Evaluación y documentación de DPS pendiente; verificar necesidad, coordinación y características.','dps',pr);
+ if(n.dif==='failed')err('Ensayo diferencial declarado no satisfactorio.','dif',pr);
+ else if(!n.dif||!n.difEvidence)info('Pendiente ensayo y documentación de protecciones diferenciales aplicables.','dif',pr);
+ const loads=lineLoads(loadTable().rows),two=!!supply().ll,avg=(loads.A+loads.B)/2;
+ const imbalance=two&&avg>0?Math.abs(loads.A-loads.B)/avg*100:null;
+ if(imbalance!==null&&n.balanceLimit!==undefined&&imbalance>n.balanceLimit)warn('Desequilibrio de cargas conectadas '+f1(imbalance)+' % supera el criterio de planificación '+n.balanceLimit+' % (no un límite RETIE).','demand',pr);
+ if(n.demandA===undefined||(two&&n.demandB===undefined)||!n.demandBasis)info('Demanda por línea y memoria de cálculo pendientes. Carga conectada no equivale a demanda reglamentaria.','demand',pr);
+ if(p&&[n.demandA,two?n.demandB:undefined].some(a=>a!==undefined&&a>state.mainA))err('Demanda declarada por línea supera el totalizador de '+state.mainA+' A.','demand',pr);
+ return out;
+}
+function normativeSummary(){
+ const loads=lineLoads(loadTable().rows),avg=(loads.A+loads.B)/2;
+ return 'Carga conectada: A '+f1(loads.A)+' A'+(supply().ll?' · B '+f1(loads.B)+' A · desequilibrio '+(avg?f1(Math.abs(loads.A-loads.B)/avg*100)+' %':'sin carga'):'')+'. Demandas declaradas sin cálculo automático normativo.';
+}
+function normativeReport(){
+ const n=normalizeNormative(state.normative);
+ const issues=check();
+ return '<h2>Revisión normativa · RETIE</h2><p class="note">Evaluación preliminar del plano. No equivale a una certificación, inspección ni diseño firmado. Referencia: Resolución 40284 del 23 de junio de 2026; verificar régimen aplicable.</p><p>'+esc(normativeSummary())+'</p><p>Proyecto: '+esc(state.name)+'</p><table class="t">'+NORM_FIELDS.map(([k,l])=>'<tr><td>'+esc(l)+'</td><td>'+esc(String(NORM_LABELS[n[k]]??n[k]??'Pendiente'))+'</td></tr>').join('')+'</table><h3>Hallazgos del plano y revisiones pendientes</h3>'+issues.map(i=>'<article class="note"><b>'+({error:'Error',warn:'Advertencia',info:'Información / pendiente'}[i.l])+'</b> · '+esc(i.m)+(i.source?'<p>'+esc(i.source)+'</p>':'')+'</article>').join('')+'<p><a href="'+NORM_SOURCE+'" target="_blank" rel="noopener noreferrer">RETIE · documento oficial</a></p><div class="btnrow"><button class="btn" id="normCsv">Exportar CSV</button><button class="btn" onclick="openNormative()">Volver a datos</button><button class="btn pri" onclick="closeModal()">Cerrar</button></div>';
+}
+function normCSV(){
+ const n=normalizeNormative(state.normative),rows=[['Proyecto',state.name],['Revisión preliminar (no certificación)',new Date().toISOString()],['Referencia',NORM_SOURCE],['Unión declarada',NORM_LABELS[PNL().bond]||'Pendiente'],['Carga',normativeSummary()],...NORM_FIELDS.map(([k,l])=>[l,NORM_LABELS[n[k]]??n[k]??'Pendiente']),['Nivel','Hallazgo','Referencia'],...check().map(i=>[i.l,i.m,i.source||''])];
+ const csv=rows.map(r=>r.map(x=>{let s=String(x);if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'}).join(';')).join('\r\n');
+ download(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'}),'Revision_RETIE.csv');
+}
+function openNormativeReport(){
+ const box=$('#modalBox');box.classList.remove('learn');box.innerHTML=normativeReport();showModal();box.scrollTop=0;$('#normCsv').onclick=normCSV;
+}
+function openNormative(){
+ const n=normalizeNormative(state.normative),box=$('#modalBox'),b=PNL();
+ box.classList.remove('learn');
+ const options=(vals,v)=>vals.map(x=>'<option value="'+esc(x)+'" '+(x===(v||'')?'selected':'')+'>'+esc(NORM_LABELS[x]??x)+'</option>').join('');
+ box.innerHTML='<h2>Revisión normativa de vivienda</h2><p class="note">Registre información confirmada; dejar un campo vacío no implica conformidad. PE y neutro separados en subtableros. Los datos no sustituyen ensayos ni revisión profesional.</p><form id="normForm">'+row('Unión N–PE del general','<select id="normBond">'+options(['','here','upstream','missing-bond'],b.bond)+'</select>')+NORM_FIELDS.map(([k,l,kind])=>row(l,Array.isArray(kind)?'<select data-norm="'+k+'">'+options(kind,n[k])+'</select>':'<input data-norm="'+k+'" type="'+kind+'" '+(kind==='number'?'step="any" min="'+(k==='target'?'0.000001':'0')+'" max="'+(k==='balanceLimit'?100:1000000)+'"':'maxlength="500"')+' value="'+esc(String(n[k]??''))+'">')).join('')+'<p>'+esc(normativeSummary())+'</p><p>El mínimo PE tabular de cobre no dimensiona el conductor hacia el electrodo ni sustituye los ajustes de diseño.</p><div class="btnrow"><button type="submit" class="btn pri">Guardar datos</button><button type="button" class="btn" id="normReport">Ver informe guardado</button><button type="button" class="btn" onclick="closeModal()">Cancelar</button></div></form>';
+ showModal();box.scrollTop=0;
+ $('#normForm').onsubmit=e=>{e.preventDefault();const raw={};box.querySelectorAll('[data-norm]').forEach(el=>{if(el.value!=='')raw[el.dataset.norm]=el.type==='number'?+el.value:el.value});const bond=$('#normBond').value;upd(()=>{state.normative=normalizeNormative(raw);PNL().bond=bond});openNormativeReport()};
+ $('#normReport').onclick=openNormativeReport;
+}
+function appendNormativeSettings(B){
+ const el=document.createElement('div');el.className='note';el.innerHTML='<b>Revisión normativa · RETIE 2026</b><p>'+esc(normativeSummary())+'</p><div class="btnrow"><button class="btn" id="normSetup">Datos y puesta a tierra</button><button class="btn" id="normReview">Informe</button></div>';
+ B.insertBefore(el,B.querySelector('.inspectorFooter'));el.querySelector('#normSetup').onclick=openNormative;el.querySelector('#normReview').onclick=openNormativeReport;
+}
+
 function residenceChecklist(){
  return '<h3>Lista de verificación domiciliaria</h3><p>Referencias para revisar según el alcance real de la instalación. Los puntos pendientes no equivalen a conformidad.</p>'+[
  ['Distribución y cargas','Planos y diagrama unifilar, alimentación, demanda, circuitos requeridos y capacidad de tablero.'],
  ['Protecciones','Protección por circuito, capacidad de corte frente a cortocircuito, coordinación, protección diferencial en lugares exigidos.'],
  ['Conductores y canalización','Ampacidad corregida, identificación, ocupación, tipo de aislamiento, instalación y caída de tensión.'],
- ['Puesta a tierra','Continuidad de protección, unión equipotencial y sistema de puesta a tierra según diseño; verificar mediciones.'],
+ ['Puesta a tierra','RETIE Libro 3, Título 27: N y PE separados después del puente equipotencial general. En subtableros no se repite el puente; no sustituye al electrodo. El esquema de origen debe confirmarse con el operador.'],
+ ['PE y ensayos','RETIE 3.12.2.3 y NTC 2050 Tabla 250.122: el mínimo PE de cobre depende de la protección aguas arriba; no es el conductor al electrodo. Registrar continuidad, resistencia y criterio de diseño.'],
+ ['DPS y diferencial','RETIE 3.17.14 y 3.27.2: comprobar necesidad, coordinación, especificaciones y ensayos; un DPS no sustituye un diferencial.'],
+ ['Demanda y equilibrio','Distinguir carga conectada de demanda normativa por línea; el desequilibrio mostrado es orientativo y no un límite reglamentario. Consulte Proyecto → Revisión normativa.'],
  ['Construcción','Alturas y acceso a equipos, distancias y ubicación, productos conformes, fichas y condiciones del fabricante.'],
  ['Excepciones de vivienda','RETIE 3.28.1 i, k, l, m, o y parágrafos 2–3: condiciones para vivienda pequeña, baños, dormitorios, altitud y calefacción de agua. No se exigen universalmente dos ramales de pequeños artefactos ni circuito exclusivo del baño.'],
  ['Entrega','Revisión de profesional competente, documentación, mediciones y certificación cuando corresponda.']
@@ -5408,7 +5520,7 @@ function colorFor(role,c,pole){
 }
 const OFF={fase:-7.5,neutro:0,tierra:7.5,retorno:-3.75,viajero:3.75};
 function automaticGauge(c,role){
- return role==='tierra'?(c.breaker<=15?'14':c.breaker<=20?'12':'10'):c.gauge;
+ return role==='tierra'?String(minPE(c.breaker)??c.gauge):c.gauge;
 }
 function addWire(a,b,role,c,pole){
  const gauge=automaticGauge(c,role);
@@ -5662,7 +5774,7 @@ function check(){
   });
   state.wires.forEach(w=>{
    const ta=tType(dev(w.a.d),w.a.t), tb=tType(dev(w.b.d),w.b.t), ts=new Set([ta,tb]); ts.delete('j');
-   if(ts.has('b')||w.role==='bt') return;
+   if(ts.has('b')||w.role==='bt'||(mainBondWire(w)&&PNL().bond==='here')) return;
    const ph=ts.has('f')||ts.has('c'), ref='w:'+w.id, cn=COLORS[w.color].n;
    if(w.role==='fase'&&circ(w.c)&&w.color!==colorFor('fase',circ(w.c),w.pole))W('El color del conductor difiere de la fase asignada en el proyecto. Confirme la identificación.',ref);
    if(ts.has('n')&&ph) E('Un cable une un borne de NEUTRO con uno de FASE: produciría un cortocircuito o un error de conexión.',ref);
@@ -5685,6 +5797,7 @@ function check(){
  for(const d of state.devices.filter(mountable))if(mountZ(d)>ceilingZ(d))W('Altura de montaje superior al techo del espacio: '+elevationText(mountZ(d))+' / '+elevationText(ceilingZ(d)),'d:'+d.id);
  for(const r of state.rooms)if(r.ceilingZ!==undefined&&r.ceilingZ>(r.height??WALL_HEIGHT))W('Techo superior a los muros del espacio. Verifique la geometría.','r:'+r.id);
  feederFindings(E,W,I);
+ for(const item of normativeFindings())out.push({...item,m:item.m+" ["+item.source+"]"});
  const order={error:0,warn:1,info:2}; out.sort((a,b)=>order[a.l]-order[b.l]);
  return out;
 }
@@ -6218,7 +6331,7 @@ function sideProject(B,nE){
   h+=inspectorSection('firstSteps','Primeros pasos',true)+`<ul class="steps">${steps.map((st,i)=>`<li class="${st[0]?'done':''}"><span class="ck">${st[0]?'✔':i+1}</span><b>${st[1]}</b><button class="btn" data-step="${i}">${st[2]}</button></li>`).join('')}</ul></details>`;
  }
  h+='<div class="inspectorFooter"><button class="inspectorLink" id="firstStepsToggle">'+(prefs.showFirstSteps===true?'Ocultar primeros pasos':'Mostrar primeros pasos')+'</button><button class="inspectorLink" id="insHelp">Ayuda</button></div>';
- B.innerHTML=h; appendInstallationPanel(B);appendResidentialSettings(B);
+ B.innerHTML=h; appendInstallationPanel(B);appendResidentialSettings(B);appendNormativeSettings(B);
  B.querySelectorAll('[data-inspector-section]').forEach(el=>el.ontoggle=()=>{
   if(!el.isConnected)return;
   const key=el.dataset.inspectorSection;
@@ -6456,7 +6569,7 @@ function panelSettings(){
  <details class="boardMore" id="boardMore"><summary>Ficha del tablero y cortocircuito</summary>
  <div class="boardSheet">${field('reference','Marca y referencia','text')}${field('ip','Grado IP','text')}
  ${field('faultKA','Icc disponible (kA)')}${field('mainKA','Corte general (kA)')}
- <label class="fullRow">Unión neutro–tierra según el diseño<select data-board="bond"><option value="">Pendiente de verificar</option><option value="here" ${p.bond==='here'?'selected':''}>En este tablero</option><option value="upstream" ${p.bond==='upstream'?'selected':''}>Aguas arriba</option></select></label></div>
+ <label class="fullRow">Unión neutro–tierra según el diseño<select data-board="bond"><option value="">Pendiente de verificar</option><option value="here" ${p.bond==='here'?'selected':''}>En este tablero</option><option value="upstream" ${p.bond==='upstream'?'selected':''}>Aguas arriba</option><option value="missing-bond" ${p.bond==='missing-bond'?'selected':''}>Falta unión requerida</option></select></label></div>
  <p>La unión N–PE solo se representa en el dibujo. Confirme su ubicación con el diseño aprobado. Use la placa y los datos del operador de red. Las capacidades de corte se comparan con la Icc indicada para este tablero.</p></details>`;
 }
 function mainOptions(){

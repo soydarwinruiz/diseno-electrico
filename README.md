@@ -203,6 +203,12 @@ Para correr las pruebas en su equipo:
 cd tests && npm install && npx playwright install chromium && npm test
 ```
 
+### Revisión normativa domiciliaria (v2.20.0)
+
+En **Proyecto → Revisión normativa · RETIE 2026**, registre el esquema confirmado por el operador, la ubicación de la unión N–PE, el electrodo, los ensayos de continuidad y diferencial, la evaluación de DPS y la memoria de demanda por línea. El informe distingue errores, advertencias y datos pendientes; se puede exportar como CSV. El dimensionamiento PE es una comprobación tabular parcial para cobre, no para el conductor del electrodo. El desequilibrio se calcula a partir de corrientes conectadas y el umbral es un criterio de planificación, no un límite reglamentario.
+
+Referencia: [RETIE, Resolución 40284 de 2026](https://minenergia.gov.co/documents/16522/Resolucion-40284-23062026-compilada.pdf). Deben verificarse la vigencia aplicable al proyecto, las condiciones del operador de red, las fichas y mediciones de campo con un profesional competente. El informe no certifica conformidad. Proyectos anteriores mantienen sus datos; los nuevos campos quedan pendientes hasta completarse.
+
 ### Regreso al lanzador habitual (v2.19.1)
 
 Se vuelve al lanzador Go que abre el editor en modo aplicación de Edge o Chrome y a la interfaz de v2.18.1. No requiere WebView2. El actualizador mantiene sus descargas verificadas del HTML y las preferencias existentes.

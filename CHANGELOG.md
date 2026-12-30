@@ -2,6 +2,14 @@
 
 Todas las versiones se pueden descargar en la sección **Releases** del repositorio.
 
+## v2.20.0 — Revisión normativa domiciliaria
+
+- Datos de esquema de origen TN-S/TN-C-S u otro, operador, documentación, unión general N–PE y alertas de interconexión aguas abajo.
+- Comprobación parcial del PE de cobre en ramales y alimentadores según protección; no calcula el conductor al electrodo ni sustituye ajustes de diseño.
+- Registro de mediciones del sistema de tierra, continuidad, ensayos diferenciales, evaluación de DPS y demanda por línea. Desequilibrio conectado con criterio de planificación configurable.
+- Informe de revisión preliminar con exportación CSV y referencias al RETIE (Resolución 40284 de 2026); aprendizaje ampliado. No equivale a certificación.
+- Mantiene interfaz, lanzador habitual, formato de proyectos y canal de actualización automática.
+
 ## v2.19.1 — Regreso al escritorio habitual
 
 - Se restaura el lanzador Go en modo aplicación Edge/Chrome y la interfaz de v2.18.1, sin requerir WebView2.
